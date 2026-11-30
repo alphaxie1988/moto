@@ -6,11 +6,7 @@
 
   LR.games.figure8 = {
     id: 'figure8', num: 2, title: 'Figure 8', icon: '♾️', controls: 'tilt',
-    howto: [
-      ['📱', 'Hold your phone like a handlebar. <b>Tilt</b> left/right to lean and steer.'],
-      ['〰️', 'Ride one full figure 8 without touching the lines.'],
-      ['🦶', 'Tilt too far and your foot goes down. That\'s a fail!'],
-    ],
+    tip: "Tilt to ride the 8!", demo: 'tilt',
     keys: 'Desktop: ← / → to tilt (or drag)',
     create: () => new Fig8(),
   };

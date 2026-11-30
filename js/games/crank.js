@@ -9,11 +9,7 @@
 
   LR.games.crank = {
     id: 'crank', num: 3, title: 'Crank Course', icon: '⤴️', controls: 'tilt',
-    howto: [
-      ['📱', '<b>Tilt</b> to steer through the tight right-angle lane.'],
-      ['🟠', 'Your <b>rear tyre</b> (orange dots) cuts inside the front (white dots). Go wide before each corner!'],
-      ['🚧', 'Either tyre touching the kerb is a fault. 3 touches = fail.'],
-    ],
+    tip: "Tilt! Go wide at the corners!", demo: 'tilt',
     keys: 'Desktop: ← / → to tilt (or drag)',
     create: () => new Crank(),
   };

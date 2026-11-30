@@ -9,11 +9,7 @@
 
   LR.games.plank = {
     id: 'plank', num: 4, title: 'Plank', icon: '🪵', controls: 'tilt',
-    howto: [
-      ['🪵', 'Ride the full 15 m plank. It\'s only 30 cm wide!'],
-      ['📱', '<b>Tilt</b> against the lean to keep the bike upright. Gusts will push you!'],
-      ['⚠️', 'Leaning too long drifts you off the edge. Stay centred and calm.'],
-    ],
+    tip: "Tilt to stay balanced!", demo: 'tilt',
     keys: 'Desktop: ← / → to tilt (or drag)',
     create: () => new Plank(),
   };

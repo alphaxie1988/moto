@@ -8,11 +8,7 @@
 
   LR.games.ebrake = {
     id: 'ebrake', num: 6, title: 'Emergency Brake', icon: '🛑', controls: 'touch',
-    howto: [
-      ['🚦', 'Ride at ~40 km/h. Brake only <b>after</b> the BRAKE cones.'],
-      ['✌️', 'Use <b>FRONT</b> (right thumb) and <b>REAR</b> (left thumb) together.'],
-      ['🟨', 'Stop past the <b>yellow</b> line but before the <b>red</b> line. Full brakes stop short, so ease off!'],
-    ],
+    tip: "Brake! Stop in the yellow zone!", demo: 'brake',
     keys: 'Desktop: ← = rear, → = front (hold)',
     create: () => new EBrake(),
   };

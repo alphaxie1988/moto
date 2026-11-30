@@ -7,11 +7,7 @@
 
   LR.games.slalom = {
     id: 'slalom', num: 5, title: 'Pylon Slalom', icon: '🔶', controls: 'touch',
-    howto: [
-      ['☝️', 'Put your finger on <b>START</b> and draw one line to <b>FINISH</b>.'],
-      ['〰️', 'Weave left-right around <b>every</b> cone. Skipping a cone is a fail!'],
-      ['🏍️', 'Smooth, wide curves score best. The bike will ride exactly your line.'],
-    ],
+    tip: "Draw around every cone!", demo: 'draw',
     keys: 'Desktop: draw with the mouse',
     create: () => new Slalom(),
   };

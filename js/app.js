@@ -35,6 +35,31 @@
     </svg>`;
   }
 
+  /* ---------- looping gesture demos for the intro card ---------- */
+  function demo(g) {
+    if (g.demo === 'tilt') {
+      return `<div class="demo"><div class="d-phone"><span>${g.icon}</span></div><div class="d-arrows"><span>↶</span><span>↷</span></div></div>`;
+    }
+    if (g.demo === 'clutch') {
+      return `<div class="demo d-split">
+        <div class="d-btn d-hold">BRAKE<i>👍</i></div>
+        <div class="d-slider"><div class="d-knob"><i>👍</i></div></div></div>`;
+    }
+    if (g.demo === 'draw') {
+      const cones = [30, 70, 110, 150].map((x, i) => `<path d="M${x} ${i % 2 ? 46 : 46} l-7 12 h14 z" fill="#ff7a1a" stroke="#3a2a1a" stroke-width="2"/>`).join('');
+      return `<div class="demo"><svg viewBox="0 0 180 100" class="d-draw" aria-hidden="true">
+        <line x1="0" y1="56" x2="180" y2="56" stroke="#fff" stroke-opacity=".25" stroke-width="2" stroke-dasharray="4 6"/>
+        <path class="d-path" d="M5 56 C 18 20, 42 20, 50 56 S 82 92, 90 56 S 122 20, 130 56 S 162 92, 175 56" fill="none" stroke="#ffd84d" stroke-width="6" stroke-linecap="round"/>
+        ${cones}
+        <text font-size="22" text-anchor="middle" dx="4" dy="22">👆<animateMotion dur="2.6s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;0.8;1" calcMode="linear"
+          path="M5 56 C 18 20, 42 20, 50 56 S 82 92, 90 56 S 122 20, 130 56 S 162 92, 175 56"/></text></svg></div>`;
+    }
+    return `<div class="demo d-split">
+      <div class="d-btn d-squeeze rear">REAR</div>
+      <div class="d-zone"><span class="d-dot"></span></div>
+      <div class="d-btn d-squeeze">FRONT</div></div>`;
+  }
+
   const LINES = {
     3: ['Perfect! You ride like a pro!', 'Wonderful! Textbook technique!', 'Amazing! The examiner is impressed!'],
     2: ['Great job! Just a little more polish.', 'Very good! Almost perfect!', 'Nice riding! Keep it up!'],
@@ -111,14 +136,14 @@
     const id = app.queue[app.idx], g = LR.games[id];
     LR.setScene(null); quitBtn(false);
     const prog = app.mode === 'test' ? `<div class="pill">Course ${app.idx + 1} of ${app.queue.length}</div>` : '<div class="pill">Practice</div>';
+    const touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     show(`<div class="screen intro-screen">
       <div class="card">
         ${prog}
         <div class="intro-title"><span class="ic">${g.icon}</span><h1>${g.title}</h1></div>
-        <div class="bubble-row">${coach('wow', 80)}<div class="bubble">Here's how it works!</div></div>
-        <ol class="howto">${g.howto.map(([i, t]) => `<li><span>${i}</span><p>${t}</p></li>`).join('')}</ol>
-        <p class="tiny">${g.keys}</p>
-        ${g.controls === 'tilt' ? '<p class="tiny">Hold your phone how you like. We zero the tilt when you press Ready.</p>' : ''}
+        ${demo(g)}
+        <div class="bubble-row">${coach('wow', 80)}<div class="bubble tip">${g.tip}</div></div>
+        ${touch ? '' : `<p class="tiny">${g.keys}</p>`}
         <button class="btn big" id="bGo">Ready!</button>
         <button class="btn small alt" id="bBack">${app.mode === 'test' ? 'Quit test' : 'Back'}</button>
       </div></div>`);

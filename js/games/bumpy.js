@@ -7,11 +7,7 @@
 
   LR.games.bumpy = {
     id: 'bumpy', num: 7, title: 'Bumpy Road', icon: '☕', controls: 'tilt',
-    howto: [
-      ['🧍', 'Stand on the pegs and ride over the bumps. There\'s a coffee on your tank!'],
-      ['📱', 'Your phone is the tray. <b>Tilt</b> to keep the coffee level.'],
-      ['👀', 'Watch the bumps coming and the coffee\'s surface. Don\'t spill it!'],
-    ],
+    tip: "Tilt! Don't spill the coffee!", demo: 'tilt',
     keys: 'Desktop: ← / → to tilt (or drag)',
     create: () => new Bumpy(),
   };

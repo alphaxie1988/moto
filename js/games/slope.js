@@ -8,11 +8,7 @@
 
   LR.games.slope = {
     id: 'slope', num: 1, title: 'Slope Start', icon: '⛰️', controls: 'touch',
-    howto: [
-      ['👈', 'Hold <b>BRAKE</b> with your left thumb.'],
-      ['👉', 'Slide <b>CLUTCH</b> up slowly until the bike shudders. That is the friction point.'],
-      ['🚀', 'Let go of BRAKE and keep easing the clutch. Don\'t roll back, don\'t stall!'],
-    ],
+    tip: "Hold BRAKE, ease the CLUTCH up!", demo: 'clutch',
     keys: 'Desktop: hold Space = brake, ↑/↓ = clutch',
     create: () => new Slope(),
   };
