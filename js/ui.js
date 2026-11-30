@@ -1,0 +1,182 @@
+/* Canvas UI helpers + juicy popups/particles (Cooking-Mama-ish outlined text) */
+(function () {
+  const U = LR.util;
+  const FONT = "'Baloo 2', 'Arial Rounded MT Bold', system-ui, sans-serif";
+  const INK = '#3a2a1a';
+
+  const ui = (LR.ui = { FONT, INK });
+
+  ui.rr = function (ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  };
+
+  // Outlined chunky text
+  ui.text = function (ctx, str, x, y, size, color = '#fff', align = 'center', stroke = INK, weight = 800) {
+    ctx.font = `${weight} ${size}px ${FONT}`;
+    ctx.textAlign = align;
+    ctx.textBaseline = 'middle';
+    if (stroke) {
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = Math.max(3, size * 0.18);
+      ctx.strokeStyle = stroke;
+      ctx.strokeText(str, x, y);
+    }
+    ctx.fillStyle = color;
+    ctx.fillText(str, x, y);
+  };
+
+  ui.plain = function (ctx, str, x, y, size, color = INK, align = 'center', weight = 700) {
+    ctx.font = `${weight} ${size}px ${FONT}`;
+    ctx.textAlign = align;
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = color;
+    ctx.fillText(str, x, y);
+  };
+
+  // Top bar: course number/title on the left (after quit button), info on the right
+  ui.topBar = function (ctx, num, title, right) {
+    const y = LR.safeTop + 10, h = 44, x = 62, w = LR.W - x - 10;
+    ctx.save();
+    ui.rr(ctx, x, y, w, h, 22);
+    ctx.fillStyle = 'rgba(255,248,231,0.94)';
+    ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x + 22, y + h / 2, 15, 0, Math.PI * 2);
+    ctx.fillStyle = '#ff5a3c'; ctx.fill(); ctx.lineWidth = 2.5; ctx.stroke();
+    ui.plain(ctx, String(num), x + 22, y + h / 2 + 1, 18, '#fff', 'center', 800);
+    ui.plain(ctx, title, x + 44, y + h / 2 + 1, 19, INK, 'left', 800);
+    if (right) ui.plain(ctx, right, x + w - 16, y + h / 2 + 1, 18, INK, 'right', 800);
+    ctx.restore();
+    return y + h;
+  };
+
+  // Speech-bubble hint
+  ui.hint = function (ctx, str, x, y, maxW) {
+    if (!str) return;
+    ctx.save();
+    ctx.font = `800 18px ${FONT}`;
+    const w = Math.min(maxW || LR.W - 40, ctx.measureText(str).width + 32);
+    const h = 40;
+    ui.rr(ctx, x - w / 2, y - h / 2, w, h, 20);
+    ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+    ui.plain(ctx, str, x, y + 1, 18, INK, 'center', 800);
+    ctx.restore();
+  };
+
+  // Round arcade button
+  ui.button = function (ctx, x, y, r, label, pressed, color = '#ff5a3c', sub) {
+    ctx.save();
+    const dy = pressed ? 5 : 0;
+    ctx.beginPath(); ctx.arc(x, y + 6, r, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y + dy, r, 0, Math.PI * 2);
+    ctx.fillStyle = pressed ? shade(color, -0.18) : color; ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x - r * 0.3, y + dy - r * 0.35, r * 0.28, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fill();
+    ui.text(ctx, label, x, y + dy - (sub ? 8 : 0), Math.round(r * 0.36), '#fff');
+    if (sub) ui.plain(ctx, sub, x, y + dy + r * 0.32, Math.round(r * 0.22), 'rgba(255,255,255,0.9)', 'center', 800);
+    ctx.restore();
+  };
+
+  function shade(hex, amt) {
+    const n = parseInt(hex.slice(1), 16);
+    let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    r = U.clamp(Math.round(r * (1 + amt)), 0, 255);
+    g = U.clamp(Math.round(g * (1 + amt)), 0, 255);
+    b = U.clamp(Math.round(b * (1 + amt)), 0, 255);
+    return `rgb(${r},${g},${b})`;
+  }
+  ui.shade = shade;
+
+  // Tilt meter: little rear-view bike rotated by tilt, with danger zone
+  ui.tiltMeter = function (ctx, x, y, tilt, danger = 46, label = 'LEAN') {
+    ctx.save();
+    const r = 46;
+    ctx.beginPath(); ctx.arc(x, y, r, Math.PI, 0);
+    ctx.lineTo(x + r, y + 8); ctx.lineTo(x - r, y + 8); ctx.closePath();
+    ctx.fillStyle = 'rgba(255,248,231,0.92)'; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+    const d = U.deg(danger);
+    ctx.lineWidth = 7; ctx.strokeStyle = '#ff5a3c';
+    ctx.beginPath(); ctx.arc(x, y, r - 8, -Math.PI / 2 - Math.PI / 2, -Math.PI / 2 - d); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, r - 8, -Math.PI / 2 + d, 0); ctx.stroke();
+    ctx.translate(x, y + 4);
+    ctx.rotate(U.deg(U.clamp(tilt, -88, 88)));
+    LR.bike.rear(ctx, 0, 0, 0, 22, { mini: true });
+    ctx.restore();
+    ui.plain(ctx, label, x, y + 20, 12, INK, 'center', 800);
+  };
+
+  /* ---------- FX: popups, banner, particles ---------- */
+  const fx = (LR.fx = { pops: [], parts: [], banner: null });
+
+  fx.clear = () => { fx.pops.length = 0; fx.parts.length = 0; fx.banner = null; };
+
+  fx.pop = function (text, x, y, color = '#ffd84d', size = 30) {
+    fx.pops.push({ text, x, y, color, size, t: 0, life: 1.1 });
+  };
+
+  fx.show = function (text, color = '#ffd84d', sub = '') {
+    fx.banner = { text, color, sub, t: 0 };
+  };
+
+  fx.burst = function (x, y, colors = ['#ffd84d', '#ff5a3c', '#3fbf5f', '#5ab0ff'], n = 18, speed = 220) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, s = speed * (0.4 + Math.random() * 0.8);
+      fx.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80, t: 0, life: 0.7 + Math.random() * 0.5, c: U.pick(colors), r: 3 + Math.random() * 4, g: 500 });
+    }
+  };
+
+  fx.drop = function (x, y, vx, vy, c = '#6b3b1c') {
+    fx.parts.push({ x, y, vx, vy, t: 0, life: 1.2, c, r: 3 + Math.random() * 3, g: 900 });
+  };
+
+  fx.update = function (dt) {
+    for (const p of fx.pops) p.t += dt;
+    fx.pops = fx.pops.filter((p) => p.t < p.life);
+    for (const p of fx.parts) { p.t += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+    fx.parts = fx.parts.filter((p) => p.t < p.life);
+    if (fx.banner) fx.banner.t += dt;
+  };
+
+  fx.draw = function (ctx) {
+    for (const p of fx.parts) {
+      ctx.globalAlpha = 1 - p.t / p.life;
+      ctx.fillStyle = p.c;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    for (const p of fx.pops) {
+      const k = p.t / p.life;
+      const s = k < 0.15 ? U.lerp(0.4, 1.15, k / 0.15) : k < 0.25 ? U.lerp(1.15, 1, (k - 0.15) / 0.1) : 1;
+      ctx.save();
+      ctx.globalAlpha = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1;
+      ctx.translate(p.x, p.y - k * 40);
+      ctx.scale(s, s);
+      ui.text(ctx, p.text, 0, 0, p.size, p.color);
+      ctx.restore();
+    }
+    const b = fx.banner;
+    if (b) {
+      const k = Math.min(1, b.t / 0.35);
+      const s = k < 1 ? 0.3 + Math.sin(k * Math.PI * 0.75) * 1.0 : 1;
+      ctx.save();
+      ctx.translate(LR.W / 2, LR.H * 0.4);
+      ctx.rotate(-0.06);
+      ctx.scale(s, s);
+      ctx.font = `800 64px ${FONT}`;
+      const size = Math.min(64, (64 * (LR.W - 56)) / (ctx.measureText(b.text).width * 1.12));
+      ui.text(ctx, b.text, 0, 0, size, b.color);
+      if (b.sub) ui.text(ctx, b.sub, 0, size * 0.85, 22, '#fff');
+      ctx.restore();
+    }
+  };
+})();

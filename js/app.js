@@ -1,0 +1,245 @@
+/* App flow: title → menu → intro card → countdown → play → result → (next) → licence result */
+(function () {
+  const U = LR.util;
+  const $ = (s) => document.querySelector(s);
+  const overlay = () => $('#overlay');
+
+  /* ---------- Coach (original character, inline SVG) ---------- */
+  function coach(mood = 'smile', size = 120) {
+    const eyes = {
+      happy: '<path d="M43 62 q6 -8 12 0" /><path d="M65 62 q6 -8 12 0" />',
+      smile: '<ellipse cx="49" cy="60" rx="5" ry="7" class="f"/><ellipse cx="71" cy="60" rx="5" ry="7" class="f"/><circle cx="51" cy="57" r="2" fill="#fff"/><circle cx="73" cy="57" r="2" fill="#fff"/>',
+      wow: '<circle cx="49" cy="60" r="7" class="f"/><circle cx="71" cy="60" r="7" class="f"/><circle cx="51" cy="57" r="2.5" fill="#fff"/><circle cx="73" cy="57" r="2.5" fill="#fff"/>',
+      sad: '<path d="M43 58 q6 6 12 0" /><path d="M65 58 q6 6 12 0" /><path d="M42 50 l12 4" /><path d="M78 50 l-12 4" />',
+    }[mood];
+    const mouth = {
+      happy: '<path d="M48 76 q12 16 24 0 z" fill="#d63a3a" stroke="#3a2a1a" stroke-width="3"/>',
+      smile: '<path d="M50 77 q10 9 20 0" />',
+      wow: '<ellipse cx="60" cy="80" rx="6" ry="8" fill="#d63a3a" stroke="#3a2a1a" stroke-width="3"/>',
+      sad: '<path d="M50 83 q10 -8 20 0" />',
+    }[mood];
+    return `<svg class="coach" width="${size}" height="${size * 1.15}" viewBox="0 0 120 138" aria-hidden="true">
+      <g stroke="#3a2a1a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M18 138 Q20 102 60 100 Q100 102 102 138 Z" fill="#2f6fe0"/>
+        <path d="M46 101 L60 118 L74 101" fill="#fff"/>
+        <rect x="70" y="112" width="18" height="12" rx="3" fill="#ffd84d"/>
+        <circle cx="60" cy="64" r="33" fill="#ffd7b5"/>
+        <path d="M27 58 Q28 26 60 25 Q92 26 93 58 Q80 44 60 44 Q40 44 27 58 Z" fill="#ff5a3c"/>
+        <path d="M86 50 Q104 50 108 58 Q96 60 88 57" fill="#ff5a3c"/>
+        <circle cx="60" cy="27" r="5" fill="#ffd84d"/>
+        <g fill="none" class="e">${eyes}</g>
+        <circle cx="40" cy="72" r="6" fill="#ff9fb1" stroke="none" opacity=".8"/>
+        <circle cx="80" cy="72" r="6" fill="#ff9fb1" stroke="none" opacity=".8"/>
+        <g fill="none">${mouth}</g>
+      </g>
+    </svg>`;
+  }
+
+  const LINES = {
+    3: ['Perfect! You ride like a pro!', 'Wonderful! Textbook technique!', 'Amazing! The examiner is impressed!'],
+    2: ['Great job! Just a little more polish.', 'Very good! Almost perfect!', 'Nice riding! Keep it up!'],
+    1: ['Not bad! Let\'s practise a bit more.', 'You made it! Smoother next time.', 'OK! Room to improve.'],
+    0: ['Oh no! Don\'t worry, try again!', 'Ouch! Shake it off, you can do it!', 'Hmm… Let\'s give it another go!'],
+  };
+  const MOOD = { 3: 'happy', 2: 'smile', 1: 'smile', 0: 'sad' };
+
+  /* ---------- state ---------- */
+  const app = (LR.app = { mode: 'practice', queue: [], idx: 0, results: {} });
+
+  function show(html) { const o = overlay(); o.innerHTML = html; o.classList.remove('hidden'); o.scrollTop = 0; }
+  function hide() { overlay().classList.add('hidden'); overlay().innerHTML = ''; }
+  function quitBtn(on) { $('#quit').classList.toggle('hidden', !on); }
+  const best = () => LR.store.get('best', {});
+  const starStr = (n, total = 3) => '★'.repeat(n) + '☆'.repeat(total - n);
+
+  /* ---------- screens ---------- */
+  app.title = function () {
+    LR.setScene(null); quitBtn(false);
+    show(`<div class="screen title-screen">
+      <div class="logo"><span>Licence</span><span>Rider!</span></div>
+      <div class="sub">Class 2B Circuit Test</div>
+      <canvas id="titleBike" width="300" height="180"></canvas>
+      <div class="bubble-row">${coach('happy', 90)}<div class="bubble">Ready for your riding test? Let's go!</div></div>
+      <button class="btn big" id="bStart">Start!</button>
+      <p class="tiny">Best in portrait. Tilt games use your phone's gyroscope.</p>
+    </div>`);
+    drawTitleBike();
+    $('#bStart').onclick = async () => {
+      LR.audio.init(); LR.audio.go();
+      await LR.input.requestPermission();
+      app.menu();
+    };
+  };
+
+  function drawTitleBike() {
+    const c = $('#titleBike'); if (!c) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = 300 * dpr; c.height = 180 * dpr; c.style.width = '300px'; c.style.height = '180px';
+    const x = c.getContext('2d'); x.scale(dpr, dpr);
+    x.fillStyle = 'rgba(58,42,26,0.15)'; x.beginPath(); x.ellipse(150, 168, 120, 9, 0, 0, Math.PI * 2); x.fill();
+    LR.bike.side(x, 150, 166, 92, { wheelRot: 0.4, shadow: false });
+  }
+
+  app.menu = function () {
+    LR.setScene(null); quitBtn(false);
+    const b = best();
+    const gyro = LR.input.hasGyro ? '📱 Gyro ready' : LR.input.permission === 'denied' ? '⚠️ Gyro blocked: drag to tilt' : '🖱️ No gyro: drag or ← → keys';
+    show(`<div class="screen menu-screen">
+      <div class="menu-head">${coach('smile', 70)}<div><h1>Choose your test</h1><div class="pill">${gyro}</div></div></div>
+      <button class="btn big green" id="bTest">🏁 Full Licence Test</button>
+      <h2>Practice courses</h2>
+      <div class="courses">
+        ${LR.order.map((id) => { const g = LR.games[id]; return `<button class="course" data-id="${id}">
+          <span class="num">${g.num}</span><span class="ic">${g.icon}</span><span class="nm">${g.title}</span>
+          <span class="st">${starStr(b[id] || 0)}</span></button>`; }).join('')}
+      </div>
+      <div class="row">
+        <button class="btn small alt" id="bSound">${LR.settings.sound ? '🔊 Sound on' : '🔇 Sound off'}</button>
+        <button class="btn small alt" id="bHap">${LR.settings.haptics ? '📳 Buzz on' : '📴 Buzz off'}</button>
+      </div>
+      ${LR.store.get('lastLicence', null) ? `<p class="tiny">Last full test: <b>${LR.store.get('lastLicence').pass ? 'PASSED' : 'FAILED'}</b> · ${LR.store.get('lastLicence').demerits} demerit pts</p>` : ''}
+    </div>`);
+    $('#bTest').onclick = () => { app.mode = 'test'; app.queue = LR.order.slice(); app.idx = 0; app.results = {}; app.intro(); };
+    document.querySelectorAll('.course').forEach((el) => {
+      el.onclick = () => { app.mode = 'practice'; app.queue = [el.dataset.id]; app.idx = 0; app.results = {}; app.intro(); };
+    });
+    $('#bSound').onclick = () => { LR.settings.sound = !LR.settings.sound; LR.saveSettings(); app.menu(); };
+    $('#bHap').onclick = () => { LR.settings.haptics = !LR.settings.haptics; LR.saveSettings(); LR.vibrate(40); app.menu(); };
+  };
+
+  app.intro = function () {
+    const id = app.queue[app.idx], g = LR.games[id];
+    LR.setScene(null); quitBtn(false);
+    const prog = app.mode === 'test' ? `<div class="pill">Course ${app.idx + 1} of ${app.queue.length}</div>` : '<div class="pill">Practice</div>';
+    show(`<div class="screen intro-screen">
+      <div class="card">
+        ${prog}
+        <div class="intro-title"><span class="ic">${g.icon}</span><h1>${g.title}</h1></div>
+        <div class="bubble-row">${coach('wow', 80)}<div class="bubble">Here's how it works!</div></div>
+        <ol class="howto">${g.howto.map(([i, t]) => `<li><span>${i}</span><p>${t}</p></li>`).join('')}</ol>
+        <p class="tiny">${g.keys}</p>
+        ${g.controls === 'tilt' ? '<p class="tiny">Hold your phone how you like. We zero the tilt when you press Ready.</p>' : ''}
+        <button class="btn big" id="bGo">Ready!</button>
+        <button class="btn small alt" id="bBack">${app.mode === 'test' ? 'Quit test' : 'Back'}</button>
+      </div></div>`);
+    $('#bGo').onclick = () => { LR.audio.init(); app.play(id); };
+    $('#bBack').onclick = () => app.menu();
+  };
+
+  app.play = function (id) {
+    hide(); quitBtn(true);
+    const def = LR.games[id];
+    LR.input.tiltMode = def.controls === 'tilt';
+    LR.fx.clear();
+    LR.setScene(new PlayScene(def, (res) => app.result(id, res)));
+  };
+
+  app.result = function (id, res) {
+    const g = LR.games[id];
+    LR.input.tiltMode = false; quitBtn(false);
+    app.results[id] = res;
+    const b = best(); if ((res.stars || 0) > (b[id] || 0)) { b[id] = res.stars; LR.store.set('best', b); }
+    const last = app.idx >= app.queue.length - 1;
+    const line = res.fail && res.reason ? `${res.reason}! ${U.pick(LINES[0])}` : U.pick(LINES[res.stars]);
+    show(`<div class="screen result-screen">
+      <div class="card">
+        <div class="pill">${g.icon} ${g.title}</div>
+        <div class="stars">${[0, 1, 2].map((i) => `<span class="star ${i < res.stars ? 'on' : ''}" style="animation-delay:${0.25 + i * 0.25}s">★</span>`).join('')}</div>
+        <div class="bubble-row">${coach(res.fail ? 'sad' : MOOD[res.stars], 84)}<div class="bubble">${line}</div></div>
+        <table class="stats">${res.stats.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}
+          <tr class="dem"><td>Demerit points</td><td>${res.demerits}${res.fail ? ' · <b class="bad">FAIL</b>' : ''}</td></tr></table>
+        ${app.mode === 'test'
+          ? `<button class="btn big green" id="bNext">${last ? '🪪 Licence Result' : 'Next course ▶'}</button>`
+          : `<button class="btn big" id="bRetry">↻ Try again</button><button class="btn small alt" id="bMenu">Courses</button>`}
+      </div></div>`);
+    [0, 1, 2].forEach((i) => { if (i < res.stars) setTimeout(() => LR.audio.star(i), 250 + i * 250); });
+    if (app.mode === 'test') $('#bNext').onclick = () => { if (last) app.licence(); else { app.idx++; app.intro(); } };
+    else { $('#bRetry').onclick = () => app.play(id); $('#bMenu').onclick = () => app.menu(); }
+  };
+
+  app.licence = function () {
+    const rows = LR.order.map((id) => ({ id, g: LR.games[id], r: app.results[id] }));
+    const dem = rows.reduce((s, x) => s + (x.r ? x.r.demerits : 0), 0);
+    const fails = rows.filter((x) => x.r && x.r.fail);
+    const stars = rows.reduce((s, x) => s + (x.r ? x.r.stars : 0), 0);
+    const pass = !fails.length && dem <= 18;
+    LR.store.set('lastLicence', { pass, demerits: dem, stars });
+    pass ? LR.audio.fanfare() : LR.audio.sad();
+    const today = new Date().toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
+    show(`<div class="screen licence-screen">
+      <h1 class="lic-h">Licence Test Result</h1>
+      <div class="licence">
+        <div class="lic-top"><span>RIDING LICENCE · CLASS 2B</span><span>${today}</span></div>
+        <div class="lic-body">
+          <div class="lic-photo">${coach(pass ? 'happy' : 'sad', 64)}</div>
+          <div class="lic-info">
+            <div><small>Bike</small><b>MT-03 (practice)</b></div>
+            <div><small>Total stars</small><b>${stars} / 21 ★</b></div>
+            <div><small>Demerit points</small><b class="${dem > 18 ? 'bad' : ''}">${dem}</b></div>
+          </div>
+        </div>
+        <div class="stamp ${pass ? 'pass' : 'fail'}">${pass ? 'PASSED' : 'FAILED'}</div>
+      </div>
+      <table class="stats lic-table">${rows.map((x) => `<tr><td>${x.g.num}. ${x.g.title}</td><td class="st">${starStr(x.r ? x.r.stars : 0)}</td><td>${x.r ? x.r.demerits : '-'}${x.r && x.r.fail ? ' <b class="bad">✗</b>' : ''}</td></tr>`).join('')}</table>
+      <div class="bubble-row">${coach(pass ? 'happy' : 'smile', 70)}<div class="bubble">${pass
+        ? 'Congratulations! You passed! Ride safe out there! 🎉'
+        : fails.length ? `Immediate fail: ${fails.map((f) => f.g.title).join(', ')}. Practise and come back!` : 'Over 18 demerit points. So close! Try again!'}</div></div>
+      <p class="tiny">Game rules: pass with 18 demerit points or fewer and no immediate-fail mistakes. Just for fun, not the official scoring.</p>
+      <button class="btn big" id="bAgain">↻ Retake test</button>
+      <button class="btn small alt" id="bMenu">Menu</button>
+    </div>`);
+    $('#bAgain').onclick = () => { app.mode = 'test'; app.queue = LR.order.slice(); app.idx = 0; app.results = {}; app.intro(); };
+    $('#bMenu').onclick = () => app.menu();
+  };
+
+  /* ---------- play scene wrapper ---------- */
+  function PlayScene(def, onDone) {
+    this.def = def; this.g = def.create(); this.state = 'count'; this.t = 0; this.onDone = onDone; this.lastCount = 4;
+  }
+  PlayScene.prototype.resize = function () { if (this.g.layout) this.g.layout(); };
+  PlayScene.prototype.pointer = function (type, p) { if (this.g.pointer) this.g.pointer(type, p); };
+  PlayScene.prototype.update = function (dt) {
+    this.t += dt;
+    if (this.state === 'count') {
+      const n = 3 - Math.floor(this.t / 0.8);
+      if (n !== this.lastCount && n > 0) { this.lastCount = n; LR.audio.count(); }
+      this.g.update(dt, false);
+      if (this.t >= 2.4) {
+        this.state = 'play'; this.t = 0; LR.input.calibrate(); LR.audio.go();
+        LR.fx.pop('GO!', LR.W / 2, LR.H * 0.42, '#3fbf5f', 64);
+        if (this.g.start) this.g.start();
+      }
+    } else if (this.state === 'play') {
+      this.g.update(dt, true);
+      if (this.g.finished) { this.state = 'end'; this.t = 0; }
+    } else if (this.state === 'end') {
+      this.g.update(dt, false);
+      if (this.t > 2.0 && !this.sent) { this.sent = true; if (this.g.stop) this.g.stop(); LR.audio.engineStop(); this.onDone(this.g.result); }
+    }
+    LR.fx.update(dt);
+  };
+  PlayScene.prototype.draw = function (ctx) {
+    this.g.draw(ctx);
+    LR.fx.draw(ctx);
+    if (this.state === 'count') {
+      ctx.fillStyle = 'rgba(58,42,26,0.25)'; ctx.fillRect(0, 0, LR.W, LR.H);
+      const n = 3 - Math.floor(this.t / 0.8), k = (this.t % 0.8) / 0.8;
+      ctx.save(); ctx.translate(LR.W / 2, LR.H * 0.42); const s = 1.6 - k * 0.6; ctx.scale(s, s);
+      LR.ui.text(ctx, String(Math.max(1, n)), 0, 0, 90, '#ffd84d'); ctx.restore();
+      if (this.def.controls === 'tilt') LR.ui.hint(ctx, 'Hold your phone steady…', LR.W / 2, LR.H * 0.58);
+    }
+  };
+
+  /* ---------- boot ---------- */
+  window.addEventListener('DOMContentLoaded', () => {
+    LR.init();
+    $('#quit').onclick = () => {
+      if (!LR.scene) return;
+      if (LR.scene.g && LR.scene.g.stop) LR.scene.g.stop();
+      LR.audio.engineStop(); LR.fx.clear(); LR.input.tiltMode = false;
+      app.mode === 'test' ? app.menu() : app.intro();
+    };
+    app.title();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawTitleBike);
+  });
+})();

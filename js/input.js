@@ -1,0 +1,101 @@
+/* Input: gyro tilt (with calibration), multi-touch pointers, keyboard fallback */
+(function () {
+  const U = LR.util;
+  const I = (LR.input = {
+    tilt: 0,          // smoothed, calibrated left/right tilt in degrees (+ = right side down)
+    gamma: null,      // raw device gamma
+    offset: 0,
+    hasGyro: false,
+    permission: 'unknown',
+    pointers: new Map(),
+    keys: new Set(),
+    keyTilt: 0,
+    tiltMode: false,  // current game wants tilt (enables drag-to-tilt fallback when no gyro)
+    dragTilt: 0,
+  });
+
+  window.addEventListener('deviceorientation', (e) => {
+    if (e.gamma == null) return;
+    I.gamma = e.gamma;
+    I.hasGyro = true;
+  });
+
+  I.requestPermission = async function () {
+    try {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        I.permission = await DeviceOrientationEvent.requestPermission();
+      } else {
+        I.permission = 'granted';
+      }
+    } catch (e) {
+      I.permission = 'denied';
+    }
+  };
+
+  I.calibrate = function () {
+    I.offset = I.gamma || 0;
+    I.keyTilt = 0;
+    I.tilt = 0;
+  };
+
+  I.update = function (dt) {
+    let target = 0;
+    if (I.hasGyro && I.gamma != null) target += I.gamma - I.offset;
+
+    const kd = (I.keys.has('ArrowRight') || I.keys.has('d') ? 1 : 0) - (I.keys.has('ArrowLeft') || I.keys.has('a') ? 1 : 0);
+    I.keyTilt = kd ? U.clamp(I.keyTilt + kd * 70 * dt, -40, 40) : U.approach(I.keyTilt, 0, 50 * dt);
+    if (I.tiltMode) target += I.keyTilt;
+
+    // No gyro (desktop / denied): drag anywhere left-right to tilt
+    I.dragTilt = 0;
+    if (I.tiltMode && !I.hasGyro) {
+      for (const p of I.pointers.values()) {
+        I.dragTilt = U.clamp(((p.x - p.sx) / (LR.W * 0.32)) * 35, -45, 45);
+        break;
+      }
+      target += I.dragTilt;
+    }
+
+    target = U.clamp(target, -75, 75);
+    I.tilt += (target - I.tilt) * Math.min(1, dt * 14);
+  };
+
+  function local(e) {
+    const r = LR.canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  I.attach = function (canvas) {
+    canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      const { x, y } = local(e);
+      const p = { id: e.pointerId, x, y, sx: x, sy: y, t0: LR.time };
+      I.pointers.set(e.pointerId, p);
+      if (LR.scene && LR.scene.pointer) LR.scene.pointer('down', p);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      const p = I.pointers.get(e.pointerId);
+      if (!p) return;
+      const { x, y } = local(e);
+      p.x = x; p.y = y;
+      if (LR.scene && LR.scene.pointer) LR.scene.pointer('move', p);
+    });
+    const up = (e) => {
+      const p = I.pointers.get(e.pointerId);
+      if (!p) return;
+      I.pointers.delete(e.pointerId);
+      if (LR.scene && LR.scene.pointer) LR.scene.pointer(e.type === 'pointercancel' ? 'cancel' : 'up', p);
+    };
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) e.preventDefault();
+      I.keys.add(e.key.length === 1 ? e.key.toLowerCase() : e.key);
+    });
+    window.addEventListener('keyup', (e) => I.keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key));
+    window.addEventListener('blur', () => I.keys.clear());
+  };
+})();
