@@ -3,13 +3,14 @@
    too-tight turns and smoothness. */
 (function () {
   const U = LR.util, ui = LR.ui;
-  const N_CONES = 7, GAP = 3.0, CONE_R = 0.15, BIKE_HALF = 0.32, MIN_R = 0.75, RIDE_SPEED = 7;
+  const N_CONES = 7, CONE_R = 0.15, RIDE_SPEED = 7;
+  let GAP, BIKE_HALF, MIN_R; // set per licence class in create()
 
   LR.games.slalom = {
     id: 'slalom', num: 5, title: 'Pylon Slalom', icon: '🔶', controls: 'touch',
     tip: "Draw around every cone!", demo: 'draw',
     keys: 'Desktop: draw with the mouse',
-    create: () => new Slalom(),
+    create: () => { const p = LR.P('slalom'); GAP = p.gap; BIKE_HALF = p.half; MIN_R = p.minR; return new Slalom(); },
   };
 
   function Slalom() {

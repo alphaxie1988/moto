@@ -3,15 +3,16 @@
    Tilt to counter-balance; drifting lean also steers you off the 30 cm plank. */
 (function () {
   const U = LR.util, ui = LR.ui;
-  const LEN = 15, SPEED = 1.65, HALF = 0.15;
+  const LEN = 15, HALF = 0.15;
+  let SPEED, K_FALL, GUST; // set per licence class in create()
   // dynamics (tuned in tools/sim-plank.js)
-  const K_FALL = 3.2, K_CTRL = 5.5, DAMP = 2.2, FALL_ANGLE = 0.45, DRIFT = 0.45;
+  const K_CTRL = 5.5, DAMP = 2.2, FALL_ANGLE = 0.45, DRIFT = 0.45;
 
   LR.games.plank = {
     id: 'plank', num: 4, title: 'Plank', icon: '🪵', controls: 'tilt',
     tip: "Tilt to stay balanced!", demo: 'tilt',
     keys: 'Desktop: ← / → to tilt (or drag)',
-    create: () => new Plank(),
+    create: () => { const p = LR.P('plank'); SPEED = p.speed; K_FALL = p.fall; GUST = p.gust; return new Plank(); },
   };
 
   function Plank() {
@@ -20,13 +21,15 @@
   }
 
   Plank.prototype.layout = function () {};
+  Plank.prototype.start = function () { LR.audio.engineStart(); };
+  Plank.prototype.stop = function () { LR.audio.engineStop(); };
 
   Plank.prototype.update = function (dt, active) {
     // wind streak particles
     for (const s of this.streaks) { s.x += s.vx * dt; s.t += dt; }
     this.streaks = this.streaks.filter((s) => s.t < 0.8);
 
-    if (this.done === 'success') { this.dist += SPEED * dt; return; }
+    if (this.done === 'success') { this.dist += SPEED * dt; LR.audio.engineSet(3200, 0.07); return; }
     if (this.done) { // falling over animation
       this.fallT += dt;
       this.om += Math.sign(this.phi || 1) * 6 * dt; this.phi = U.clamp(this.phi + this.om * dt, -1.3, 1.3);
@@ -41,7 +44,8 @@
       this.gustDir = Math.random() < 0.5 ? -1 : 1;
       this.gust = 0.45;
       this.gustT = U.rand(1.1, 2.3);
-      this.om += this.gustDir * U.rand(0.22, 0.42);
+      this.om += this.gustDir * U.rand(0.22, 0.42) * GUST;
+      LR.audio.wind(this.gustDir, GUST);
       LR.fx.pop(this.gustDir > 0 ? 'Gust →' : '← Gust', LR.W / 2 + this.gustDir * 60, LR.H * 0.36, '#ffffff', 22);
       for (let i = 0; i < 6; i++) this.streaks.push({ x: this.gustDir > 0 ? -40 : LR.W + 40, y: U.rand(LR.H * 0.3, LR.H * 0.75), vx: this.gustDir * U.rand(600, 900), t: 0 });
     }
@@ -50,12 +54,14 @@
     // dynamics (sub-stepped for stability)
     const steps = 4, h = dt / steps, ctrl = U.deg(U.clamp(LR.input.tilt, -45, 45));
     for (let i = 0; i < steps; i++) {
-      const acc = K_FALL * Math.sin(this.phi) + K_CTRL * ctrl - DAMP * this.om + this.gustDir * this.gust * 1.6 + U.randn() * 1.1;
+      const acc = K_FALL * Math.sin(this.phi) + K_CTRL * ctrl - DAMP * this.om + this.gustDir * this.gust * 1.6 * GUST + U.randn() * 1.1;
       this.om += acc * h;
       this.phi += this.om * h;
       this.x += SPEED * Math.sin(this.phi) * DRIFT * h;
     }
     this.dist += SPEED * dt;
+    // engine note strains with the wobble (rider blipping the throttle to stay up)
+    LR.audio.engineSet(2100 + Math.abs(this.phi) * 4200 + this.gust * 900 + Math.sin(this.time * 9) * 60, 0.07);
     this.absSum += Math.abs(this.phi) * dt; this.n += dt;
     this.wobble = Math.abs(this.phi);
 
@@ -75,6 +81,7 @@
       LR.fx.show(['', 'OK!', 'GREAT!', 'PERFECT!'][stars], '#ffd84d', this.time.toFixed(1) + ' s on the plank'); LR.audio.good();
     } else {
       fail = true; dem = 20;
+      LR.audio.engineStop(); LR.audio.bonk();
       reason = kind === 'fall' ? 'Foot down on the plank' : 'Rode off the plank';
       LR.fx.show(kind === 'fall' ? 'FOOT DOWN!' : 'OFF THE PLANK!', '#ff5a3c'); LR.audio.bad(); LR.vibrate([120, 60, 120]);
     }

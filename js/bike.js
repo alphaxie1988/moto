@@ -1,10 +1,23 @@
 /* Cartoon naked-sport bike in MT-03 style (icon blue, twin LED eyes, gold USD forks).
    All three views draw in metres, scaled by `s` px/m. No logos. */
 (function () {
-  const BLUE = '#2649c7', BLUE_D = '#18308a', BLUE_L = '#5a82ff';
+  // Body colours + size per model (changed by setModel). Generic styling only, no logos.
+  const MODELS = {
+    'MT-15': { body: '#1fa3d6', dark: '#0f6c96', light: '#7ad8ff', k: 0.93 },
+    'MT-03': { body: '#2649c7', dark: '#18308a', light: '#5a82ff', k: 1.0 },
+    'MT-07': { body: '#33373f', dark: '#1b1d22', light: '#3fd6e8', k: 1.08 },
+  };
+  let BLUE, BLUE_D, BLUE_L, K;
   const BLACK = '#17181c', DARK = '#2c2f36', GREY = '#5b606b', SILVER = '#c3c8d1', GOLD = '#e0a91c';
   const JACKET = '#e8473f', VEST = '#ffe03a', JEANS = '#2b3a63', SKIN = '#ffd2ac';
-  const b = (LR.bike = { BLUE });
+  const b = (LR.bike = { MODELS });
+  b.setModel = function (name) {
+    const m = MODELS[name] || MODELS['MT-03'];
+    BLUE = m.body; BLUE_D = m.dark; BLUE_L = m.light; K = m.k; b.model = name; b.BLUE = BLUE;
+  };
+  b.setModel(LR.levels ? LR.lvl().bike : 'MT-03');
+  // draw with a specific model without changing the current one
+  b.withModel = function (name, fn) { const prev = b.model; b.setModel(name); try { fn(); } finally { b.setModel(prev); } };
 
   function poly(ctx, pts, fill, stroke, lw) {
     ctx.beginPath();
@@ -43,7 +56,7 @@
   b.side = function (ctx, x, y, s, o = {}) {
     const pitch = o.pitch || 0, rot = o.wheelRot || 0, pose = o.rider === undefined ? 'sit' : o.rider;
     ctx.save();
-    ctx.translate(x, y); ctx.rotate(pitch); ctx.scale(s, s);
+    ctx.translate(x, y); ctx.rotate(pitch); ctx.scale(s * K, s * K);
     if (o.shadow !== false) {
       ctx.save(); ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.ellipse(0, 0, 1.05, 0.06, 0, 0, Math.PI * 2); ctx.fillStyle = '#000'; ctx.fill(); ctx.restore();
     }
@@ -126,7 +139,7 @@
   b.top = function (ctx, x, y, heading, s, o = {}) {
     const steer = o.steer || 0, lean = o.lean || 0;
     ctx.save();
-    ctx.translate(x, y); ctx.rotate(heading); ctx.scale(s, s);
+    ctx.translate(x, y); ctx.rotate(heading); ctx.scale(s * K, s * K);
     ctx.save(); ctx.globalAlpha = 0.22; ctx.beginPath(); ctx.ellipse(0.05, 0.12 + lean * 0.1, 1.0, 0.32, 0, 0, Math.PI * 2); ctx.fillStyle = '#000'; ctx.fill(); ctx.restore();
     // tyres
     ctx.fillStyle = BLACK;
@@ -162,7 +175,7 @@
   /* Rear view. (x,y) = tyre contact point. lean = radians (+ = right). */
   b.rear = function (ctx, x, y, lean, s, o = {}) {
     ctx.save();
-    ctx.translate(x, y); ctx.rotate(lean); ctx.scale(s, s);
+    ctx.translate(x, y); ctx.rotate(lean); ctx.scale(o.mini ? s : s * K, o.mini ? s : s * K);
     if (o.mini) {
       LR.ui.rr(ctx, -0.07, -0.6, 0.14, 0.6, 0.06); ctx.fillStyle = BLACK; ctx.fill();
       poly(ctx, [-0.2, -0.95, 0.2, -0.95, 0.12, -0.75, -0.12, -0.75], BLUE);

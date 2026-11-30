@@ -3,7 +3,8 @@
    each tyre will go. Clear 4 right-angle corners without either tyre touching the kerb. */
 (function () {
   const U = LR.util, ui = LR.ui;
-  const L = 1.38, LANE = 2.3, SPEED = 1.6, MAX_STEER = U.deg(38), FOOT = 46;
+  const MAX_STEER = U.deg(38), FOOT = 46;
+  let L, LANE, SPEED; // set per licence class in create()
   const PATH = [[0, 2.5], [0, -5], [4.2, -5], [4.2, -10], [0, -10], [0, -18]];
   const FINISH_Y = -15.5;
 
@@ -11,7 +12,7 @@
     id: 'crank', num: 3, title: 'Crank Course', icon: '⤴️', controls: 'tilt',
     tip: "Tilt! Go wide at the corners!", demo: 'tilt',
     keys: 'Desktop: ← / → to tilt (or drag)',
-    create: () => new Crank(),
+    create: () => { const p = LR.P('crank'); L = p.L; LANE = p.lane; SPEED = p.speed; return new Crank(); },
   };
 
   function Crank() {

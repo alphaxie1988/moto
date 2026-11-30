@@ -42,6 +42,36 @@
   A.fanfare = () => [523, 659, 784, 1046].forEach((f, i) => A.tone(f, 0.22, 'triangle', 0.25, null, i * 0.12));
   A.sad = () => [392, 349, 311, 262].forEach((f, i) => A.tone(f, 0.28, 'triangle', 0.2, null, i * 0.18));
 
+  // Wind gust: filtered noise swooshing across the stereo field from the gust's side
+  let noiseBuf = null;
+  A.wind = function (dir = 1, strength = 1) {
+    if (!ok()) return;
+    const c = A.ctx, t = c.currentTime, dur = 1.1;
+    if (!noiseBuf) {
+      noiseBuf = c.createBuffer(1, c.sampleRate * 1.5, c.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const src = c.createBufferSource(); src.buffer = noiseBuf;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2;
+    bp.frequency.setValueAtTime(350, t);
+    bp.frequency.exponentialRampToValueAtTime(1300, t + 0.35);
+    bp.frequency.exponentialRampToValueAtTime(300, t + dur);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.5 * Math.min(1.5, strength), t + 0.18);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    let out = g;
+    if (c.createStereoPanner) {
+      const pan = c.createStereoPanner();
+      pan.pan.setValueAtTime(-dir * 0.8, t);
+      pan.pan.linearRampToValueAtTime(dir * 0.8, t + dur);
+      g.connect(pan); out = pan;
+    }
+    src.connect(bp); bp.connect(g); out.connect(A.master);
+    src.start(t); src.stop(t + dur + 0.05);
+  };
+
   // Engine drone: two detuned saws through a lowpass
   A.engineStart = function () {
     if (!ok() || A.eng) return;

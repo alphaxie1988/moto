@@ -2,13 +2,14 @@
    Stay inside the painted lane for one full figure 8. Over-tilting = foot down. */
 (function () {
   const U = LR.util, ui = LR.ui;
-  const R = 3.2, LANE = 1.8, SPEED = 2.6, MAX_TURN = 1.6, FOOT = 46;
+  const R = 3.2, MAX_TURN = 1.6, FOOT = 46;
+  let LANE, SPEED; // set per licence class in create()
 
   LR.games.figure8 = {
     id: 'figure8', num: 2, title: 'Figure 8', icon: '♾️', controls: 'tilt',
     tip: "Tilt to ride the 8!", demo: 'tilt',
     keys: 'Desktop: ← / → to tilt (or drag)',
-    create: () => new Fig8(),
+    create: () => { const p = LR.P('figure8'); LANE = p.lane; SPEED = p.speed; return new Fig8(); },
   };
 
   function Fig8() {

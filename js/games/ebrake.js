@@ -4,17 +4,18 @@
 (function () {
   const U = LR.util, ui = LR.ui;
   const DEC_FRONT = 4.6, DEC_REAR = 2.6, RAMP = 0.25; // m/s^2, seconds to full squeeze
-  const YELLOW = 16, RED = 19, APPROACH = 26;
+  const APPROACH = 26;
+  let YELLOW, RED, VMIN, VMAX; // set per licence class in create()
 
   LR.games.ebrake = {
     id: 'ebrake', num: 6, title: 'Emergency Brake', icon: '🛑', controls: 'touch',
     tip: "Brake! Stop in the yellow zone!", demo: 'brake',
     keys: 'Desktop: ← = rear, → = front (hold)',
-    create: () => new EBrake(),
+    create: () => { const p = LR.P('ebrake'); YELLOW = p.yellow; RED = p.red; VMIN = p.vmin; VMAX = p.vmax; return new EBrake(); },
   };
 
   function EBrake() {
-    this.v0 = U.rand(38, 44) / 3.6;
+    this.v0 = U.rand(VMIN, VMAX) / 3.6;
     Object.assign(this, { x: -APPROACH, v: this.v0, front: 0, rear: 0, fDown: false, rDown: false, usedF: false, usedR: false,
       early: false, signalT: null, react: null, time: 0, wheel: 0, done: null, finished: false, stopT: 0, skids: [], pitch: 0 });
     this.layout();
@@ -134,7 +135,7 @@
     LR.bike.side(ctx, X(this.x), gy + 0.35 * sc, sc, { wheelRot: this.wheel, pitch: this.pitch, riderLean: -this.pitch * 2 });
 
     // HUD
-    const barB = ui.topBar(ctx, 6, 'Emergency Brake', Math.round(this.v * 3.6) + ' km/h');
+    const barB = ui.topBar(ctx, 6, 'E-Brake', Math.round(this.v * 3.6) + ' km/h');
     // distance strip (minimap)
     const mx0 = 30, mx1 = W - 30, my = barB + 28;
     const M = (x) => mx0 + ((x + APPROACH) / (APPROACH + RED + 3)) * (mx1 - mx0);

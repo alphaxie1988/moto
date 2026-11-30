@@ -74,7 +74,8 @@
   function show(html) { const o = overlay(); o.innerHTML = html; o.classList.remove('hidden'); o.scrollTop = 0; }
   function hide() { overlay().classList.add('hidden'); overlay().innerHTML = ''; }
   function quitBtn(on) { $('#quit').classList.toggle('hidden', !on); }
-  const best = () => LR.store.get('best', {});
+  const best = () => LR.progress.best(LR.level);
+  const chip = (lv = LR.lvl()) => `<span class="cls-chip" style="background:${lv.color}">${lv.name} · ${lv.bike}</span>`;
   const starStr = (n, total = 3) => '★'.repeat(n) + '☆'.repeat(total - n);
 
   /* ---------- screens ---------- */
@@ -82,7 +83,7 @@
     LR.setScene(null); quitBtn(false);
     show(`<div class="screen title-screen">
       <div class="logo"><span>Licence</span><span>Rider!</span></div>
-      <div class="sub">Class 2B Circuit Test</div>
+      <div class="sub">Motorcycle Circuit Test</div>
       <canvas id="titleBike" width="300" height="180"></canvas>
       <div class="bubble-row">${coach('happy', 90)}<div class="bubble">Ready for your riding test? Let's go!</div></div>
       <button class="btn big" id="bStart">Start!</button>
@@ -92,7 +93,7 @@
     $('#bStart').onclick = async () => {
       LR.audio.init(); LR.audio.go();
       await LR.input.requestPermission();
-      app.menu();
+      app.classes();
     };
   };
 
@@ -105,12 +106,43 @@
     LR.bike.side(x, 150, 166, 92, { wheelRot: 0.4, shadow: false });
   }
 
+  app.classes = function () {
+    LR.setScene(null); quitBtn(false);
+    const P = LR.progress;
+    show(`<div class="screen class-screen">
+      <div class="menu-head">${coach('smile', 70)}<div><h1>Pick your licence</h1><p class="tiny left">Get ★★★ on every course to unlock the next class.</p></div></div>
+      ${LR.levelOrder.map((id, i) => {
+        const lv = LR.levels[id], open = P.unlocked(id), prev = LR.levelOrder[i - 1];
+        return `<button class="lvl ${open ? '' : 'locked'} ${id === LR.level ? 'cur' : ''}" data-lv="${id}" ${open ? '' : 'aria-disabled="true"'}>
+          <div class="lvl-top"><span class="diff" style="background:${lv.color}">${lv.diff}</span><b>${lv.name}</b>${id === LR.level ? '<span class="cur-tag">current</span>' : ''}</div>
+          <div class="lvl-mid"><canvas class="lvl-bike" data-bike="${lv.bike}"></canvas>
+            <div><div class="bike-nm">${lv.bike}</div><small>${lv.cc}</small></div></div>
+          ${open
+            ? `<div class="lvl-bot"><span class="st">★ ${P.total(id)} / 21</span>${P.perfect(id) ? '<span class="done">ALL CLEAR!</span>' : ''}</div>`
+            : `<div class="lvl-bot lock">🔒 Get ★★★ on all ${LR.levels[prev].name} courses <b>(${P.total(prev)}/21)</b></div>`}
+        </button>`; }).join('')}
+    </div>`);
+    document.querySelectorAll('.lvl-bike').forEach((c) => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      c.width = 150 * dpr; c.height = 78 * dpr;
+      const x = c.getContext('2d'); x.scale(dpr, dpr);
+      LR.bike.withModel(c.dataset.bike, () => LR.bike.side(x, 72, 74, 44, { wheelRot: 0.4, shadow: false, rider: null }));
+    });
+    document.querySelectorAll('.lvl').forEach((el) => {
+      el.onclick = () => {
+        if (!LR.setLevel(el.dataset.lv)) { LR.audio.bonk(); LR.vibrate(40); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); return; }
+        LR.audio.good(); app.menu();
+      };
+    });
+  };
+
   app.menu = function () {
     LR.setScene(null); quitBtn(false);
-    const b = best();
+    const b = best(), lastLic = LR.store.get('lastLicence_' + LR.level, null);
     const gyro = LR.input.hasGyro ? '📱 Gyro ready' : LR.input.permission === 'denied' ? '⚠️ Gyro blocked: drag to tilt' : '🖱️ No gyro: drag or ← → keys';
     show(`<div class="screen menu-screen">
       <div class="menu-head">${coach('smile', 70)}<div><h1>Choose your test</h1><div class="pill">${gyro}</div></div></div>
+      <div class="cls-row">${chip()}<button class="btn small alt" id="bClass">Change class</button></div>
       <button class="btn big green" id="bTest">🏁 Full Licence Test</button>
       <h2>Practice courses</h2>
       <div class="courses">
@@ -122,12 +154,13 @@
         <button class="btn small alt" id="bSound">${LR.settings.sound ? '🔊 Sound on' : '🔇 Sound off'}</button>
         <button class="btn small alt" id="bHap">${LR.settings.haptics ? '📳 Buzz on' : '📴 Buzz off'}</button>
       </div>
-      ${LR.store.get('lastLicence', null) ? `<p class="tiny">Last full test: <b>${LR.store.get('lastLicence').pass ? 'PASSED' : 'FAILED'}</b> · ${LR.store.get('lastLicence').demerits} demerit pts</p>` : ''}
+      ${lastLic ? `<p class="tiny">Last ${LR.lvl().name} test: <b>${lastLic.pass ? 'PASSED' : 'FAILED'}</b> · ${lastLic.demerits} demerit pts</p>` : ''}
     </div>`);
     $('#bTest').onclick = () => { app.mode = 'test'; app.queue = LR.order.slice(); app.idx = 0; app.results = {}; app.intro(); };
     document.querySelectorAll('.course').forEach((el) => {
       el.onclick = () => { app.mode = 'practice'; app.queue = [el.dataset.id]; app.idx = 0; app.results = {}; app.intro(); };
     });
+    $('#bClass').onclick = () => app.classes();
     $('#bSound').onclick = () => { LR.settings.sound = !LR.settings.sound; LR.saveSettings(); app.menu(); };
     $('#bHap').onclick = () => { LR.settings.haptics = !LR.settings.haptics; LR.saveSettings(); LR.vibrate(40); app.menu(); };
   };
@@ -135,7 +168,7 @@
   app.intro = function () {
     const id = app.queue[app.idx], g = LR.games[id];
     LR.setScene(null); quitBtn(false);
-    const prog = app.mode === 'test' ? `<div class="pill">Course ${app.idx + 1} of ${app.queue.length}</div>` : '<div class="pill">Practice</div>';
+    const prog = `<div class="cls-row">${chip()}<div class="pill">${app.mode === 'test' ? `Course ${app.idx + 1} of ${app.queue.length}` : 'Practice'}</div></div>`;
     const touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     show(`<div class="screen intro-screen">
       <div class="card">
@@ -163,16 +196,20 @@
     const g = LR.games[id];
     LR.input.tiltMode = false; quitBtn(false);
     app.results[id] = res;
-    const b = best(); if ((res.stars || 0) > (b[id] || 0)) { b[id] = res.stars; LR.store.set('best', b); }
+    const nxt = LR.progress.next(LR.level), wasOpen = nxt && LR.progress.unlocked(nxt);
+    LR.progress.record(LR.level, id, res.stars);
+    const unlocked = nxt && !wasOpen && LR.progress.unlocked(nxt) ? LR.levels[nxt] : null;
+    if (unlocked) setTimeout(() => LR.audio.fanfare(), 1100);
     const last = app.idx >= app.queue.length - 1;
     const line = res.fail && res.reason ? `${res.reason}! ${U.pick(LINES[0])}` : U.pick(LINES[res.stars]);
     show(`<div class="screen result-screen">
       <div class="card">
-        <div class="pill">${g.icon} ${g.title}</div>
+        <div class="cls-row">${chip()}<div class="pill">${g.icon} ${g.title}</div></div>
         <div class="stars">${[0, 1, 2].map((i) => `<span class="star ${i < res.stars ? 'on' : ''}" style="animation-delay:${0.25 + i * 0.25}s">★</span>`).join('')}</div>
         <div class="bubble-row">${coach(res.fail ? 'sad' : MOOD[res.stars], 84)}<div class="bubble">${line}</div></div>
         <table class="stats">${res.stats.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}
           <tr class="dem"><td>Demerit points</td><td>${res.demerits}${res.fail ? ' · <b class="bad">FAIL</b>' : ''}</td></tr></table>
+        ${unlocked ? `<div class="unlock">🔓 <b>${unlocked.name} unlocked!</b><span>You can now ride the ${unlocked.bike}. Pick it from “Change class”.</span></div>` : ''}
         ${app.mode === 'test'
           ? `<button class="btn big green" id="bNext">${last ? '🪪 Licence Result' : 'Next course ▶'}</button>`
           : `<button class="btn big" id="bRetry">↻ Try again</button><button class="btn small alt" id="bMenu">Courses</button>`}
@@ -188,17 +225,18 @@
     const fails = rows.filter((x) => x.r && x.r.fail);
     const stars = rows.reduce((s, x) => s + (x.r ? x.r.stars : 0), 0);
     const pass = !fails.length && dem <= 18;
-    LR.store.set('lastLicence', { pass, demerits: dem, stars });
+    LR.store.set('lastLicence_' + LR.level, { pass, demerits: dem, stars });
+    const lv = LR.lvl();
     pass ? LR.audio.fanfare() : LR.audio.sad();
     const today = new Date().toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
     show(`<div class="screen licence-screen">
       <h1 class="lic-h">Licence Test Result</h1>
       <div class="licence">
-        <div class="lic-top"><span>RIDING LICENCE · CLASS 2B</span><span>${today}</span></div>
+        <div class="lic-top"><span>RIDING LICENCE · ${lv.name.toUpperCase()}</span><span>${today}</span></div>
         <div class="lic-body">
           <div class="lic-photo">${coach(pass ? 'happy' : 'sad', 64)}</div>
           <div class="lic-info">
-            <div><small>Bike</small><b>MT-03 (practice)</b></div>
+            <div><small>Bike</small><b>${lv.bike} (${lv.diff})</b></div>
             <div><small>Total stars</small><b>${stars} / 21 ★</b></div>
             <div><small>Demerit points</small><b class="${dem > 18 ? 'bad' : ''}">${dem}</b></div>
           </div>

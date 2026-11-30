@@ -7,9 +7,9 @@ function env() {
   const ctx = { console, Math, Date, setTimeout, localStorage: { getItem: () => null, setItem: noop },
     navigator: {}, addEventListener: noop, document: { getElementById: () => null } };
   ctx.window = ctx; vm.createContext(ctx);
-  for (const f of ['core', 'input', 'audio', 'ui'].map((n) => `js/${n}.js`).concat(fs.readdirSync(root + '/js/games').map((g) => 'js/games/' + g)))
+  for (const f of ['core', 'levels', 'input', 'audio', 'ui'].map((n) => `js/${n}.js`).concat(fs.readdirSync(root + '/js/games').map((g) => 'js/games/' + g)))
     vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
-  ctx.LR.W = 390; ctx.LR.H = 800;
+  ctx.LR.W = 390; ctx.LR.H = 800; ctx.LR.level = CUR_LV;
   return ctx.LR;
 }
 function run(id, ctrl, maxT = 60) {
@@ -18,14 +18,17 @@ function run(id, ctrl, maxT = 60) {
   while (!g.finished && t < maxT) { ctrl(g, LR, t, hist); g.update(dt, true); LR.time += dt; t += dt; }
   return g.result || { stars: -1, stats: [['unfinished', '']] };
 }
+let CUR_LV = '2A';
 const delayed = (n) => { const q = []; return (v) => { q.push(v); return q.length > n ? q.shift() : 0; }; };
 function trials(name, id, mk, n = 100) {
   let ok = 0, st = [0, 0, 0, 0], ex = null;
   for (let i = 0; i < n; i++) { const r = run(id, mk()); if (!r.fail) ok++; st[Math.max(0, r.stars)]++; ex = r; }
-  console.log(`${id.padEnd(8)} ${name.padEnd(28)} pass ${String(ok).padStart(3)}/${n}  stars[0..3]=${st.join(',')}  e.g. ${ex.stats.map((s) => s.join(':')).join(' | ')}${ex.reason ? ' | ' + ex.reason : ''}`);
+  console.log(`${CUR_LV.padEnd(3)} ${id.padEnd(8)} ${name.padEnd(28)} pass ${String(ok).padStart(3)}/${n}  stars[0..3]=${st.join(',')}  e.g. ${ex.stats.map((s) => s.join(':')).join(' | ')}${ex.reason ? ' | ' + ex.reason : ''}`);
 }
 const deg = (r) => (r * 180) / Math.PI;
 
+for (const LV of (process.argv[2] ? [process.argv[2]] : ['2B', '2A', '2'])) {
+CUR_LV = LV;
 // PLANK
 trials('phone flat on table', 'plank', () => (g, LR) => { LR.input.tilt = 0; });
 for (const [kp, kd, lag] of [[2.0, 0.5, 12], [1.6, 0.4, 15], [1.2, 0.3, 18]]) {
@@ -80,3 +83,4 @@ trials("centreline lag 15f", "crank", lagged(() => crankLine(center, 1.0, 1.5)()
 trials('wide lag 15f', 'crank', lagged(() => crankLine(wide, 0.9, 1.5)(), 15), 3);
 trials('fig8 lag 15f', 'figure8', lagged(() => pursuit(1.5, 1.0), 15), 3);
 trials('wide line', 'crank', crankLine(wide, 0.9, 1.5), 3);
+}

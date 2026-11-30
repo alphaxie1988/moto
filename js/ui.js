@@ -52,7 +52,19 @@
     ctx.fillStyle = '#ff5a3c'; ctx.fill(); ctx.lineWidth = 2.5; ctx.stroke();
     ui.plain(ctx, String(num), x + 22, y + h / 2 + 1, 18, '#fff', 'center', 800);
     ui.plain(ctx, title, x + 44, y + h / 2 + 1, 19, INK, 'left', 800);
+    const tw = ctx.measureText(title).width;
     if (right) ui.plain(ctx, right, x + w - 16, y + h / 2 + 1, 18, INK, 'right', 800);
+    const rw = right ? ctx.measureText(right).width : 0;
+    // licence-class chip, e.g. "2B · MT-15" (drops the bike name if space is tight)
+    const lv = LR.lvl();
+    ctx.font = `800 13px ${FONT}`;
+    let label = 'CLASS ' + lv.short + ' · ' + lv.bike;
+    if (ctx.measureText(label).width + 16 > w - 44 - tw - rw - 36) label = lv.short;
+    const cw = ctx.measureText(label).width + 16;
+    const cx = Math.min(x + 44 + tw + 8, x + w - 16 - rw - 10 - cw);
+    ui.rr(ctx, cx, y + 11, cw, 22, 11);
+    ctx.fillStyle = lv.color; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke();
+    ui.plain(ctx, label, cx + cw / 2, y + h / 2 + 1, 13, '#fff', 'center', 800);
     ctx.restore();
     return y + h;
   };

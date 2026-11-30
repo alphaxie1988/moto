@@ -3,19 +3,20 @@
 (function () {
   const U = LR.util, ui = LR.ui;
   const L = 1.38, SPEED = 1.25, START = 2.5, LENGTH = 15;
-  const OMEGA = 3.6, ZETA = 3.4, RIM = U.deg(16), SPILL = 1.6, PITCH_GAIN = 3.0, KICK = 0.4;
+  const OMEGA = 3.6, ZETA = 3.4, SPILL = 1.6, PITCH_GAIN = 3.0;
+  let RIM, KICK, BUMP; // set per licence class in create()
 
   LR.games.bumpy = {
     id: 'bumpy', num: 7, title: 'Bumpy Road', icon: '☕', controls: 'tilt',
     tip: "Tilt! Don't spill the coffee!", demo: 'tilt',
     keys: 'Desktop: ← / → to tilt (or drag)',
-    create: () => new Bumpy(),
+    create: () => { const p = LR.P('bumpy'); RIM = U.deg(p.rim); KICK = p.kick; BUMP = p.bump; return new Bumpy(); },
   };
 
   function Bumpy() {
     this.bumps = [];
     let x = START;
-    while (x < START + LENGTH - 1) { this.bumps.push({ x, h: U.rand(0.17, 0.24), w: U.rand(1.5, 2.0) }); x += U.rand(2.6, 3.4); }
+    while (x < START + LENGTH - 1) { this.bumps.push({ x, h: U.rand(0.17, 0.24) * BUMP, w: U.rand(1.5, 2.0) }); x += U.rand(2.6, 3.4); }
     Object.assign(this, { x: -1.5, wheel: 0, pitch: 0, pv: 0, psi: 0, pw: 0, coffee: 100, time: 0, done: null, finished: false,
       hitF: new Set(), hitR: new Set(), spilling: 0, rel: 0, bob: 0 });
   }

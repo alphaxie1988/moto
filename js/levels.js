@@ -1,0 +1,72 @@
+/* Licence classes (difficulty), bike per class, and progress/unlocks in localStorage. */
+(function () {
+  const L = (LR.levels = {
+    '2B': {
+      id: '2B', short: '2B', name: 'Class 2B', diff: 'Easy', bike: 'MT-15', cc: '155 cc', color: '#3fbf5f',
+      p: {
+        slope: { theta: 11, stall: 3.4 },
+        figure8: { lane: 2.0, speed: 2.3 },
+        crank: { L: 1.335, lane: 2.5, speed: 1.5 },
+        plank: { fall: 2.8, gust: 0.8, speed: 1.5 },
+        slalom: { gap: 3.4, half: 0.3, minR: 0.65 },
+        ebrake: { vmin: 33, vmax: 38, yellow: 13, red: 16.5 },
+        bumpy: { rim: 17, bump: 0.95, kick: 0.35 },
+      },
+    },
+    '2A': {
+      id: '2A', short: '2A', name: 'Class 2A', diff: 'Medium', bike: 'MT-03', cc: '321 cc', color: '#ff9f1a',
+      p: {
+        slope: { theta: 13, stall: 3.4 },
+        figure8: { lane: 1.8, speed: 2.6 },
+        crank: { L: 1.38, lane: 2.3, speed: 1.6 },
+        plank: { fall: 3.2, gust: 1.0, speed: 1.65 },
+        slalom: { gap: 3.0, half: 0.32, minR: 0.75 },
+        ebrake: { vmin: 38, vmax: 44, yellow: 16, red: 19 },
+        bumpy: { rim: 16, bump: 1.0, kick: 0.4 },
+      },
+    },
+    '2': {
+      id: '2', short: '2', name: 'Class 2', diff: 'Hard', bike: 'MT-07', cc: '689 cc', color: '#ff4b3a',
+      p: {
+        slope: { theta: 15, stall: 4.0 },
+        figure8: { lane: 1.6, speed: 2.9 },
+        crank: { L: 1.4, lane: 2.1, speed: 1.8 },
+        plank: { fall: 3.6, gust: 1.2, speed: 1.8 },
+        slalom: { gap: 2.7, half: 0.36, minR: 0.85 },
+        ebrake: { vmin: 45, vmax: 50, yellow: 20, red: 22.5 },
+        bumpy: { rim: 15, bump: 1.1, kick: 0.45 },
+      },
+    },
+  });
+  LR.levelOrder = ['2B', '2A', '2'];
+  LR.level = L[LR.settings.level] ? LR.settings.level : '2B';
+  LR.lvl = () => L[LR.level];
+  LR.P = (game) => L[LR.level].p[game];
+
+  // one-time migration: stars from before classes existed count toward Class 2B
+  const old = LR.store.get('best', null);
+  if (old && !LR.store.get('best_2B', null)) LR.store.set('best_2B', old);
+
+  const prog = (LR.progress = {
+    best: (lv) => LR.store.get('best_' + lv, {}),
+    record(lv, id, stars) {
+      const b = prog.best(lv);
+      if ((stars || 0) > (b[id] || 0)) { b[id] = stars; LR.store.set('best_' + lv, b); }
+    },
+    total: (lv) => { const b = prog.best(lv); return LR.order.reduce((s, id) => s + (b[id] || 0), 0); },
+    perfect: (lv) => { const b = prog.best(lv); return LR.order.every((id) => b[id] === 3); },
+    unlocked(lv) {
+      const i = LR.levelOrder.indexOf(lv);
+      return i <= 0 || prog.perfect(LR.levelOrder[i - 1]);
+    },
+    next: (lv) => LR.levelOrder[LR.levelOrder.indexOf(lv) + 1],
+  });
+
+  LR.setLevel = function (lv) {
+    if (!L[lv] || !prog.unlocked(lv)) return false;
+    LR.level = lv; LR.settings.level = lv; LR.saveSettings();
+    if (LR.bike && LR.bike.setModel) LR.bike.setModel(L[lv].bike);
+    return true;
+  };
+  if (!prog.unlocked(LR.level)) LR.level = '2B';
+})();

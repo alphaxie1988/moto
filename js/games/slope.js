@@ -3,14 +3,14 @@
    release brake and move off without rolling back or stalling. */
 (function () {
   const U = LR.util, ui = LR.ui;
-  const THETA = U.deg(13), G = 9.81 * Math.sin(THETA);
+  let THETA, G, STALL_K; // set per licence class in create()
   const S_A = -14, S_B = 7; // slope start / crest (m along slope, 0 = stop line)
 
   LR.games.slope = {
     id: 'slope', num: 1, title: 'Slope Start', icon: '⛰️', controls: 'touch',
     tip: "Hold BRAKE, ease the CLUTCH up!", demo: 'clutch',
     keys: 'Desktop: hold Space = brake, ↑/↓ = clutch',
-    create: () => new Slope(),
+    create: () => { const p = LR.P('slope'); THETA = U.deg(p.theta); G = 9.81 * Math.sin(THETA); STALL_K = p.stall; return new Slope(); },
   };
 
   function Slope() {
@@ -90,7 +90,7 @@
     // stall model: clutch engaged while barely moving bogs the engine
     if (!this.stalled && this.braked) {
       const load = U.clamp((this.c - 0.62) / 0.38, 0, 1) * U.clamp(1 - this.v / 1.3, 0, 1);
-      this.stall = Math.max(0, this.stall + (load > 0 ? load * 3.2 : -0.8) * dt);
+      this.stall = Math.max(0, this.stall + (load > 0 ? load * STALL_K : -0.8) * dt);
       if (this.stall >= 1) {
         this.stalled = true;
         LR.audio.engineStop(); LR.audio.bad(); LR.vibrate([80, 60, 80]);

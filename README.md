@@ -13,6 +13,16 @@ Plain HTML5 Canvas + JS. No build step and no dependencies.
 | 6 | Emergency Brake | Stop between the yellow and red lines; full brakes stop short | FRONT + REAR buttons |
 | 7 | Bumpy Road | Keep the coffee on the tank level | Gyro tilt |
 
+### Licence classes
+
+| Class | Difficulty | Bike | Unlock |
+|---|---|---|---|
+| 2B | Easy | MT-15 | Available from the start |
+| 2A | Medium | MT-03 | ★★★ on all 7 courses in Class 2B |
+| 2 | Hard | MT-07 | ★★★ on all 7 courses in Class 2A |
+
+Each class changes the course settings, such as slope angle, lane width, gust strength, brake-test speed and spill limit. All values are in `js/levels.js`. Best stars per class, the selected class and the last licence result are saved in `localStorage` under keys starting with `lr_`.
+
 At the end of the full test you get a **Licence Test Result**: you pass with 18 demerit points or fewer and no immediate fails. These are game rules, not the official scoring.
 
 ## Run
@@ -32,10 +42,11 @@ On iPhone, tap **Start** and allow "Motion & Orientation" access when asked.
 ## Code map
 
 - `js/core.js`: namespace, utils, canvas + main loop
+- `js/levels.js`: licence classes, per-class settings, progress and unlocks
 - `js/input.js`: gyro tilt (zeroed when you press Ready), multi-touch, keyboard and drag fallback
 - `js/ui.js`: outlined text, buttons, popups and banners
 - `js/bike.js`: bike drawings (side, top and rear views)
 - `js/audio.js`: WebAudio blips and engine drone
 - `js/games/*.js`: one file per course. Each exports `create()` → `{update(dt, active), draw(ctx), finished, result}`
 - `js/app.js`: screens (title, menu, intro, result, licence) and the play-scene wrapper
-- `tools/sim.js`: headless balance tests that drive the real game code with scripted players (`node tools/sim.js`)
+- `tools/sim.js`: headless balance tests that drive the real game code with scripted players (`node tools/sim.js [2B|2A|2]`)
