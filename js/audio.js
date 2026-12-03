@@ -1,4 +1,4 @@
-/* Tiny WebAudio sound kit: blips, jingles and an engine drone */
+/* Tiny WebAudio sound kit: blips, jingles, wind and a synthesized engine (firing order per bike model) */
 (function () {
   const A = (LR.audio = { ctx: null, master: null, eng: null });
 
@@ -43,16 +43,10 @@
   A.sad = () => [392, 349, 311, 262].forEach((f, i) => A.tone(f, 0.28, 'triangle', 0.2, null, i * 0.18));
 
   // Wind gust: filtered noise swooshing across the stereo field from the gust's side
-  let noiseBuf = null;
   A.wind = function (dir = 1, strength = 1) {
     if (!ok()) return;
     const c = A.ctx, t = c.currentTime, dur = 1.1;
-    if (!noiseBuf) {
-      noiseBuf = c.createBuffer(1, c.sampleRate * 1.5, c.sampleRate);
-      const d = noiseBuf.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    }
-    const src = c.createBufferSource(); src.buffer = noiseBuf;
+    const src = c.createBufferSource(); src.buffer = getNoise();
     const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2;
     bp.frequency.setValueAtTime(350, t);
     bp.frequency.exponentialRampToValueAtTime(1300, t + 0.35);
@@ -72,33 +66,125 @@
     src.start(t); src.stop(t + dur + 0.05);
   };
 
-  // Engine drone: two detuned saws through a lowpass
+  /* ---------- Engine: synthesized exhaust pulses with each bike's real firing order ---------- */
+  // fires: crank angles (0–720° = one 4-stroke cycle) where a cylinder fires. The uneven 270° twin gives the MT-07 its lumpy beat.
+  // rpmK maps the games' generic rpm to each engine's range. res = exhaust resonance (kept 300–600 Hz so phone speakers can play it).
+  const ENGINES = {
+    'MT-15': { fires: [0], rpmK: 1.75, drive: 3.4, res: 560, rasp: 0.55, tone: 1.0 },          // 155 cc single: buzzy, revvy
+    'MT-03': { fires: [0, 180], rpmK: 1.35, drive: 2.8, res: 430, rasp: 0.45, tone: 0.9 },     // 321 cc 180° parallel twin: smooth snarl
+    'MT-07': { fires: [0, 270], rpmK: 0.95, drive: 3.2, res: 330, rasp: 0.6, tone: 0.8 },      // 689 cc 270° crossplane twin: lumpy rumble
+  };
+  const waves = {};
+  function pulseWave(spec) {
+    const key = spec.fires.join(',');
+    if (waves[key]) return waves[key];
+    // one cycle in the time domain: a sharp bang per firing + a softer pressure rebound, then Fourier → PeriodicWave
+    const M = 1024, N = 64, x = new Float32Array(M);
+    for (let m = 0; m < M; m++) {
+      let v = 0;
+      for (const deg of spec.fires) {
+        let d = m / M - deg / 720; d -= Math.round(d);
+        v += Math.exp(-((d / 0.028) ** 2)) - 0.55 * Math.exp(-(((d - 0.06) / 0.05) ** 2));
+      }
+      x[m] = v;
+    }
+    const re = new Float32Array(N), im = new Float32Array(N);
+    for (let n = 1; n < N; n++) {
+      let a = 0, b = 0;
+      for (let m = 0; m < M; m++) { const ph = (2 * Math.PI * n * m) / M; a += x[m] * Math.cos(ph); b += x[m] * Math.sin(ph); }
+      re[n] = (2 * a) / M; im[n] = (2 * b) / M;
+    }
+    return (waves[key] = A.ctx.createPeriodicWave(re, im));
+  }
+  function driveCurve(k) {
+    const n = 1024, c = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; c[i] = Math.tanh(k * x) / Math.tanh(k); }
+    return c;
+  }
+  let noise = null;
+  function getNoise() {
+    if (!noise) {
+      const c = A.ctx; noise = c.createBuffer(1, c.sampleRate * 1.5, c.sampleRate);
+      const d = noise.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    return noise;
+  }
+
   A.engineStart = function () {
     if (!ok() || A.eng) return;
-    const c = A.ctx;
-    const g = c.createGain(); g.gain.value = 0;
-    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600;
-    const o1 = c.createOscillator(); o1.type = 'sawtooth';
-    const o2 = c.createOscillator(); o2.type = 'square';
-    o1.connect(f); o2.connect(f); f.connect(g); g.connect(A.master);
-    o1.start(); o2.start();
-    A.eng = { g, f, o1, o2 };
-    A.engineSet(1400, 0.08);
+    const c = A.ctx, t = c.currentTime;
+    const spec = ENGINES[LR.bike && LR.bike.model] || ENGINES['MT-03'];
+    const out = c.createGain(); out.gain.value = 0;
+    // combustion pulses → grit → exhaust resonance → muffler lowpass
+    const pulse = c.createOscillator(); pulse.setPeriodicWave(pulseWave(spec));
+    const pre = c.createGain(); pre.gain.value = 0.8;
+    const shaper = c.createWaveShaper(); shaper.curve = driveCurve(spec.drive); shaper.oversample = '2x';
+    const res = c.createBiquadFilter(); res.type = 'peaking'; res.frequency.value = spec.res; res.Q.value = 1.3; res.gain.value = 9;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.9; lp.frequency.value = 900;
+    const body = c.createGain(); body.gain.value = spec.tone;
+    pulse.connect(pre); pre.connect(shaper); shaper.connect(res); res.connect(lp); lp.connect(body); body.connect(out);
+    // exhaust rasp: noise that only sounds on each firing (gated by the pulse wave itself)
+    const ns = c.createBufferSource(); ns.buffer = getNoise(); ns.loop = true;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 0.8;
+    const gate = c.createGain(); gate.gain.value = 0;
+    const depth = c.createGain(); depth.gain.value = 0.5;
+    const rasp = c.createGain(); rasp.gain.value = spec.rasp * 0.4;
+    pulse.connect(depth); depth.connect(gate.gain);
+    ns.connect(bp); bp.connect(gate); gate.connect(rasp); rasp.connect(out);
+    out.connect(A.master);
+    pulse.start(); ns.start();
+    A.eng = { out, pulse, lp, rasp, ns, spec, rpm: 1400 * spec.rpmK, peak: 0, last: t, pop: 0, blipUntil: t + 0.7 };
+    // start-up "vroom": quick blip of the throttle, then settle to idle
+    const idle = (1400 * spec.rpmK) / 120;
+    pulse.frequency.setValueAtTime(idle * 0.6, t);
+    pulse.frequency.linearRampToValueAtTime(idle * 2.6, t + 0.22);
+    pulse.frequency.setTargetAtTime(idle, t + 0.25, 0.15);
+    lp.frequency.setValueAtTime(800, t); lp.frequency.linearRampToValueAtTime(3200, t + 0.22); lp.frequency.setTargetAtTime(900, t + 0.25, 0.15);
+    out.gain.setTargetAtTime(LR.settings.sound ? 0.14 : 0, t, 0.03);
   };
+
   A.engineSet = function (rpm, vol = 0.08) {
-    if (!A.eng) return;
-    const t = A.ctx.currentTime;
-    const hz = Math.max(20, rpm / 60) * 2;
-    A.eng.o1.frequency.setTargetAtTime(hz, t, 0.05);
-    A.eng.o2.frequency.setTargetAtTime(hz * 0.5 * 1.01, t, 0.05);
-    A.eng.f.frequency.setTargetAtTime(300 + rpm * 0.15, t, 0.05);
-    A.eng.g.gain.setTargetAtTime(LR.settings.sound ? vol : 0, t, 0.05);
+    const e = A.eng;
+    if (!e) return;
+    const c = A.ctx, t = c.currentTime, dt = Math.max(0.001, t - e.last), sp = e.spec;
+    const r = Math.max(700, rpm) * sp.rpmK;
+    if (t > e.blipUntil) {
+      e.pulse.frequency.setTargetAtTime(r / 120, t, 0.05);
+      e.lp.frequency.setTargetAtTime(Math.min(5200, 500 + r * 0.42), t, 0.06);
+      e.out.gain.setTargetAtTime(LR.settings.sound ? vol * 1.7 : 0, t, 0.05);
+    }
+    // more rasp when revving up (on the throttle), less when coasting
+    const rising = r > e.rpm + 20 * dt * 60;
+    e.rasp.gain.setTargetAtTime(sp.rasp * (rising ? 0.55 : 0.3) * Math.min(1.3, 0.5 + r / 6000), t, 0.08);
+    // pops & crackles when the revs fall sharply from high (closing the throttle / hard braking)
+    e.peak = Math.max(r, e.peak - 2500 * dt);
+    if (e.peak > 2800 * sp.rpmK && e.peak - r > 1100 * sp.rpmK && t - e.pop > 1.1) { e.pop = t; A.crackle(); }
+    e.rpm = r; e.last = t;
   };
+
+  A.crackle = function () {
+    if (!ok()) return;
+    const c = A.ctx, t0 = c.currentTime, n = 3 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < n; i++) {
+      const t = t0 + 0.04 + Math.random() * 0.45;
+      const src = c.createBufferSource(); src.buffer = getNoise();
+      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900 + Math.random() * 1500; f.Q.value = 1.2;
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35 + Math.random() * 0.3, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03 + Math.random() * 0.03);
+      src.connect(f); f.connect(g); g.connect(A.master);
+      src.start(t, Math.random()); src.stop(t + 0.08);
+    }
+  };
+
   A.engineStop = function () {
-    if (!A.eng) return;
-    const e = A.eng; A.eng = null;
+    const e = A.eng;
+    if (!e) return;
+    A.eng = null;
     const t = A.ctx.currentTime;
-    e.g.gain.setTargetAtTime(0, t, 0.08);
-    setTimeout(() => { try { e.o1.stop(); e.o2.stop(); } catch (err) { /* already stopped */ } }, 400);
+    e.pulse.frequency.setTargetAtTime(Math.max(8, e.rpm / 120) * 0.35, t, 0.18); // spin down
+    e.out.gain.setTargetAtTime(0, t, 0.12);
+    setTimeout(() => { try { e.pulse.stop(); e.ns.stop(); e.out.disconnect(); } catch (err) { /* already stopped */ } }, 700);
   };
 })();

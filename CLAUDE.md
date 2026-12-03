@@ -25,7 +25,7 @@ node tools/sim.js [2B|2A|2]          # headless balance check that drives the re
 | `js/core.js` | `LR` namespace, `LR.util`, `LR.store` (localStorage, `lr_` prefix), canvas, main loop, `LR.order` (course order) |
 | `js/levels.js` | Licence classes 2B/2A/2 (bike, colour, per-course settings), `LR.P(gameId)`, `LR.progress` (best stars and unlocks), `LR.setLevel` |
 | `js/input.js` | `LR.input.tilt` (degrees, zeroed at GO), pointers, keys, drag-to-tilt fallback when there's no gyro |
-| `js/audio.js` | WebAudio: blips, `engineStart/Set/Stop`, `wind(dir, strength)` |
+| `js/audio.js` | WebAudio: blips, `wind(dir, strength)`, and a synthesized engine (`engineStart/Set/Stop`, `crackle`). Firing order and tone per bike are in `ENGINES` |
 | `js/ui.js` | `LR.ui` canvas helpers (`topBar` draws the class chip), `LR.fx` popups/banner/particles |
 | `js/bike.js` | `LR.bike.side/top/rear` in metres × px-per-m. `setModel('MT-15'|'MT-03'|'MT-07')`, `withModel` |
 | `js/games/*.js` | One course per file (see the contract below) |
@@ -54,6 +54,7 @@ node tools/sim.js [2B|2A|2]          # headless balance check that drives the re
 - **Classes:** Easy 2B = MT-15, Medium 2A = MT-03, Hard 2 = MT-07. The next class unlocks by **passing the previous class's full licence test** (`passed_<class>` in storage) **or** by getting ★★★ on every course of that class. The class chip must stay visible during play.
 - **Intros:** Cooking-Mama-short, meaning one tip line plus an animated gesture demo. No instruction lists.
 - **Look:** Cooking Mama style, mixed camera views, stars per course, Licence Test Result card at the end.
+- **Bike sizes:** each model follows approximate real proportions (`MODELS` in `js/bike.js`: length/wheelbase `kx`, height `ky`, tank/engine `bulk`, rear tyre width `tyre`). Tank and engine bulk is a little exaggerated so the difference reads on a phone. The rider is never resized.
 - **Branding:** bikes are generic drawings with no logos. Model names appear only as text.
 - **Analytics:** the Google Analytics tag `G-KTJTR3X63V` sits right after `<head>` in `index.html`. Keep it.
 

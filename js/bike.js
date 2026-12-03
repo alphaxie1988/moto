@@ -1,19 +1,25 @@
 /* Cartoon naked-sport bike in MT-03 style (icon blue, twin LED eyes, gold USD forks).
    All three views draw in metres, scaled by `s` px/m. No logos. */
 (function () {
-  // Body colours + size per model (changed by setModel). Generic styling only, no logos.
+  // Body colours + real-world proportions per model (changed by setModel). Generic styling only, no logos.
+  // Relative to the MT-03 drawing (≈2,090 mm long, 1,380 mm wheelbase), from approximate spec-sheet figures:
+  //   kx   length/wheelbase   MT-15 ≈1,990 mm / 1,335 mm · MT-07 ≈2,085 mm / 1,400 mm
+  //   ky   height             MT-15 ≈1,065 mm · MT-07 ≈1,105 mm (taller, sits higher)
+  //   bulk tank + engine size (155 cc single vs 321 cc twin vs 689 cc twin)
+  //   tyre rear tyre width    140 mm / 140 mm / 180 mm
+  // The rider is never scaled (same person on every bike); all bikes use 17-inch wheels.
   const MODELS = {
-    'MT-15': { body: '#1fa3d6', dark: '#0f6c96', light: '#7ad8ff', k: 0.93 },
-    'MT-03': { body: '#2649c7', dark: '#18308a', light: '#5a82ff', k: 1.0 },
-    'MT-07': { body: '#33373f', dark: '#1b1d22', light: '#3fd6e8', k: 1.08 },
+    'MT-15': { body: '#1fa3d6', dark: '#0f6c96', light: '#7ad8ff', kx: 0.955, ky: 0.97, bulk: 0.82, tyre: 0.95 },
+    'MT-03': { body: '#2649c7', dark: '#18308a', light: '#5a82ff', kx: 1.0, ky: 1.0, bulk: 1.0, tyre: 1.0 },
+    'MT-07': { body: '#33373f', dark: '#1b1d22', light: '#3fd6e8', kx: 1.015, ky: 1.04, bulk: 1.28, tyre: 1.29 },
   };
-  let BLUE, BLUE_D, BLUE_L, K;
+  let BLUE, BLUE_D, BLUE_L, KX, KY, BULK, TYRE;
   const BLACK = '#17181c', DARK = '#2c2f36', GREY = '#5b606b', SILVER = '#c3c8d1', GOLD = '#e0a91c';
   const JACKET = '#e8473f', VEST = '#ffe03a', JEANS = '#2b3a63', SKIN = '#ffd2ac';
   const b = (LR.bike = { MODELS });
   b.setModel = function (name) {
     const m = MODELS[name] || MODELS['MT-03'];
-    BLUE = m.body; BLUE_D = m.dark; BLUE_L = m.light; K = m.k; b.model = name; b.BLUE = BLUE;
+    BLUE = m.body; BLUE_D = m.dark; BLUE_L = m.light; KX = m.kx; KY = m.ky; BULK = m.bulk; TYRE = m.tyre; b.model = name; b.BLUE = BLUE;
   };
   b.setModel(LR.levels ? LR.lvl().bike : 'MT-03');
   // draw with a specific model without changing the current one
@@ -37,6 +43,11 @@
     if (stroke) { ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); }
   }
 
+  // grow/shrink a part (tank, engine) around its own centre
+  function bulkAt(ctx, cx, cy, fn) {
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(BULK, BULK); ctx.translate(-cx, -cy); fn(); ctx.restore();
+  }
+
   function wheel(ctx, cx, cy, r, rot, front) {
     circ(ctx, cx, cy, r, BLACK);
     circ(ctx, cx, cy, r * 0.74, '#30333b');
@@ -56,14 +67,15 @@
   b.side = function (ctx, x, y, s, o = {}) {
     const pitch = o.pitch || 0, rot = o.wheelRot || 0, pose = o.rider === undefined ? 'sit' : o.rider;
     ctx.save();
-    ctx.translate(x, y); ctx.rotate(pitch); ctx.scale(s * K, s * K);
+    ctx.translate(x, y); ctx.rotate(pitch); ctx.scale(s, s);
     if (o.shadow !== false) {
-      ctx.save(); ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.ellipse(0, 0, 1.05, 0.06, 0, 0, Math.PI * 2); ctx.fillStyle = '#000'; ctx.fill(); ctx.restore();
+      ctx.save(); ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.ellipse(0, 0, 1.05 * KX, 0.06, 0, 0, Math.PI * 2); ctx.fillStyle = '#000'; ctx.fill(); ctx.restore();
     }
     const body = o.bodyDrop || 0;
-    // wheels
-    wheel(ctx, -0.69, -0.3, 0.3, rot, false);
-    wheel(ctx, 0.69, -0.3, 0.3, rot, true);
+    // wheels stay round (17-inch on all models); only their spacing follows the wheelbase
+    wheel(ctx, -0.69 * KX, -0.3, 0.3, rot, false);
+    wheel(ctx, 0.69 * KX, -0.3, 0.3, rot, true);
+    ctx.save(); ctx.scale(KX, KY); // bike body in model proportions (origin = ground, so it grows upward)
     ctx.save(); ctx.translate(0, body);
     // swingarm
     poly(ctx, [-0.12, -0.5, -0.69, -0.34, -0.69, -0.26, -0.12, -0.41], DARK);
@@ -71,9 +83,11 @@
     poly(ctx, [0.22, -0.36, -0.1, -0.24, -0.42, -0.27, -0.42, -0.17, -0.12, -0.16, 0.24, -0.28], '#24262b');
     circ(ctx, -0.42, -0.22, 0.05, SILVER);
     // engine
-    poly(ctx, [-0.18, -0.46, 0.3, -0.4, 0.38, -0.62, 0.12, -0.74, -0.16, -0.68], '#3c4049');
-    ctx.lineWidth = 0.02; ctx.strokeStyle = GREY;
-    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(0.02 + i * 0.07, -0.47); ctx.lineTo(0.08 + i * 0.07, -0.68); ctx.stroke(); }
+    bulkAt(ctx, 0.1, -0.57, () => {
+      poly(ctx, [-0.18, -0.46, 0.3, -0.4, 0.38, -0.62, 0.12, -0.74, -0.16, -0.68], '#3c4049');
+      ctx.lineWidth = 0.02; ctx.strokeStyle = GREY;
+      for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(0.02 + i * 0.07, -0.47); ctx.lineTo(0.08 + i * 0.07, -0.68); ctx.stroke(); }
+    });
     // frame
     limb(ctx, 0.4, -1.0, -0.12, -0.52, 0.05, BLACK);
     limb(ctx, 0.4, -0.92, 0.05, -0.45, 0.04, BLACK);
@@ -93,10 +107,12 @@
     // seat
     poly(ctx, [-0.02, -0.91, -0.46, -0.96, -0.5, -0.9, -0.02, -0.84], BLACK);
     // tank + shrouds
-    poly(ctx, [-0.04, -0.92, 0.18, -1.04, 0.38, -1.02, 0.5, -0.8, 0.32, -0.68, 0.0, -0.76], BLUE);
-    poly(ctx, [0.18, -0.8, 0.5, -0.8, 0.32, -0.68, 0.1, -0.72], BLUE_D);
-    poly(ctx, [0.05, -0.97, 0.2, -1.03, 0.34, -1.01, 0.12, -0.96], BLUE_L);
-    poly(ctx, [0.24, -0.92, 0.42, -0.9, 0.34, -0.82], BLACK);
+    bulkAt(ctx, 0.24, -0.86, () => {
+      poly(ctx, [-0.04, -0.92, 0.18, -1.04, 0.38, -1.02, 0.5, -0.8, 0.32, -0.68, 0.0, -0.76], BLUE);
+      poly(ctx, [0.18, -0.8, 0.5, -0.8, 0.32, -0.68, 0.1, -0.72], BLUE_D);
+      poly(ctx, [0.05, -0.97, 0.2, -1.03, 0.34, -1.01, 0.12, -0.96], BLUE_L);
+      poly(ctx, [0.24, -0.92, 0.42, -0.9, 0.34, -0.82], BLACK);
+    });
     // face mask + LED eye + projector
     poly(ctx, [0.42, -1.0, 0.58, -0.94, 0.6, -0.82, 0.46, -0.78], '#1d1f25');
     ctx.save(); ctx.shadowColor = '#8ff3ff'; ctx.shadowBlur = 0.12 * s;
@@ -107,6 +123,7 @@
     limb(ctx, 0.33, -1.1, 0.3, -1.26, 0.015, BLACK);
     ctx.beginPath(); ctx.ellipse(0.3, -1.29, 0.06, 0.035, -0.2, 0, Math.PI * 2); ctx.fillStyle = BLACK; ctx.fill();
     ctx.restore();
+    ctx.restore(); // end model proportions
 
     if (pose) rider(ctx, pose, body, o.riderLean || 0);
     ctx.restore();
@@ -117,6 +134,9 @@
     if (pose === 'stand') { hip = [-0.08, -1.24]; knee = [0.2, -0.86]; sh = [0.22, -1.66]; head = [0.32, -1.86]; }
     else { hip = [-0.18, -0.98 + body]; knee = [0.2, -0.88 + body]; sh = [0.02, -1.5 + body]; head = [0.1, -1.7 + body]; }
     sh = [sh[0] + lean, sh[1]]; head = [head[0] + lean * 1.2, head[1]];
+    // sit on this bike's seat/pegs/bars: shift anchors with the model's proportions (rider size unchanged)
+    const P = (p) => [p[0] * KX, p[1] - (KY - 1) * (p === foot ? 0.52 : 0.95)]; // pegs/seat move with the bike's height
+    [hip, knee, foot, sh, head, grip] = [hip, knee, foot, sh, head, grip].map(P);
     limb(ctx, hip[0], hip[1], knee[0], knee[1], 0.16, JEANS);
     limb(ctx, knee[0], knee[1], foot[0], foot[1], 0.13, JEANS);
     poly(ctx, [foot[0] - 0.06, foot[1] - 0.05, foot[0] + 0.14, foot[1] - 0.04, foot[0] + 0.14, foot[1] + 0.04, foot[0] - 0.08, foot[1] + 0.04], BLACK);
@@ -139,11 +159,12 @@
   b.top = function (ctx, x, y, heading, s, o = {}) {
     const steer = o.steer || 0, lean = o.lean || 0;
     ctx.save();
-    ctx.translate(x, y); ctx.rotate(heading); ctx.scale(s * K, s * K);
-    ctx.save(); ctx.globalAlpha = 0.22; ctx.beginPath(); ctx.ellipse(0.05, 0.12 + lean * 0.1, 1.0, 0.32, 0, 0, Math.PI * 2); ctx.fillStyle = '#000'; ctx.fill(); ctx.restore();
-    // tyres
+    ctx.translate(x, y); ctx.rotate(heading); ctx.scale(s, s);
+    ctx.save(); ctx.scale(KX, 1); // bike length in model proportions
+    ctx.save(); ctx.globalAlpha = 0.22; ctx.beginPath(); ctx.ellipse(0.05, 0.12 + lean * 0.1, 1.0, 0.32 * BULK, 0, 0, Math.PI * 2); ctx.fillStyle = '#000'; ctx.fill(); ctx.restore();
+    // tyres (rear width follows the real tyre: 140 vs 180 mm)
     ctx.fillStyle = BLACK;
-    LR.ui.rr(ctx, -0.99, -0.07, 0.6, 0.14, 0.06); ctx.fill();
+    LR.ui.rr(ctx, -0.99, -0.07 * TYRE, 0.6, 0.14 * TYRE, 0.06); ctx.fill();
     ctx.save(); ctx.translate(0.69, 0); ctx.rotate(steer);
     LR.ui.rr(ctx, -0.3, -0.06, 0.6, 0.12, 0.06); ctx.fillStyle = BLACK; ctx.fill();
     ctx.restore();
@@ -151,19 +172,20 @@
     poly(ctx, [-0.86, 0, -0.45, -0.13, -0.45, 0.13], BLUE);
     circ(ctx, -0.84, 0, 0.035, '#ff2d3d');
     LR.ui.rr(ctx, -0.52, -0.11, 0.52, 0.22, 0.1); ctx.fillStyle = BLACK; ctx.fill();
-    ctx.beginPath(); ctx.ellipse(0.17, 0, 0.3, 0.18, 0, 0, Math.PI * 2); ctx.fillStyle = BLUE; ctx.fill();
-    ctx.beginPath(); ctx.ellipse(0.14, -0.06, 0.16, 0.05, 0, 0, Math.PI * 2); ctx.fillStyle = BLUE_L; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0.17, 0, 0.3 * BULK, 0.18 * BULK, 0, 0, Math.PI * 2); ctx.fillStyle = BLUE; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0.14, -0.06 * BULK, 0.16 * BULK, 0.05 * BULK, 0, 0, Math.PI * 2); ctx.fillStyle = BLUE_L; ctx.fill();
     poly(ctx, [0.46, -0.08, 0.6, -0.05, 0.6, 0.05, 0.46, 0.08], '#1d1f25');
     // handlebar (rotates with steer)
     ctx.save(); ctx.translate(0.4, 0); ctx.rotate(steer * 0.8);
     limb(ctx, 0, -0.36, 0, 0.36, 0.04, BLACK);
     circ(ctx, 0.08, -0.36, 0.05, BLACK); circ(ctx, 0.08, 0.36, 0.05, BLACK);
     ctx.restore();
-    // rider (shifts with lean)
+    ctx.restore(); // end model proportions
+    // rider (shifts with lean; never resized, hands follow the bars)
     if (o.rider !== false) {
-      const ly = lean * 0.12;
-      limb(ctx, -0.05, -0.22 + ly, 0.4, -0.33, 0.09, JACKET);
-      limb(ctx, -0.05, 0.22 + ly, 0.4, 0.33, 0.09, JACKET);
+      const ly = lean * 0.12, bx = 0.4 * KX;
+      limb(ctx, -0.05, -0.22 + ly, bx, -0.33, 0.09, JACKET);
+      limb(ctx, -0.05, 0.22 + ly, bx, 0.33, 0.09, JACKET);
       ctx.beginPath(); ctx.ellipse(-0.08, ly, 0.17, 0.27, 0, 0, Math.PI * 2); ctx.fillStyle = VEST; ctx.fill();
       ctx.lineWidth = 0.02; ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.stroke();
       circ(ctx, 0.04, lean * 0.2, 0.15, '#ffffff', BLACK, 0.025);
@@ -175,7 +197,7 @@
   /* Rear view. (x,y) = tyre contact point. lean = radians (+ = right). */
   b.rear = function (ctx, x, y, lean, s, o = {}) {
     ctx.save();
-    ctx.translate(x, y); ctx.rotate(lean); ctx.scale(o.mini ? s : s * K, o.mini ? s : s * K);
+    ctx.translate(x, y); ctx.rotate(lean); ctx.scale(s, s);
     if (o.mini) {
       LR.ui.rr(ctx, -0.07, -0.6, 0.14, 0.6, 0.06); ctx.fillStyle = BLACK; ctx.fill();
       poly(ctx, [-0.2, -0.95, 0.2, -0.95, 0.12, -0.75, -0.12, -0.75], BLUE);
@@ -185,7 +207,7 @@
       return;
     }
     // tyre
-    LR.ui.rr(ctx, -0.075, -0.62, 0.15, 0.62, 0.07); ctx.fillStyle = BLACK; ctx.fill();
+    LR.ui.rr(ctx, -0.075 * TYRE, -0.62, 0.15 * TYRE, 0.62, 0.07); ctx.fillStyle = BLACK; ctx.fill();
     // exhaust stub (right side)
     LR.ui.rr(ctx, 0.1, -0.38, 0.14, 0.12, 0.05); ctx.fillStyle = '#26282d'; ctx.fill();
     circ(ctx, 0.2, -0.32, 0.04, SILVER);
@@ -197,8 +219,9 @@
     ctx.save(); ctx.shadowColor = '#ff2d3d'; ctx.shadowBlur = 0.1 * s;
     LR.ui.rr(ctx, -0.12, -0.92, 0.24, 0.05, 0.02); ctx.fillStyle = '#ff3346'; ctx.fill(); ctx.restore();
     // tank sides peeking out
-    poly(ctx, [-0.36, -1.1, -0.2, -1.2, -0.2, -0.95, -0.32, -0.92], BLUE_D);
-    poly(ctx, [0.36, -1.1, 0.2, -1.2, 0.2, -0.95, 0.32, -0.92], BLUE_D);
+    const tb = BULK; // tank width
+    poly(ctx, [-0.36 * tb, -1.1, -0.2, -1.2, -0.2, -0.95, -0.32 * tb, -0.92], BLUE_D);
+    poly(ctx, [0.36 * tb, -1.1, 0.2, -1.2, 0.2, -0.95, 0.32 * tb, -0.92], BLUE_D);
     // legs
     limb(ctx, -0.16, -1.02, -0.24, -0.5, 0.15, JEANS);
     limb(ctx, 0.16, -1.02, 0.24, -0.5, 0.15, JEANS);
