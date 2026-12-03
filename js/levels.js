@@ -5,8 +5,8 @@
       id: '2B', short: '2B', name: 'Class 2B', diff: 'Easy', bike: 'MT-15', cc: '155 cc', color: '#3fbf5f',
       p: {
         slope: { theta: 11, stall: 3.4 },
-        figure8: { lane: 2.0, speed: 2.3 },
-        crank: { L: 1.335, lane: 2.5, speed: 1.5 },
+        figure8: { lane: 2.0, speed: 2.3, slack: 1.3 },
+        crank: { L: 1.335, lane: 2.5, speed: 1.5, slack: 1.3 },
         plank: { fall: 2.5, gust: 0.7, speed: 1.3 },
         slalom: { gap: 3.4, half: 0.3, minR: 0.65 },
         ebrake: { vmin: 33, vmax: 38, yellow: 13, red: 16.5 },
@@ -17,8 +17,8 @@
       id: '2A', short: '2A', name: 'Class 2A', diff: 'Medium', bike: 'MT-03', cc: '321 cc', color: '#ff9f1a',
       p: {
         slope: { theta: 13, stall: 3.4 },
-        figure8: { lane: 1.8, speed: 2.6 },
-        crank: { L: 1.38, lane: 2.3, speed: 1.6 },
+        figure8: { lane: 1.8, speed: 2.6, slack: 1.2 },
+        crank: { L: 1.38, lane: 2.3, speed: 1.6, slack: 1.2 },
         plank: { fall: 2.8, gust: 0.8, speed: 1.5 },
         slalom: { gap: 3.0, half: 0.32, minR: 0.75 },
         ebrake: { vmin: 38, vmax: 44, yellow: 16, red: 19 },
@@ -29,8 +29,8 @@
       id: '2', short: '2', name: 'Class 2', diff: 'Hard', bike: 'MT-07', cc: '689 cc', color: '#ff4b3a',
       p: {
         slope: { theta: 15, stall: 4.0 },
-        figure8: { lane: 1.6, speed: 2.9 },
-        crank: { L: 1.4, lane: 2.1, speed: 1.8 },
+        figure8: { lane: 1.6, speed: 2.9, slack: 1.12 },
+        crank: { L: 1.4, lane: 2.1, speed: 1.8, slack: 1.12 },
         plank: { fall: 3.2, gust: 1.0, speed: 1.65 },
         slalom: { gap: 2.7, half: 0.36, minR: 0.85 },
         ebrake: { vmin: 45, vmax: 50, yellow: 20, red: 22.5 },
@@ -59,6 +59,7 @@
       const i = LR.levelOrder.indexOf(lv);
       return i <= 0 || prog.perfect(LR.levelOrder[i - 1]);
     },
+    allPerfect: () => LR.levelOrder.every((lv) => prog.perfect(lv)),
     next: (lv) => LR.levelOrder[LR.levelOrder.indexOf(lv) + 1],
   });
 

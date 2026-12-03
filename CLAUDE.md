@@ -1,0 +1,65 @@
+# Licence Rider: project guide
+
+A Cooking-Mama-style mobile web game based on the motorcycle circuit test, with 7 mini-games.
+It is plain HTML5 Canvas and vanilla JS: no build step, no npm dependencies, no modules. Scripts load in order from `index.html` and share the global `LR` namespace.
+
+Live at https://alphaxie1988.github.io/moto/, served by GitHub Pages from `main` (repo `alphaxie1988/moto`, this folder is the repo root). Pushing to `main` deploys within about a minute.
+
+## Run and test
+
+```bash
+python3 -m http.server 8765          # http://localhost:8765. Desktop: ←/→ or drag = tilt, Space = brake, ↑/↓ = clutch
+node tools/sim.js [2B|2A|2]          # headless balance check that drives the real game code with scripted players
+```
+
+- **Run the sim after changing any physics or `js/levels.js` value.** Target per class: doing nothing (e.g. phone flat) gets 0–1 stars, a decent player gets 2–3, and each class is harder than the one before.
+- **Visual check:** Playwright at 390×800. Jump straight into a course with
+  `LR.app.mode='practice'; LR.app.queue=['plank']; LR.app.idx=0; LR.app.play('plank')`.
+  Emoji render as boxes in headless Chromium; that's expected.
+- **The gyro only works over HTTPS** (the live site, or a tunnel). iOS asks for permission on the Start tap (`LR.input.requestPermission`).
+
+## Layout
+
+| File | Role |
+|---|---|
+| `js/core.js` | `LR` namespace, `LR.util`, `LR.store` (localStorage, `lr_` prefix), canvas, main loop, `LR.order` (course order) |
+| `js/levels.js` | Licence classes 2B/2A/2 (bike, colour, per-course settings), `LR.P(gameId)`, `LR.progress` (best stars and unlocks), `LR.setLevel` |
+| `js/input.js` | `LR.input.tilt` (degrees, zeroed at GO), pointers, keys, drag-to-tilt fallback when there's no gyro |
+| `js/audio.js` | WebAudio: blips, `engineStart/Set/Stop`, `wind(dir, strength)` |
+| `js/ui.js` | `LR.ui` canvas helpers (`topBar` draws the class chip), `LR.fx` popups/banner/particles |
+| `js/bike.js` | `LR.bike.side/top/rear` in metres × px-per-m. `setModel('MT-15'|'MT-03'|'MT-07')`, `withModel` |
+| `js/games/*.js` | One course per file (see the contract below) |
+| `js/app.js` | DOM screens (title → class picker → menu → intro → play → result → licence), coach SVG, `PlayScene` |
+
+## Game contract
+
+`LR.games[id] = { id, num, title, icon, controls: 'tilt'|'touch', tip, demo: 'tilt'|'clutch'|'draw'|'brake', keys, create }`
+
+- **`create()` reads class settings first.** It sets module-level `let` values from `LR.P(id)`, then returns the instance. Only one game instance exists at a time.
+- **Instance methods:** `update(dt, active)`, `draw(ctx)`, and optionally `layout()`, `pointer(type, p)`, `start()`, `stop()`.
+- **Finishing:** set `finished = true` and `result = { stars 0–3, demerits, fail, reason, stats: [[label, value], …] }`, and show `LR.fx.show(...)`.
+- **Licence result rule** (game rules, not official): pass with ≤ 18 demerits and no `fail`.
+
+## Product decisions (from the owner; keep these)
+
+- **Course mechanics:**
+  - Slope: rollback meter, hold BRAKE and slide CLUTCH
+  - Figure 8: tilt to steer. Layout copies the owner's aerial photo of the real course: two side-by-side ring lanes touching in the middle. Start in the pink box on the top road **facing screen-left**, turn left down the entry lane, turn right onto the left ring and go ¾ anticlockwise. Cross onto the right ring, go ¾ clockwise, exit down, then turn left (east) to the finish. **Time limit 11 s** on the test clock.
+  - Crank: rear-tyre tracking with dotted previews. Layout copies the owner's photo: bottom road heading east, then left, right, left, left onto the top road, finishing heading west. Straights are half the first version's length (owner's request). **Time limit 6 s** on the test clock.
+  - Plank: gyro balance with random gusts, so a phone lying flat on a table must fail
+  - Slalom: draw one line
+  - E-brake: stop past the yellow line and before the red line
+  - Bumpy: stay balanced. The owner asked for something more realistic than the old coffee cup. Bumps throw the rider's weight forward or back, and tilting the phone leans the rider against the lurch. Being outside the safe zone drains GRIP; at 0 the rider falls off (immediate fail).
+- **Test clock:** the games run in slow motion, so the on-screen clock is scaled (`k` in figure8/crank) until a clean line reads under the real limit. `slack` in `js/levels.js` sets how tight that is per class.
+- **Classes:** Easy 2B = MT-15, Medium 2A = MT-03, Hard 2 = MT-07. The next class unlocks only with ★★★ on **every** course of the previous class. The class chip must stay visible during play.
+- **Intros:** Cooking-Mama-short, meaning one tip line plus an animated gesture demo. No instruction lists.
+- **Look:** Cooking Mama style, mixed camera views, stars per course, Licence Test Result card at the end.
+- **Branding:** bikes are generic drawings with no logos. Model names appear only as text.
+- **Analytics:** the Google Analytics tag `G-KTJTR3X63V` sits right after `<head>` in `index.html`. Keep it.
+
+## Conventions
+
+- **Layout:** portrait phone first. Lay out from `LR.W`/`LR.H` (CSS px) and offset from the top with `LR.safeTop`.
+- **Cache-busting:** bump the `?v=` version on every script and stylesheet in `index.html` with each release. Otherwise GitHub Pages' 10-minute cache can mix old and new files on players' phones.
+- **Commits:** author is `alphaxie1988` with the GitHub noreply email.
+- **Outside this folder:** `../index.json` and `../.env` are unrelated files. Never touch, read or commit them.

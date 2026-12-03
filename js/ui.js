@@ -55,10 +55,10 @@
     const tw = ctx.measureText(title).width;
     if (right) ui.plain(ctx, right, x + w - 16, y + h / 2 + 1, 18, INK, 'right', 800);
     const rw = right ? ctx.measureText(right).width : 0;
-    // licence-class chip, e.g. "2B · MT-15" (drops the bike name if space is tight)
+    // licence-class chip, e.g. "CLASS 2B" (just "2B" if space is tight); no bike model during play
     const lv = LR.lvl();
     ctx.font = `800 13px ${FONT}`;
-    let label = 'CLASS ' + lv.short + ' · ' + lv.bike;
+    let label = 'CLASS ' + lv.short;
     if (ctx.measureText(label).width + 16 > w - 44 - tw - rw - 36) label = lv.short;
     const cw = ctx.measureText(label).width + 16;
     const cx = Math.min(x + 44 + tw + 8, x + w - 16 - rw - 10 - cw);

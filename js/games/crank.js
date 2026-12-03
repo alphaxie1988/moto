@@ -1,33 +1,41 @@
 /* 3. Crank Course — Rear Wheel Tracking.
    Bicycle-model physics: the rear tyre cuts inside the front. Dotted lines preview where
-   each tyre will go. Clear 4 right-angle corners without either tyre touching the kerb. */
+   each tyre will go. Layout follows the real test-centre crank (aerial photo from the owner):
+   start on the bottom road heading east → LEFT up channel 1 → RIGHT along the middle channel →
+   LEFT up channel 2 → LEFT onto the top road → finish (heading west). */
 (function () {
   const U = LR.util, ui = LR.ui;
   const MAX_STEER = U.deg(38), FOOT = 46;
-  let L, LANE, SPEED; // set per licence class in create()
-  const PATH = [[0, 2.5], [0, -5], [4.2, -5], [4.2, -10], [0, -10], [0, -18]];
-  const FINISH_Y = -15.5;
+  let L, LANE, SPEED, SLACK; // set per licence class in create()
+  // centreline in metres (x east, y south); straights ~0.28x of the photo (owner asked for half of the first version)
+  const X1 = 2.5, X2 = 8, YM = -5.25, YT = -11, FINISH_X = 5.8, LIMIT = 6;
+  const PATH = [[-2.5, 0], [X1, 0], [X1, YM], [X2, YM], [X2, YT], [3.5, YT]];
+  const SPURS = [[[X1, 0], [X1 + 2.2, 0]], [[X2, YT], [X2 + 2.2, YT]]]; // open road continuing past the turns
 
   LR.games.crank = {
     id: 'crank', num: 3, title: 'Crank Course', icon: '⤴️', controls: 'tilt',
     tip: "Tilt! Go wide at the corners!", demo: 'tilt',
     keys: 'Desktop: ← / → to tilt (or drag)',
-    create: () => { const p = LR.P('crank'); L = p.L; LANE = p.lane; SPEED = p.speed; return new Crank(); },
+    create: () => { const p = LR.P('crank'); L = p.L; LANE = p.lane; SPEED = p.speed; SLACK = p.slack || 1.2; return new Crank(); },
   };
 
   function Crank() {
     this.rects = [];
-    for (let i = 0; i < PATH.length - 1; i++) {
-      const [ax, ay] = PATH[i], [bx, by] = PATH[i + 1];
+    const segs = [];
+    for (let i = 0; i < PATH.length - 1; i++) segs.push([PATH[i], PATH[i + 1]]);
+    for (const [[ax, ay], [bx, by]] of segs.concat(SPURS)) {
       this.rects.push({ x0: Math.min(ax, bx) - LANE / 2, y0: Math.min(ay, by) - LANE / 2, x1: Math.max(ax, bx) + LANE / 2, y1: Math.max(ay, by) + LANE / 2 });
     }
-    Object.assign(this, { rx: 0, ry: 1.4, th: -Math.PI / 2, d: 0, v: 0, time: 0, touches: 0, cool: 0, hitF: false, hitR: false,
-      footT: 0, trailF: [], trailR: [], trailT: 0, done: null, finished: false, camY: 0 });
-    this.camY = this.ry - 0.69;
+    // "slow motion" test clock: a clean run reads ~LIMIT/SLACK seconds
+    const len = (X1 - (-1.6 + L)) + -YM + (X2 - X1) + (YM - YT) + (X2 - FINISH_X);
+    this.k = LIMIT / ((len / SPEED + SPEED / 3) * SLACK);
+    Object.assign(this, { rx: -1.6, ry: 0, th: 0, d: 0, v: 0, time: 0, touches: 0, cool: 0, hitF: false, hitR: false,
+      footT: 0, trailF: [], trailR: [], trailT: 0, done: null, finished: false });
+    this.camX = this.rx + 0.69 + 2; this.camY = this.ry;
     this.layout();
   }
 
-  Crank.prototype.layout = function () { this.sc = LR.W / 7.6; };
+  Crank.prototype.layout = function () { this.sc = Math.min(LR.W / 8.5, LR.H / 15); };
 
   Crank.prototype.inside = function (x, y) {
     for (const r of this.rects) if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return true;
@@ -53,7 +61,10 @@
     this.d = U.approach(this.d, target, 3.2 * dt);
     this.v = U.approach(this.v, SPEED, 1.5 * dt);
     this.step(dt);
-    this.camY += (this.ry - 0.69 + Math.sin(this.th) * 0 - this.camY) * Math.min(1, dt * 3);
+    // camera follows the bike, looking a little ahead in the riding direction
+    const k = Math.min(1, dt * 2.5), [cfx, cfy] = this.front();
+    this.camX += ((this.rx + cfx) / 2 + Math.cos(this.th) * 2 - this.camX) * k;
+    this.camY += ((this.ry + cfy) / 2 + Math.sin(this.th) * 2 - this.camY) * k;
     if (this.done) return;
 
     // kerb checks
@@ -71,11 +82,11 @@
     this.hitF = hitF; this.hitR = hitR;
     if (Math.max(dF, dR) > 0.8) return this.finish('out');
     if (this.touches >= 3) return this.finish('touches');
-    if ((this.ry + fy) / 2 < FINISH_Y) return this.finish('success');
+    if ((this.rx + fx) / 2 < FINISH_X && (this.ry + fy) / 2 < YT + LANE) return this.finish('success');
 
     this.footT = Math.abs(LR.input.tilt) > FOOT ? this.footT + dt : 0;
     if (this.footT > 0.35) return this.finish('foot');
-    if (this.time > 45) return this.finish('timeout');
+    if (this.time * this.k > LIMIT) return this.finish('timeout');
   };
 
   Crank.prototype.step = function (dt) {
@@ -110,16 +121,32 @@
       LR.fx.show(['OOPS!', 'OK!', 'GREAT!', 'PERFECT!'][stars], '#ffd84d'); LR.audio.good();
     } else {
       fail = true; dem = 20;
-      reason = { out: 'Rode over the kerb', touches: 'Touched the kerb 3 times', foot: 'Foot down', timeout: 'Ran out of time' }[kind];
+      reason = { out: 'Rode over the kerb', touches: 'Touched the kerb 3 times', foot: 'Foot down', timeout: 'Over the ' + LIMIT + ' s time limit' }[kind];
       LR.fx.show({ out: 'OFF COURSE!', touches: 'KERB x3!', foot: 'FOOT DOWN!', timeout: 'TIME UP!' }[kind], '#ff5a3c');
       LR.audio.bad(); LR.vibrate([100, 50, 100]);
     }
-    this.result = { stars, demerits: dem, fail, reason, stats: [['Kerb touches', String(this.touches)], ['Time', this.time.toFixed(1) + ' s']] };
+    this.result = { stars, demerits: dem, fail, reason, stats: [['Kerb touches', String(this.touches)], ['Time', Math.min(LIMIT, this.time * this.k).toFixed(1) + ' s (limit ' + LIMIT + ' s)']] };
+  };
+
+  // mini-map of the whole course (top-right): route, your trail, where you are
+  Crank.prototype.drawMap = function (ctx, x, y, w) {
+    const minX = -4, maxX = X2 + 3, minY = YT - 2, maxY = 2;
+    const s = w / (maxX - minX), h = (maxY - minY) * s, M = (px, py) => [x + (px - minX) * s, y + (py - minY) * s];
+    ctx.save();
+    ui.rr(ctx, x - 6, y - 6, w + 12, h + 12, 10); ctx.fillStyle = 'rgba(255,248,231,0.9)'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = ui.INK; ctx.stroke();
+    ctx.beginPath(); PATH.forEach(([px, py], i) => { const [a, b] = M(px, py); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); });
+    ctx.lineWidth = 5; ctx.strokeStyle = '#9aa0a8'; ctx.lineJoin = 'miter'; ctx.stroke();
+    ctx.beginPath(); this.trailR.forEach(([px, py], i) => { const [a, b] = M(px, py); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); });
+    ctx.lineWidth = 2; ctx.strokeStyle = '#ffb400'; ctx.stroke();
+    const [fa, fb] = M(FINISH_X, YT); ctx.fillStyle = '#ff2d3d'; ctx.fillRect(fa - 2, fb - 4, 4, 8);
+    const [ba, bb] = M(this.rx, this.ry); ctx.beginPath(); ctx.arc(ba, bb, 3.5, 0, 7); ctx.fillStyle = '#ff5a3c'; ctx.fill();
+    ctx.restore();
   };
 
   Crank.prototype.draw = function (ctx) {
     const W = LR.W, H = LR.H, sc = this.sc;
-    const X = (x) => W / 2 + (x - 2.1) * sc, Y = (y) => H * 0.64 + (y - this.camY) * sc;
+    const X = (x) => W / 2 + (x - this.camX) * sc, Y = (y) => H * 0.55 + (y - this.camY) * sc;
     ctx.fillStyle = '#86cf62'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#7cc458';
     for (let i = -((this.camY * sc) % 60) - 60; i < H; i += 60) ctx.fillRect(0, i, W, 30);
@@ -138,9 +165,11 @@
     ctx.setLineDash([]);
     for (const r of this.rects) { ctx.fillStyle = '#666d79'; ctx.fillRect(X(r.x0), Y(r.y0), (r.x1 - r.x0) * sc, (r.y1 - r.y0) * sc); }
     // start & finish lines
-    ctx.fillStyle = '#fff'; ctx.fillRect(X(-LANE / 2), Y(0.6), LANE * sc, 5);
-    for (let k = 0; k < 8; k++) { ctx.fillStyle = k % 2 ? '#222' : '#fff'; ctx.fillRect(X(-LANE / 2) + (k * LANE * sc) / 8, Y(FINISH_Y) - 6, (LANE * sc) / 8, 12); }
-    ui.text(ctx, 'FINISH', X(0), Y(FINISH_Y) - 22, 18, '#fff');
+    // start line (bottom road) and chequered finish across the top road
+    ctx.fillStyle = '#fff'; ctx.fillRect(X(-0.4) - 2.5, Y(-LANE / 2), 5, LANE * sc);
+    ui.text(ctx, 'START', X(-0.4), Y(LANE / 2) + 16, 16, '#fff');
+    for (let k = 0; k < 8; k++) { ctx.fillStyle = k % 2 ? '#222' : '#fff'; ctx.fillRect(X(FINISH_X) - 6, Y(YT - LANE / 2) + (k * LANE * sc) / 8, 12, (LANE * sc) / 8); }
+    ui.text(ctx, 'FINISH', X(FINISH_X), Y(YT - LANE / 2) - 16, 18, '#fff');
 
     // trails
     const line = (pts, color, w) => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.lineWidth = w; ctx.strokeStyle = color; ctx.stroke(); };
@@ -166,7 +195,10 @@
     ctx.lineWidth = 2; ctx.strokeStyle = ui.INK; ctx.stroke();
     ctx.beginPath(); ctx.arc(X(fx), Y(fy), 5, 0, 7); ctx.fillStyle = this.hitF ? '#ff2d3d' : '#fff'; ctx.fill(); ctx.stroke();
 
-    ui.topBar(ctx, 3, 'Crank Course', this.time.toFixed(1) + 's');
+    this.drawMap(ctx, W - 74, LR.safeTop + 66, 64);
+    const tt = this.time * this.k;
+    ui.topBar(ctx, 3, 'Crank Course', tt.toFixed(1) + ' / ' + LIMIT + 's');
+    if (!this.done && tt > LIMIT * 0.8) ui.text(ctx, 'HURRY!', LR.W / 2, LR.safeTop + 82, 22, '#ff5a3c');
     ui.tiltMeter(ctx, W / 2, H - 46, LR.input.tilt, FOOT);
     for (let i = 0; i < 3; i++) {
       ctx.beginPath(); ctx.arc(W - 70 + i * 22, H - 46, 8, 0, Math.PI * 2);

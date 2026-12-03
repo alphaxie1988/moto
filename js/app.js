@@ -111,6 +111,7 @@
     const P = LR.progress;
     show(`<div class="screen class-screen">
       <div class="menu-head">${coach('smile', 70)}<div><h1>Pick your licence</h1><p class="tiny left">Get ★★★ on every course to unlock the next class.</p></div></div>
+      ${P.allPerfect() ? '<button class="btn big green" id="bGrand">🪪 My riding licence</button>' : ''}
       ${LR.levelOrder.map((id, i) => {
         const lv = LR.levels[id], open = P.unlocked(id), prev = LR.levelOrder[i - 1];
         return `<button class="lvl ${open ? '' : 'locked'} ${id === LR.level ? 'cur' : ''}" data-lv="${id}" ${open ? '' : 'aria-disabled="true"'}>
@@ -128,6 +129,7 @@
       const x = c.getContext('2d'); x.scale(dpr, dpr);
       LR.bike.withModel(c.dataset.bike, () => LR.bike.side(x, 72, 74, 44, { wheelRot: 0.4, shadow: false, rider: null }));
     });
+    if ($('#bGrand')) $('#bGrand').onclick = () => { LR.audio.good(); app.grandLicence(); };
     document.querySelectorAll('.lvl').forEach((el) => {
       el.onclick = () => {
         if (!LR.setLevel(el.dataset.lv)) { LR.audio.bonk(); LR.vibrate(40); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); return; }
@@ -196,8 +198,10 @@
     const g = LR.games[id];
     LR.input.tiltMode = false; quitBtn(false);
     app.results[id] = res;
-    const nxt = LR.progress.next(LR.level), wasOpen = nxt && LR.progress.unlocked(nxt);
+    const nxt = LR.progress.next(LR.level), wasOpen = nxt && LR.progress.unlocked(nxt), wasAll = LR.progress.allPerfect();
     LR.progress.record(LR.level, id, res.stars);
+    const grand = !wasAll && LR.progress.allPerfect();
+    if (grand) setTimeout(() => LR.audio.fanfare(), 1100);
     const unlocked = nxt && !wasOpen && LR.progress.unlocked(nxt) ? LR.levels[nxt] : null;
     if (unlocked) setTimeout(() => LR.audio.fanfare(), 1100);
     const last = app.idx >= app.queue.length - 1;
@@ -210,11 +214,14 @@
         <table class="stats">${res.stats.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}
           <tr class="dem"><td>Demerit points</td><td>${res.demerits}${res.fail ? ' · <b class="bad">FAIL</b>' : ''}</td></tr></table>
         ${unlocked ? `<div class="unlock">🔓 <b>${unlocked.name} unlocked!</b><span>You can now ride the ${unlocked.bike}. Pick it from “Change class”.</span></div>` : ''}
+        ${grand ? `<div class="unlock">🏆 <b>All 3 classes: ★ 63 / 63!</b><span>You've earned your riding licence!</span>
+          <button class="btn big green" id="bGrand">🪪 Collect licence</button></div>` : ''}
         ${app.mode === 'test'
           ? `<button class="btn big green" id="bNext">${last ? '🪪 Licence Result' : 'Next course ▶'}</button>`
           : `<button class="btn big" id="bRetry">↻ Try again</button><button class="btn small alt" id="bMenu">Courses</button>`}
       </div></div>`);
     [0, 1, 2].forEach((i) => { if (i < res.stars) setTimeout(() => LR.audio.star(i), 250 + i * 250); });
+    if (grand) $('#bGrand').onclick = () => app.grandLicence(() => app.result(id, res));
     if (app.mode === 'test') $('#bNext').onclick = () => { if (last) app.licence(); else { app.idx++; app.intro(); } };
     else { $('#bRetry').onclick = () => app.play(id); $('#bMenu').onclick = () => app.menu(); }
   };
@@ -253,6 +260,70 @@
     </div>`);
     $('#bAgain').onclick = () => { app.mode = 'test'; app.queue = LR.order.slice(); app.idx = 0; app.results = {}; app.intro(); };
     $('#bMenu').onclick = () => app.menu();
+  };
+
+  /* ---------- cartoon licence card: earned with ★★★ on every course of all 3 classes ---------- */
+  function riderFace() {
+    return `<svg viewBox="0 0 100 120" aria-hidden="true"><g stroke="#3a2a1a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M14 120 Q16 92 50 90 Q84 92 86 120 Z" fill="#2649c7"/>
+      <path d="M40 91 L50 104 L60 91" fill="#fff"/>
+      <circle cx="50" cy="56" r="27" fill="#ffd7b5"/>
+      <path d="M18 60 Q14 18 50 16 Q86 18 82 60 L76 60 Q76 40 50 40 Q24 40 24 60 Z" fill="#ff5a3c"/>
+      <path d="M26 42 Q50 30 74 42" fill="none" stroke="#fff" stroke-width="5" stroke-opacity=".8"/>
+      <path d="M26 40 Q50 26 74 40 L72 34 Q50 22 28 34 Z" fill="#7fd3ff" fill-opacity=".85"/>
+      <g fill="none"><path d="M36 57 q5 -7 10 0"/><path d="M54 57 q5 -7 10 0"/></g>
+      <circle cx="34" cy="66" r="5" fill="#ff9fb1" stroke="none" opacity=".8"/><circle cx="66" cy="66" r="5" fill="#ff9fb1" stroke="none" opacity=".8"/>
+      <path d="M40 68 q10 13 20 0 z" fill="#d63a3a"/></g></svg>`;
+  }
+  function moonStars() {
+    const st = [[64, 18], [80, 30], [74, 50], [54, 50], [48, 30]]
+      .map(([x, y]) => `<path transform="translate(${x} ${y}) scale(7)" d="M0 -1 L.29 -.4 L.95 -.31 L.48 .15 L.59 .81 L0 .5 L-.59 .81 L-.48 .15 L-.95 -.31 L-.29 -.4 Z"/>`).join('');
+    return `<svg class="gl-flag" viewBox="0 0 100 70" aria-hidden="true">
+      <mask id="glMoon"><rect width="100" height="70" fill="#fff"/><circle cx="46" cy="35" r="26" fill="#000"/></mask>
+      <g fill="#ff5a6e"><circle cx="35" cy="35" r="30" mask="url(#glMoon)"/>${st}</g></svg>`;
+  }
+  function barcode(seed) {
+    let x = 0, r = seed, out = '';
+    while (x < 196) { r = (r * 9301 + 49297) % 233280; const w = 1 + (r % 3); if ((r >> 3) & 1) out += `<rect x="${x}" width="${w}" height="30"/>`; x += w + 1; }
+    return `<svg viewBox="0 0 196 30" preserveAspectRatio="none" aria-hidden="true">${out}</svg>`;
+  }
+
+  app.grandLicence = function (back) {
+    LR.setScene(null); quitBtn(false);
+    if (!LR.store.get('grandIssued', null)) {
+      LR.store.set('grandIssued', new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase());
+      LR.store.set('grandNo', 'LR-' + String(100000 + Math.floor(Math.random() * 900000)));
+    }
+    const no = LR.store.get('grandNo', 'LR-000063'), issued = LR.store.get('grandIssued', '');
+    const name = () => (LR.store.get('riderName', '') || 'SUPER RIDER');
+    const classes = LR.levelOrder.map((id) => { const lv = LR.levels[id]; return `<span style="background:${lv.color}">${lv.short}</span>`; }).join('');
+    LR.audio.fanfare();
+    show(`<div class="screen grand-screen">
+      <h1 class="lic-h">You did it! ★ 63 / 63</h1>
+      <div class="gl-card">
+        ${moonStars()}
+        <div class="gl-head"><b>REPUBLIC OF SINGAPORE</b><i>DRIVING LICENCE</i></div>
+        <div class="gl-body">
+          <div class="gl-photo">${riderFace()}<span>SAMPLE</span></div>
+          <div class="gl-info">
+            <small>Licence Number</small><b>${no}</b>
+            <small>Name</small><b id="glName"></b>
+            <small>Classes</small><b class="gl-cls">${classes}</b>
+            <small>Issue Date</small><b>${issued}</b>
+          </div>
+        </div>
+        <div class="gl-bar">${barcode(no.replace(/\D/g, '') | 0)}<em>LICENCE RIDER GAME · NOT A REAL LICENCE</em></div>
+        <div class="gl-stamp">★★★ PERFECT</div>
+      </div>
+      <label class="gl-name">Name on your licence
+        <input id="glInput" maxlength="16" autocomplete="off" spellcheck="false" placeholder="SUPER RIDER"></label>
+      <div class="bubble-row">${coach('happy', 70)}<div class="bubble">Perfect on every course, every bike! Ride safe out there! 🎉</div></div>
+      <button class="btn big" id="bDone">${back ? 'Continue ▶' : 'Back'}</button>
+    </div>`);
+    const nm = $('#glName'), inp = $('#glInput');
+    nm.textContent = name(); inp.value = LR.store.get('riderName', '');
+    inp.oninput = () => { inp.value = inp.value.toUpperCase(); LR.store.set('riderName', inp.value.trim()); nm.textContent = name(); };
+    $('#bDone').onclick = () => (back ? back() : app.classes());
   };
 
   /* ---------- play scene wrapper ---------- */

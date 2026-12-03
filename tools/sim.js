@@ -37,10 +37,10 @@ for (const [kp, kd, lag] of [[2.0, 0.5, 12], [1.6, 0.4, 15], [1.2, 0.3, 18]]) {
 }
 // BUMPY
 trials('phone flat', 'bumpy', () => (g, LR) => { LR.input.tilt = 0; });
-trials('counter pitch, lag 15f', 'bumpy', () => { const d = delayed(15); return (g, LR) => { LR.input.tilt = d(-deg(g.pitch)); }; });
-trials('counter pitch, lag 8f', 'bumpy', () => { const d = delayed(8); return (g, LR) => { LR.input.tilt = d(-deg(g.pitch)); }; });
-trials('follow coffee, lag 15f', 'bumpy', () => { const d = delayed(15); return (g, LR) => { LR.input.tilt = d(deg(g.psi - g.pitch)); }; });
-trials('follow coffee half, lag 20f', 'bumpy', () => { const d = delayed(20); return (g, LR) => { LR.input.tilt = d(0.6 * deg(g.psi - g.pitch)); }; });
+trials('lean vs pitch, lag 15f', 'bumpy', () => { const d = delayed(15); return (g, LR) => { LR.input.tilt = d(deg(g.pitch)); }; });
+trials('lean vs pitch, lag 8f', 'bumpy', () => { const d = delayed(8); return (g, LR) => { LR.input.tilt = d(deg(g.pitch)); }; });
+trials('counter sway, lag 15f', 'bumpy', () => { const d = delayed(15); return (g, LR) => { LR.input.tilt = d(deg(g.pitch - g.psi)); }; });
+trials('counter sway half, lag 20f', 'bumpy', () => { const d = delayed(20); return (g, LR) => { LR.input.tilt = d(0.6 * deg(g.pitch - g.psi)); }; });
 // E-BRAKE
 for (const [name, f, r, react, relAt] of [['both full, 0.3s', 1, 1, 0.3, 99], ['front only, 0.3s', 1, 0, 0.3, 99], ['rear only', 0, 1, 0.3, 99],
   ['both, ease at 9 m/s', 1, 1, 0.3, 9], ['both, ease at 7 m/s', 1, 1, 0.3, 7], ['both, ease at 5 m/s', 1, 1, 0.35, 5]]) {
@@ -75,12 +75,10 @@ function crankLine(wps, la, gain) { return () => { let k = 0; return (g, LR) => 
   while (k < wps.length - 1 && Math.hypot(wps[k][0] - fx, wps[k][1] - fy) < la) k++;
   let err = Math.atan2(wps[k][1] - fy, wps[k][0] - fx) - g.th; while (err > Math.PI) err -= 2 * Math.PI; while (err < -Math.PI) err += 2 * Math.PI;
   LR.input.tilt = Math.max(-44, Math.min(44, deg(err) * gain)); }; }; }
-const center = [[0, -5], [4.2, -5], [4.2, -10], [0, -10], [0, -18]];
-const wide = [[-0.6, -3.5], [-0.2, -5.4], [1.5, -5.6], [3.6, -4.6], [4.6, -6.5], [4.5, -9], [4.3, -10.4], [2.2, -10.6], [0.5, -9.6], [-0.4, -11.5], [0, -13], [0, -18]];
+const center = [[2.5, 0], [2.5, -5.25], [8, -5.25], [8, -11], [3, -11]];
 trials('centreline', 'crank', crankLine(center, 1.0, 1.5), 3);
+trials('centreline late turn-in', 'crank', crankLine(center, 0.6, 1.5), 3);
 function lagged(mk, n) { return () => { const c = mk(), d = delayed(n); return (g, LR, t) => { c(g, LR, t); LR.input.tilt = d(LR.input.tilt); }; }; }
 trials("centreline lag 15f", "crank", lagged(() => crankLine(center, 1.0, 1.5)(), 15), 3);
-trials('wide lag 15f', 'crank', lagged(() => crankLine(wide, 0.9, 1.5)(), 15), 3);
 trials('fig8 lag 15f', 'figure8', lagged(() => pursuit(1.5, 1.0), 15), 3);
-trials('wide line', 'crank', crankLine(wide, 0.9, 1.5), 3);
 }
