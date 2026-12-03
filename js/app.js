@@ -110,7 +110,7 @@
     LR.setScene(null); quitBtn(false);
     const P = LR.progress;
     show(`<div class="screen class-screen">
-      <div class="menu-head">${coach('smile', 70)}<div><h1>Pick your licence</h1><p class="tiny left">Get ★★★ on every course to unlock the next class.</p></div></div>
+      <div class="menu-head">${coach('smile', 70)}<div><h1>Pick your licence</h1><p class="tiny left">Pass the licence test, or get ★★★ on every course, to unlock the next class.</p></div></div>
       ${P.allPerfect() ? '<button class="btn big green" id="bGrand">🪪 My riding licence</button>' : ''}
       ${LR.levelOrder.map((id, i) => {
         const lv = LR.levels[id], open = P.unlocked(id), prev = LR.levelOrder[i - 1];
@@ -119,8 +119,8 @@
           <div class="lvl-mid"><canvas class="lvl-bike" data-bike="${lv.bike}"></canvas>
             <div><div class="bike-nm">${lv.bike}</div><small>${lv.cc}</small></div></div>
           ${open
-            ? `<div class="lvl-bot"><span class="st">★ ${P.total(id)} / 21</span>${P.perfect(id) ? '<span class="done">ALL CLEAR!</span>' : ''}</div>`
-            : `<div class="lvl-bot lock">🔒 Get ★★★ on all ${LR.levels[prev].name} courses <b>(${P.total(prev)}/21)</b></div>`}
+            ? `<div class="lvl-bot"><span class="st">★ ${P.total(id)} / 21</span>${P.passed(id) ? '<span class="done">TEST PASSED</span>' : ''}${P.perfect(id) ? '<span class="done">ALL CLEAR!</span>' : ''}</div>`
+            : `<div class="lvl-bot lock">🔒 Pass the ${LR.levels[prev].name} test, or get ★★★ on all its courses <b>(${P.total(prev)}/21)</b></div>`}
         </button>`; }).join('')}
     </div>`);
     document.querySelectorAll('.lvl-bike').forEach((c) => {
@@ -234,6 +234,9 @@
     const pass = !fails.length && dem <= 18;
     LR.store.set('lastLicence_' + LR.level, { pass, demerits: dem, stars });
     const lv = LR.lvl();
+    const nxt = LR.progress.next(LR.level), wasOpen = nxt && LR.progress.unlocked(nxt);
+    if (pass) LR.progress.markPassed(LR.level);
+    const unlocked = nxt && !wasOpen && LR.progress.unlocked(nxt) ? LR.levels[nxt] : null;
     pass ? LR.audio.fanfare() : LR.audio.sad();
     const today = new Date().toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
     show(`<div class="screen licence-screen">
@@ -254,6 +257,7 @@
       <div class="bubble-row">${coach(pass ? 'happy' : 'smile', 70)}<div class="bubble">${pass
         ? 'Congratulations! You passed! Ride safe out there! 🎉'
         : fails.length ? `Immediate fail: ${fails.map((f) => f.g.title).join(', ')}. Practise and come back!` : 'Over 18 demerit points. So close! Try again!'}</div></div>
+      ${unlocked ? `<div class="unlock">🔓 <b>${unlocked.name} unlocked!</b><span>You can now ride the ${unlocked.bike}. Pick it from “Change class”.</span></div>` : ''}
       <p class="tiny">Game rules: pass with 18 demerit points or fewer and no immediate-fail mistakes. Just for fun, not the official scoring.</p>
       <button class="btn big" id="bAgain">↻ Retake test</button>
       <button class="btn small alt" id="bMenu">Menu</button>

@@ -49,9 +49,9 @@ node tools/sim.js [2B|2A|2]          # headless balance check that drives the re
   - Plank: gyro balance with random gusts, so a phone lying flat on a table must fail
   - Slalom: draw one line
   - E-brake: stop past the yellow line and before the red line
-  - Bumpy: stay balanced. The owner asked for something more realistic than the old coffee cup. Bumps throw the rider's weight forward or back, and tilting the phone leans the rider against the lurch. Being outside the safe zone drains GRIP; at 0 the rider falls off (immediate fail).
+  - Bumpy: 7 bumps, stay balanced. The owner asked for something more realistic than the old coffee cup. Bumps throw the rider's weight forward or back, and tilting the phone leans the rider against the lurch. Being outside the safe zone drains GRIP; at 0 the rider falls off (immediate fail).
 - **Test clock:** the games run in slow motion, so the on-screen clock is scaled (`k` in figure8/crank) until a clean line reads under the real limit. `slack` in `js/levels.js` sets how tight that is per class.
-- **Classes:** Easy 2B = MT-15, Medium 2A = MT-03, Hard 2 = MT-07. The next class unlocks only with ★★★ on **every** course of the previous class. The class chip must stay visible during play.
+- **Classes:** Easy 2B = MT-15, Medium 2A = MT-03, Hard 2 = MT-07. The next class unlocks by **passing the previous class's full licence test** (`passed_<class>` in storage) **or** by getting ★★★ on every course of that class. The class chip must stay visible during play.
 - **Intros:** Cooking-Mama-short, meaning one tip line plus an animated gesture demo. No instruction lists.
 - **Look:** Cooking Mama style, mixed camera views, stars per course, Licence Test Result card at the end.
 - **Branding:** bikes are generic drawings with no logos. Model names appear only as text.

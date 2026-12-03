@@ -55,9 +55,12 @@
     },
     total: (lv) => { const b = prog.best(lv); return LR.order.reduce((s, id) => s + (b[id] || 0), 0); },
     perfect: (lv) => { const b = prog.best(lv); return LR.order.every((id) => b[id] === 3); },
+    passed: (lv) => !!LR.store.get('passed_' + lv, false),       // ever passed this class's full test
+    markPassed: (lv) => LR.store.set('passed_' + lv, true),
+    cleared: (lv) => prog.perfect(lv) || prog.passed(lv),          // either route unlocks the next class
     unlocked(lv) {
       const i = LR.levelOrder.indexOf(lv);
-      return i <= 0 || prog.perfect(LR.levelOrder[i - 1]);
+      return i <= 0 || prog.cleared(LR.levelOrder[i - 1]);
     },
     allPerfect: () => LR.levelOrder.every((lv) => prog.perfect(lv)),
     next: (lv) => LR.levelOrder[LR.levelOrder.indexOf(lv) + 1],

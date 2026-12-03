@@ -18,8 +18,8 @@ Plain HTML5 Canvas + JS. No build step and no dependencies.
 | Class | Difficulty | Bike | Unlock |
 |---|---|---|---|
 | 2B | Easy | MT-15 | Available from the start |
-| 2A | Medium | MT-03 | ★★★ on all 7 courses in Class 2B |
-| 2 | Hard | MT-07 | ★★★ on all 7 courses in Class 2A |
+| 2A | Medium | MT-03 | Pass the Class 2B test, or ★★★ on all 7 courses in Class 2B |
+| 2 | Hard | MT-07 | Pass the Class 2A test, or ★★★ on all 7 courses in Class 2A |
 
 Each class changes the course settings, such as slope angle, lane width, gust strength, brake-test speed and spill limit. All values are in `js/levels.js`. Best stars per class, the selected class and the last licence result are saved in `localStorage` under keys starting with `lr_`.
 

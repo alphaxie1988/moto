@@ -4,7 +4,7 @@
    Staying out of the safe zone drains your GRIP; at zero the rider falls off (immediate fail). */
 (function () {
   const U = LR.util, ui = LR.ui;
-  const L = 1.38, SPEED = 1.25, START = 2.5, LENGTH = 15;
+  const L = 1.38, SPEED = 1.25, START = 2.5, N_BUMPS = 7;
   // body-sway dynamics (tuned with tools/sim.js; same feel as the old coffee version)
   const OMEGA = 3.6, ZETA = 3.4, DRAIN = 1.6, PITCH_GAIN = 3.0;
   let SAFE, KICK, BUMP; // set per licence class in create()
@@ -19,7 +19,8 @@
   function Bumpy() {
     this.bumps = [];
     let x = START;
-    while (x < START + LENGTH - 1) { this.bumps.push({ x, h: U.rand(0.17, 0.24) * BUMP, w: U.rand(1.5, 2.0) }); x += U.rand(2.6, 3.4); }
+    for (let i = 0; i < N_BUMPS; i++) { const w = U.rand(1.5, 2.0); this.bumps.push({ x, h: U.rand(0.17, 0.24) * BUMP, w }); x += i < N_BUMPS - 1 ? U.rand(2.6, 3.4) : w + 1; }
+    this.len = x - START; // bumpy section length (end marker / finish)
     Object.assign(this, { x: -1.5, wheel: 0, pitch: 0, pv: 0, psi: 0, pw: 0, grip: 100, time: 0, done: null, finished: false,
       hitF: new Set(), hitR: new Set(), wobbling: 0, rel: 0, bob: 0, fallT: 0, warnT: 0, absSum: 0, n: 0 });
   }
@@ -72,7 +73,7 @@
       if (this.warnT <= 0) { LR.vibrate(20); this.warnT = 0.25; }
       if (this.grip <= 0) return this.finish('fall');
     }
-    if (!this.done && this.x > START + LENGTH + 0.5) this.finish('done');
+    if (!this.done && this.x > START + this.len + 0.5) this.finish('done');
   };
 
   Bumpy.prototype.finish = function (kind) {
@@ -112,7 +113,7 @@
       for (let k = 0; k <= 12; k++) { const wx = b.x + (b.w * k) / 12; ctx.lineTo(X(wx), gy - this.h(wx) * sc); }
       ctx.lineWidth = 5; ctx.strokeStyle = '#ffd400'; ctx.stroke();
     }
-    ctx.fillStyle = '#fff'; ctx.fillRect(X(START - 0.4) - 2, gy - 4, 4, 22); ctx.fillRect(X(START + LENGTH) - 2, gy - 4, 4, 22);
+    ctx.fillStyle = '#fff'; ctx.fillRect(X(START - 0.4) - 2, gy - 4, 4, 22); ctx.fillRect(X(START + this.len) - 2, gy - 4, 4, 22);
 
     // bike + standing rider; the rider's upper body sways with the weight offset
     const fall = this.done === 'fall' ? Math.min(1.35, this.fallT * 2.2) * (this.wobbling || Math.sign(this.rel) || 1) : 0;
