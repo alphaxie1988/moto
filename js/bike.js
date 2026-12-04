@@ -3,13 +3,13 @@
 (function () {
   // Body colours + real-world proportions per model (changed by setModel). Generic styling only, no logos.
   // Relative to the MT-03 drawing (≈2,090 mm long, 1,380 mm wheelbase), from approximate spec-sheet figures:
-  //   kx   length/wheelbase   MT-15 ≈1,990 mm / 1,335 mm · MT-07 ≈2,085 mm / 1,400 mm
-  //   ky   height             MT-15 ≈1,065 mm · MT-07 ≈1,105 mm (taller, sits higher)
-  //   bulk tank + engine size (155 cc single vs 321 cc twin vs 689 cc twin)
-  //   tyre rear tyre width    140 mm / 140 mm / 180 mm
+  //   kx   length/wheelbase   GSX-S150 ≈2,020 mm / 1,300 mm · MT-07 ≈2,085 mm / 1,400 mm
+  //   ky   height             GSX-S150 ≈1,040 mm · MT-07 ≈1,105 mm (taller, sits higher)
+  //   bulk tank + engine size (147 cc single vs 321 cc twin vs 689 cc twin)
+  //   tyre rear tyre width    130 mm / 140 mm / 180 mm
   // The rider is never scaled (same person on every bike); all bikes use 17-inch wheels.
   const MODELS = {
-    'MT-15': { body: '#1fa3d6', dark: '#0f6c96', light: '#7ad8ff', kx: 0.955, ky: 0.97, bulk: 0.82, tyre: 0.95 },
+    'GSX-S150': { body: '#1fa3d6', dark: '#0f6c96', light: '#7ad8ff', kx: 0.95, ky: 0.94, bulk: 0.82, tyre: 0.93 },
     'MT-03': { body: '#2649c7', dark: '#18308a', light: '#5a82ff', kx: 1.0, ky: 1.0, bulk: 1.0, tyre: 1.0 },
     'MT-07': { body: '#33373f', dark: '#1b1d22', light: '#3fd6e8', kx: 1.015, ky: 1.04, bulk: 1.28, tyre: 1.29 },
   };

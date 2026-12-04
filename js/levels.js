@@ -2,7 +2,7 @@
 (function () {
   const L = (LR.levels = {
     '2B': {
-      id: '2B', short: '2B', name: 'Class 2B', diff: 'Easy', bike: 'MT-15', cc: '155 cc', color: '#3fbf5f',
+      id: '2B', short: '2B', name: 'Class 2B', diff: 'Easy', bike: 'GSX-S150', cc: '147 cc', color: '#3fbf5f',
       p: {
         slope: { theta: 11, stall: 3.4 },
         figure8: { lane: 2.0, speed: 2.3, slack: 1.3 },

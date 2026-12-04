@@ -17,7 +17,7 @@ Plain HTML5 Canvas + JS. No build step and no dependencies.
 
 | Class | Difficulty | Bike | Unlock |
 |---|---|---|---|
-| 2B | Easy | MT-15 | Available from the start |
+| 2B | Easy | GSX-S150 | Available from the start |
 | 2A | Medium | MT-03 | Pass the Class 2B test, or ★★★ on all 7 courses in Class 2B |
 | 2 | Hard | MT-07 | Pass the Class 2A test, or ★★★ on all 7 courses in Class 2A |
 

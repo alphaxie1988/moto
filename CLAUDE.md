@@ -27,7 +27,7 @@ node tools/sim.js [2B|2A|2]          # headless balance check that drives the re
 | `js/input.js` | `LR.input.tilt` (degrees, zeroed at GO), pointers, keys, drag-to-tilt fallback when there's no gyro |
 | `js/audio.js` | WebAudio: blips, `wind(dir, strength)`, and a synthesized engine (`engineStart/Set/Stop`, `crackle`). Firing order and tone per bike are in `ENGINES` |
 | `js/ui.js` | `LR.ui` canvas helpers (`topBar` draws the class chip), `LR.fx` popups/banner/particles |
-| `js/bike.js` | `LR.bike.side/top/rear` in metres × px-per-m. `setModel('MT-15'|'MT-03'|'MT-07')`, `withModel` |
+| `js/bike.js` | `LR.bike.side/top/rear` in metres × px-per-m. `setModel('GSX-S150'|'MT-03'|'MT-07')`, `withModel` |
 | `js/games/*.js` | One course per file (see the contract below) |
 | `js/app.js` | DOM screens (title → class picker → menu → intro → play → result → licence), coach SVG, `PlayScene` |
 
@@ -51,7 +51,7 @@ node tools/sim.js [2B|2A|2]          # headless balance check that drives the re
   - E-brake: stop past the yellow line and before the red line
   - Bumpy: 7 bumps, stay balanced. The owner asked for something more realistic than the old coffee cup. Bumps throw the rider's weight forward or back, and tilting the phone leans the rider against the lurch. Being outside the safe zone drains GRIP; at 0 the rider falls off (immediate fail).
 - **Test clock:** the games run in slow motion, so the on-screen clock is scaled (`k` in figure8/crank) until a clean line reads under the real limit. `slack` in `js/levels.js` sets how tight that is per class.
-- **Classes:** Easy 2B = MT-15, Medium 2A = MT-03, Hard 2 = MT-07. The next class unlocks by **passing the previous class's full licence test** (`passed_<class>` in storage) **or** by getting ★★★ on every course of that class. The class chip must stay visible during play.
+- **Classes:** Easy 2B = GSX-S150, Medium 2A = MT-03, Hard 2 = MT-07. The next class unlocks by **passing the previous class's full licence test** (`passed_<class>` in storage) **or** by getting ★★★ on every course of that class. The class chip must stay visible during play.
 - **Intros:** Cooking-Mama-short, meaning one tip line plus an animated gesture demo. No instruction lists.
 - **Look:** Cooking Mama style, mixed camera views, stars per course, Licence Test Result card at the end.
 - **Bike sizes:** each model follows approximate real proportions (`MODELS` in `js/bike.js`: length/wheelbase `kx`, height `ky`, tank/engine `bulk`, rear tyre width `tyre`). Tank and engine bulk is a little exaggerated so the difference reads on a phone. The rider is never resized.

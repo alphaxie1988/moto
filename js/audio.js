@@ -70,7 +70,7 @@
   // fires: crank angles (0–720° = one 4-stroke cycle) where a cylinder fires. The uneven 270° twin gives the MT-07 its lumpy beat.
   // rpmK maps the games' generic rpm to each engine's range. res = exhaust resonance (kept 300–600 Hz so phone speakers can play it).
   const ENGINES = {
-    'MT-15': { fires: [0], rpmK: 1.75, drive: 3.4, res: 560, rasp: 0.55, tone: 1.0 },          // 155 cc single: buzzy, revvy
+    'GSX-S150': { fires: [0], rpmK: 1.75, drive: 3.4, res: 560, rasp: 0.55, tone: 1.0 },          // 147 cc single: buzzy, revvy
     'MT-03': { fires: [0, 180], rpmK: 1.35, drive: 2.8, res: 430, rasp: 0.45, tone: 0.9 },     // 321 cc 180° parallel twin: smooth snarl
     'MT-07': { fires: [0, 270], rpmK: 0.95, drive: 3.2, res: 330, rasp: 0.6, tone: 0.8 },      // 689 cc 270° crossplane twin: lumpy rumble
   };
