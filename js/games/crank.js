@@ -53,6 +53,9 @@
 
   Crank.prototype.front = function () { return [this.rx + Math.cos(this.th) * L, this.ry + Math.sin(this.th) * L]; };
 
+  Crank.prototype.start = function () { LR.audio.engineStart(); };
+  Crank.prototype.stop = function () { LR.audio.engineStop(); };
+
   Crank.prototype.update = function (dt, active) {
     const target = this.done === 'success' ? 0 : U.clamp(LR.input.tilt / 30, -1, 1) * MAX_STEER;
     if (this.done && this.done !== 'success') return;
@@ -61,6 +64,9 @@
     this.d = U.approach(this.d, target, 3.2 * dt);
     this.v = U.approach(this.v, SPEED, 1.5 * dt);
     this.step(dt);
+    // engine: 1st gear crawl, clutch feathered; revs rise a little with steering effort, drop off after the finish
+    if (this.done === 'success') LR.audio.engineSet(1300, 0.05);
+    else LR.audio.engineSet(1800 + this.v * 700 + Math.abs(this.d) * 900 + Math.sin(this.time * 6) * 50, 0.07);
     // camera follows the bike, looking a little ahead in the riding direction
     const k = Math.min(1, dt * 2.5), [cfx, cfy] = this.front();
     this.camX += ((this.rx + cfx) / 2 + Math.cos(this.th) * 2 - this.camX) * k;
@@ -120,7 +126,7 @@
       dem = this.touches * 5;
       LR.fx.show(['OOPS!', 'OK!', 'GREAT!', 'PERFECT!'][stars], '#ffd84d'); LR.audio.good();
     } else {
-      fail = true; dem = 20;
+      fail = true; dem = 20; LR.audio.engineStop();
       reason = { out: 'Rode over the kerb', touches: 'Touched the kerb 3 times', foot: 'Foot down', timeout: 'Over the ' + LIMIT + ' s time limit' }[kind];
       LR.fx.show({ out: 'OFF COURSE!', touches: 'KERB x3!', foot: 'FOOT DOWN!', timeout: 'TIME UP!' }[kind], '#ff5a3c');
       LR.audio.bad(); LR.vibrate([100, 50, 100]);

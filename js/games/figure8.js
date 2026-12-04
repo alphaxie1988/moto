@@ -69,14 +69,19 @@
     return { i: bi, d: Math.sqrt(best) };
   };
 
+  Fig8.prototype.start = function () { LR.audio.engineStart(); };
+  Fig8.prototype.stop = function () { LR.audio.engineStop(); };
+
   Fig8.prototype.update = function (dt, active) {
-    if (this.done === 'success') { this.v = U.approach(this.v, 0, 3 * dt); this.move(dt, 0); return; }
+    if (this.done === 'success') { this.v = U.approach(this.v, 0, 3 * dt); this.move(dt, 0); LR.audio.engineSet(1400 + this.v * 400, 0.05); return; }
     if (!active) return;
     this.time += dt;
     const tilt = LR.input.tilt;
     this.v = U.approach(this.v, SPEED, 1.8 * dt);
     this.lean = U.clamp(tilt / 32, -1, 1);
     this.move(dt, this.lean * MAX_TURN);
+    // engine: 2nd gear, revs follow speed; a touch of throttle held through the lean
+    LR.audio.engineSet(1900 + this.v * 520 + Math.abs(this.lean) * 450 + Math.sin(this.time * 7) * 40, 0.07);
 
     // lane check on both tyres
     const [fx, fy, rx, ry] = tyres(this.x, this.y, this.h);
@@ -141,7 +146,7 @@
       LR.fx.show(['OOPS!', 'OK!', 'GREAT!', 'PERFECT!'][stars], stars ? '#ffd84d' : '#ff5a3c');
       LR.audio.good();
     } else {
-      fail = true; dem = 20;
+      fail = true; dem = 20; LR.audio.engineStop();
       reason = { foot: 'Foot down', grass: 'Touched the grass', faults: 'Touched the lines too many times', timeout: 'Over the ' + LIMIT + ' s time limit' }[kind];
       LR.fx.show({ foot: 'FOOT DOWN!', grass: 'ON THE GRASS!', faults: 'TOO MANY!', timeout: 'TIME UP!' }[kind], '#ff5a3c');
       LR.audio.bad(); LR.vibrate([100, 50, 100]);
