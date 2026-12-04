@@ -119,7 +119,7 @@
     const fall = this.done === 'fall' ? Math.min(1.35, this.fallT * 2.2) * (this.wobbling || Math.sign(this.rel) || 1) : 0;
     ctx.save();
     ctx.translate(X(this.x) + 0.69 * sc * Math.sign(fall), gy - this.bob * sc); ctx.rotate(fall * 0.9); ctx.translate(-0.69 * sc * Math.sign(fall), 0);
-    LR.bike.side(ctx, 0, 0, sc, { pitch: this.pitch, wheelRot: this.wheel, rider: 'stand', riderLean: U.clamp(this.rel, -0.6, 0.6) * 0.9 });
+    LR.bike.side(ctx, 0, 0, sc, { shadow: false, pitch: this.pitch, wheelRot: this.wheel, rider: 'stand', riderLean: U.clamp(this.rel, -0.6, 0.6) * 0.9 });
     ctx.restore();
     if (this.wobbling && !this.done) {
       const hx = X(this.x) + (0.3 + this.rel) * sc, hy = gy - this.bob * sc - 2.1 * sc;

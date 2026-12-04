@@ -3,10 +3,11 @@
    ring lanes touching in the middle, an entry lane from the top and an exit lane at the bottom.
    Route: start in the box on the top road facing LEFT → turn LEFT down the entry lane → turn RIGHT onto the left ring → anticlockwise ¾ (left, bottom) →
    cross the middle onto the right ring → clockwise ¾ (top, right, bottom) → exit down → LEFT to finish.
+   Dotted lines preview where the front (white) and rear (orange) tyres will go, as in the Crank Course.
    Over-tilting = foot down. */
 (function () {
   const U = LR.util, ui = LR.ui;
-  const R = 3.2, MAX_TURN = 1.6, FOOT = 46;
+  const R = 3.2, MAX_TURN = 1.6, FOOT = 46, AXLE = 0.69;   // AXLE = tyre contact points, metres ahead of/behind the bike's centre
   const C1 = [-R, 0], C2 = [R, 0];                       // ring centres (x east, y south, metres)
   const TOPY = -R - 4.1, START_X = -R + 3.2;             // top road + start box (right of the entry lane)
   const TOP = [[-R - 3, TOPY], [-R + 5.5, TOPY]];          // top road (open both ways, as in the photo)
@@ -36,7 +37,7 @@
     for (let i = 1; i < pts.length; i++) len += U.dist(pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y);
     this.k = LIMIT / ((len / SPEED + SPEED / 3.6) * SLACK);
     Object.assign(this, { x: START_X, y: TOPY, h: Math.PI, v: 0, idx: 0, faults: 0, onLine: false, cool: 0,
-      footT: 0, time: 0, trail: [], trailT: 0, finished: false, done: null, lean: 0 });
+      footT: 0, time: 0, trailF: [], trailR: [], trailT: 0, hitF: false, hitR: false, finished: false, done: null, lean: 0 });
     this.camX = this.x - 2; this.camY = this.y + 1;
     this.layout();
   }
@@ -77,9 +78,9 @@
     this.move(dt, this.lean * MAX_TURN);
 
     // lane check on both tyres
-    const fx = this.x + Math.cos(this.h) * 0.69, fy = this.y + Math.sin(this.h) * 0.69;
-    const rx = this.x - Math.cos(this.h) * 0.69, ry = this.y - Math.sin(this.h) * 0.69;
-    const d = Math.max(laneDist(fx, fy), laneDist(rx, ry));
+    const [fx, fy, rx, ry] = tyres(this.x, this.y, this.h);
+    const dF = laneDist(fx, fy), dR = laneDist(rx, ry), d = Math.max(dF, dR);
+    this.hitF = dF > LANE / 2; this.hitR = dR > LANE / 2;
     this.cool -= dt;
     const off = d > LANE / 2;
     if (off && !this.onLine && this.cool <= 0) {
@@ -109,7 +110,25 @@
     this.camX += (this.x + Math.cos(this.h) * 2 - this.camX) * k;
     this.camY += (this.y + Math.sin(this.h) * 2 - this.camY) * k;
     this.trailT -= dt;
-    if (this.trailT <= 0 && this.v > 0.1) { this.trail.push([this.x, this.y]); this.trailT = 0.06; if (this.trail.length > 600) this.trail.shift(); }
+    if (this.trailT <= 0 && this.v > 0.1) {
+      const [fx, fy, rx, ry] = tyres(this.x, this.y, this.h);
+      this.trailF.push([fx, fy]); this.trailR.push([rx, ry]); this.trailT = 0.06;
+      if (this.trailF.length > 600) { this.trailF.shift(); this.trailR.shift(); }
+    }
+  };
+
+  function tyres(x, y, h) { const c = Math.cos(h) * AXLE, s = Math.sin(h) * AXLE; return [x + c, y + s, x - c, y - s]; }
+
+  // where both tyres go over the next ~1.2 s if the phone stays at this tilt
+  Fig8.prototype.predict = function () {
+    let x = this.x, y = this.y, h = this.h;
+    const F = [], Rr = [], v = Math.max(this.v, 1), turn = this.lean * MAX_TURN;
+    for (let i = 1; i <= 24; i++) {
+      h += turn * 0.05 * (v / SPEED);
+      x += Math.cos(h) * v * 0.05; y += Math.sin(h) * v * 0.05;
+      if (i % 3 === 0) { const t = tyres(x, y, h); F.push([t[0], t[1]]); Rr.push([t[2], t[3]]); }
+    }
+    return { F, R: Rr };
   };
 
   Fig8.prototype.finish = function (kind) {
@@ -167,11 +186,28 @@
     ctx.beginPath();
     for (let i = 0; i <= this.idx; i++) { const p = this.pts[i]; i ? ctx.lineTo(X(p.x), Y(p.y)) : ctx.moveTo(X(p.x), Y(p.y)); }
     ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,216,77,0.75)'; ctx.lineCap = 'round'; ctx.stroke();
-    // tyre trail
-    ctx.beginPath(); this.trail.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))));
-    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(30,30,30,0.35)'; ctx.stroke();
+    // tyre trails: front white, rear orange
+    const trail = (pts, color) => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.lineWidth = 3; ctx.strokeStyle = color; ctx.stroke(); };
+    trail(this.trailF, 'rgba(255,255,255,0.55)');
+    trail(this.trailR, 'rgba(255,150,40,0.8)');
+
+    // prediction dots (a dot turns red where that tyre would cross the line)
+    if (!this.done) {
+      const pr = this.predict(), n = pr.F.length + 1;
+      const dots = (pts, r, color) => pts.forEach(([x, y], i) => {
+        ctx.globalAlpha = 1 - i / n; ctx.beginPath(); ctx.arc(X(x), Y(y), r, 0, 7);
+        ctx.fillStyle = laneDist(x, y) > LANE / 2 ? '#ff2d3d' : color; ctx.fill();
+      });
+      dots(pr.F, 4, '#fff'); dots(pr.R, 4.5, '#ff9628');
+      ctx.globalAlpha = 1;
+    }
 
     LR.bike.top(ctx, X(this.x), Y(this.y), this.h, sc, { lean: this.lean, steer: this.lean * 0.25 });
+    // tyre contact markers
+    const [tfx, tfy, trx, try_] = tyres(this.x, this.y, this.h);
+    ctx.beginPath(); ctx.arc(X(trx), Y(try_), 5, 0, 7); ctx.fillStyle = this.hitR ? '#ff2d3d' : '#ff9628'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = ui.INK; ctx.stroke();
+    ctx.beginPath(); ctx.arc(X(tfx), Y(tfy), 5, 0, 7); ctx.fillStyle = this.hitF ? '#ff2d3d' : '#fff'; ctx.fill(); ctx.stroke();
     if (this.onLine) { ctx.beginPath(); ctx.arc(X(this.x), Y(this.y), 0.9 * sc, 0, Math.PI * 2); ctx.lineWidth = 4; ctx.strokeStyle = '#ff5a3c'; ctx.stroke(); }
 
     // mini-map of the whole 8 (top-right) so you can see where you are

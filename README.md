@@ -6,9 +6,9 @@ Plain HTML5 Canvas + JS. No build step and no dependencies.
 | # | Course | Mechanic | Controls |
 |---|--------|----------|----------|
 | 1 | Slope Start | Rollback meter: find the friction point, move off without rolling back or stalling | Hold BRAKE + slide CLUTCH |
-| 2 | Figure 8 | Tilt to steer, stay inside the lines, over-tilt = foot down | Gyro tilt |
+| 2 | Figure 8 | Tilt to steer, stay inside the lines, over-tilt = foot down. Dotted preview of both tyres | Gyro tilt |
 | 3 | Crank Course | Bicycle physics, so the rear tyre cuts in. Dotted preview of both tyres | Gyro tilt |
-| 4 | Plank | Unstable balance with random gusts, so a phone lying flat on a table falls | Gyro tilt |
+| 4 | Plank | Unstable balance with random dizzy spells, so a phone lying flat on a table falls | Gyro tilt |
 | 5 | Pylon Slalom | Draw one line through the cones, then the bike rides it | Finger draw |
 | 6 | Emergency Brake | Stop between the yellow and red lines; full brakes stop short | FRONT + REAR buttons |
 | 7 | Bumpy Road | Bumps throw the rider's weight; lean against the lurch to keep grip | Gyro tilt |
@@ -23,7 +23,7 @@ That is the order for Classes 2A and 2. Class 2B runs six courses in its own ord
 | 2A | Medium | MT-03 | Pass the Class 2B test, or ★★★ on all 6 courses in Class 2B |
 | 2 | Hard | MT-07 | Pass the Class 2A test, or ★★★ on all 7 courses in Class 2A |
 
-Each class changes the course settings, such as slope angle, lane width, gust strength, brake-test speed and spill limit. All values are in `js/levels.js`. Best stars per class, the selected class and the last licence result are saved in `localStorage` under keys starting with `lr_`.
+Each class changes the course settings, such as slope angle, lane width, dizzy-spell strength, brake-test speed and spill limit. All values are in `js/levels.js`. Best stars per class, the selected class and the last licence result are saved in `localStorage` under keys starting with `lr_`.
 
 At the end of the full test you get a **Licence Test Result**: you pass with 18 demerit points or fewer and no immediate fails. These are game rules, not the official scoring.
 

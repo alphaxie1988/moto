@@ -1,4 +1,4 @@
-/* Tiny WebAudio sound kit: blips, jingles, wind and a synthesized engine (firing order per bike model) */
+/* Tiny WebAudio sound kit: blips, jingles, a dizzy-spell warble and a synthesized engine (firing order per bike model) */
 (function () {
   const A = (LR.audio = { ctx: null, master: null, eng: null });
 
@@ -42,28 +42,32 @@
   A.fanfare = () => [523, 659, 784, 1046].forEach((f, i) => A.tone(f, 0.22, 'triangle', 0.25, null, i * 0.12));
   A.sad = () => [392, 349, 311, 262].forEach((f, i) => A.tone(f, 0.28, 'triangle', 0.2, null, i * 0.18));
 
-  // Wind gust: filtered noise swooshing across the stereo field from the gust's side
-  A.wind = function (dir = 1, strength = 1) {
+  // Dizzy spell: a woozy warble that sinks in pitch and swims from ear to ear, starting on the side the rider sways to
+  A.dizzy = function (dir = 1, strength = 1) {
     if (!ok()) return;
-    const c = A.ctx, t = c.currentTime, dur = 1.1;
-    const src = c.createBufferSource(); src.buffer = getNoise();
-    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2;
-    bp.frequency.setValueAtTime(350, t);
-    bp.frequency.exponentialRampToValueAtTime(1300, t + 0.35);
-    bp.frequency.exponentialRampToValueAtTime(300, t + dur);
+    const c = A.ctx, t = c.currentTime, dur = 1.3;
     const g = c.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.5 * Math.min(1.5, strength), t + 0.18);
+    g.gain.exponentialRampToValueAtTime(0.16 * Math.min(1.4, 0.5 + strength * 0.6), t + 0.12);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const lfo = c.createOscillator(), depth = c.createGain();
+    lfo.frequency.setValueAtTime(9, t); lfo.frequency.linearRampToValueAtTime(4, t + dur);
+    depth.gain.value = 26; lfo.connect(depth);
+    for (const [f, type] of [[620, 'sine'], [627, 'triangle']]) {   // two slightly detuned voices beat against each other
+      const o = c.createOscillator(); o.type = type;
+      o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.5, t + dur);
+      depth.connect(o.frequency); o.connect(g); o.start(t); o.stop(t + dur + 0.05);
+    }
+    lfo.start(t); lfo.stop(t + dur + 0.05);
     let out = g;
     if (c.createStereoPanner) {
       const pan = c.createStereoPanner();
-      pan.pan.setValueAtTime(-dir * 0.8, t);
-      pan.pan.linearRampToValueAtTime(dir * 0.8, t + dur);
+      pan.pan.setValueAtTime(dir * 0.8, t);
+      pan.pan.linearRampToValueAtTime(-dir * 0.8, t + dur * 0.5);
+      pan.pan.linearRampToValueAtTime(dir * 0.5, t + dur);
       g.connect(pan); out = pan;
     }
-    src.connect(bp); bp.connect(g); out.connect(A.master);
-    src.start(t); src.stop(t + dur + 0.05);
+    out.connect(A.master);
   };
 
   /* ---------- Engine: synthesized exhaust pulses with each bike's real firing order ---------- */
