@@ -62,6 +62,13 @@ for (const [name, rate, c1] of [['slow ramp, release @0.50', 0.25, 0.5], ['slow 
     if (t > 0.3) g.c = Math.min(1, g.c + rate / 60 * (released ? 0.8 : 1));
     if (g.c >= c1 && t > 0.5) released = true; }; }, 5);
 }
+// SLOPE: never touch the brake (must roll back and fail), or find the brake late
+trials('no brake, no clutch', 'slope', () => (g, LR) => { LR.input.keys.clear(); }, 3);
+trials('brake 0.3 s late, then @0.50', 'slope', () => { let released = false; return (g, LR, t) => {
+  LR.input.keys.clear();
+  if (t > 0.3 && !released) LR.input.keys.add(' ');
+  if (t > 0.6) g.c = Math.min(1, g.c + 0.25 / 60 * (released ? 0.8 : 1));
+  if (g.c >= 0.5 && t > 0.8) released = true; }; }, 3);
 // FIGURE 8 / CRANK: pure pursuit along the course centreline
 function pursuit(lookahead, gain) { return (g, LR) => {
   let tx, ty, hx = g.x, hy = g.y, th = g.h;

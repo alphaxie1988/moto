@@ -68,16 +68,15 @@
     // physics along the slope
     const drive = this.stalled ? 0 : U.smooth(0.3, 0.72, this.c) * 4.2;
     this.drive = drive;
-    let a = drive - G;
-    if (!this.braked) { a = 0; this.v = 0; }
-    else if (brake) {
+    let a = drive - G;   // the slope pulls the bike back from GO: no brake = it rolls (owner's request)
+    if (brake) {
       if (Math.abs(this.v) < 0.1 && Math.abs(a) < 8) { this.v = 0; a = 0; }
       else a -= Math.sign(this.v) * 8;
     }
     if (Math.abs(this.v) > 0.01) a -= Math.sign(this.v) * 0.1;
     this.v += a * dt;
     this.s += this.v * dt;
-    if (this.braked) this.rollMin = Math.min(this.rollMin, this.s);
+    this.rollMin = Math.min(this.rollMin, this.s);
 
     // friction point feedback
     if (!this.stalled && drive > 1.0 && this.v < 0.4) {
@@ -88,7 +87,7 @@
     } else this.shake = Math.max(0, this.shake - dt * 4);
 
     // stall model: clutch engaged while barely moving bogs the engine
-    if (!this.stalled && this.braked) {
+    if (!this.stalled) {
       const load = U.clamp((this.c - 0.62) / 0.38, 0, 1) * U.clamp(1 - this.v / 1.3, 0, 1);
       this.stall = Math.max(0, this.stall + (load > 0 ? load * STALL_K : -0.8) * dt);
       if (this.stall >= 1) {
@@ -191,7 +190,7 @@
     // hint
     let hint = '';
     if (!this.done) {
-      if (!this.braked) hint = 'Hold BRAKE to begin 👈';
+      if (!this.braked) hint = this.v < -0.02 ? 'Rolling back! Hold BRAKE! 👈' : 'Hold BRAKE before GO! 👈';
       else if (this.brake && (this.drive || 0) < 1) hint = 'Slowly slide CLUTCH up ☝️';
       else if (this.brake) hint = 'Friction point! Release BRAKE';
       else if (this.v < -0.02) hint = 'Rolling back! More clutch!';
