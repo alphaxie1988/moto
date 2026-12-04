@@ -27,7 +27,9 @@
     },
     '2': {
       id: '2', short: '2', name: 'Class 2', diff: 'Hard', bike: 'MT-07', cc: '689 cc', color: '#ff4b3a',
+      order: ['handling', 'slope', 'figure8', 'crank', 'plank', 'slalom', 'ebrake', 'bumpy'],   // owner: Class 2 adds Bike Handling before the Slope
       p: {
+        handling: { grip: 8.6, safe: 1.3, lane: 0.75, zone: 0.14 },
         slope: { theta: 15, stall: 4.0 },
         figure8: { lane: 1.6, speed: 2.9, slack: 1.12 },
         crank: { L: 1.4, lane: 2.1, speed: 1.8, slack: 1.12 },
@@ -69,6 +71,15 @@
     },
     allPerfect: () => LR.levelOrder.every((lv) => prog.perfect(lv)),
     next: (lv) => LR.levelOrder[LR.levelOrder.indexOf(lv) + 1],
+    // wipe stars, passed tests, unlocks and last results (keeps sound/buzz settings and the licence name)
+    reset() {
+      try {
+        const keep = ['lr_settings', 'lr_riderName'];
+        Object.keys(localStorage).filter((k) => k.startsWith('lr_') && !keep.includes(k)).forEach((k) => localStorage.removeItem(k));
+      } catch (e) { /* storage blocked */ }
+      LR.level = '2B'; LR.settings.level = '2B'; LR.saveSettings();
+      if (LR.bike && LR.bike.setModel) LR.bike.setModel(L['2B'].bike);
+    },
   });
 
   LR.setLevel = function (lv) {

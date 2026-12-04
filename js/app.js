@@ -54,6 +54,17 @@
         <text font-size="22" text-anchor="middle" dx="4" dy="22">👆<animateMotion dur="2.6s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;0.8;1" calcMode="linear"
           path="M5 56 C 18 20, 42 20, 50 56 S 82 92, 90 56 S 122 20, 130 56 S 162 92, 175 56"/></text></svg></div>`;
     }
+    if (g.demo === 'lift') {
+      const arc = 'M60 30 A 62 62 0 0 1 118 86';
+      return `<div class="demo"><svg viewBox="0 0 180 100" class="d-draw" aria-hidden="true">
+        <line x1="20" y1="92" x2="170" y2="92" stroke="#fff" stroke-opacity=".5" stroke-width="3"/>
+        <g><animateTransform attributeName="transform" type="rotate" values="0 60 92;70 60 92;70 60 92;0 60 92;0 60 92" keyTimes="0;0.4;0.5;0.9;1" dur="3.2s" repeatCount="indefinite"/>
+          <rect x="54" y="40" width="12" height="52" rx="6" fill="#17181c"/><rect x="40" y="34" width="40" height="12" rx="5" fill="#33373f"/>
+          <line x1="36" y1="30" x2="84" y2="30" stroke="#17181c" stroke-width="5" stroke-linecap="round"/></g>
+        <path d="${arc}" fill="none" stroke="#ffd84d" stroke-width="3" stroke-dasharray="4 6"/>
+        <text font-size="22" text-anchor="middle" dx="2" dy="10">👆<animateMotion dur="3.2s" repeatCount="indefinite" keyPoints="0;1;1;0;0" keyTimes="0;0.4;0.5;0.9;1" calcMode="linear" path="M84 30 A 62 62 0 0 1 120 70"/></text>
+      </svg></div>`;
+    }
     return `<div class="demo d-split">
       <div class="d-btn d-squeeze rear">REAR</div>
       <div class="d-zone"><span class="d-dot"></span></div>
@@ -84,12 +95,13 @@
     show(`<div class="screen title-screen">
       <div class="logo"><span>Licence</span><span>Rider!</span></div>
       <div class="sub">Motorcycle Circuit Test</div>
-      <canvas id="titleBike" width="300" height="180"></canvas>
+      <canvas id="titleBike" width="300" height="215"></canvas>
       <div class="bubble-row">${coach('happy', 90)}<div class="bubble">Ready for your riding test? Let's go!</div></div>
       <button class="btn big" id="bStart">Start!</button>
       <p class="tiny">Best in portrait. Tilt games use your phone's gyroscope.</p>
+      <div id="installSlot"></div>
     </div>`);
-    drawTitleBike();
+    drawTitleBike(); renderInstall();
     $('#bStart').onclick = async () => {
       LR.audio.init(); LR.audio.go();
       await LR.input.requestPermission();
@@ -97,13 +109,31 @@
     };
   };
 
+  /* ---------- install to home screen (PWA) ---------- */
+  let installEvt = null;
+  const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; renderInstall(); });
+  window.addEventListener('appinstalled', () => { installEvt = null; renderInstall(); });
+  function renderInstall() {
+    const slot = $('#installSlot'); if (!slot) return;
+    if (standalone()) { slot.innerHTML = ''; return; }
+    if (installEvt) {
+      slot.innerHTML = '<button class="btn small alt" id="bInstall">📲 Add to home screen</button>';
+      $('#bInstall').onclick = async () => { const e = installEvt; installEvt = null; e.prompt(); await e.userChoice.catch(() => {}); renderInstall(); };
+    } else if (isIOS()) {
+      slot.innerHTML = '<p class="tiny">📲 Play offline: tap Share ⬆️ then “Add to Home Screen”.</p>';
+    } else slot.innerHTML = '';
+  }
+
   function drawTitleBike() {
     const c = $('#titleBike'); if (!c) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    c.width = 300 * dpr; c.height = 180 * dpr; c.style.width = '300px'; c.style.height = '180px';
+    c.width = 300 * dpr; c.height = 215 * dpr; c.style.width = '300px'; c.style.height = '215px';
     const x = c.getContext('2d'); x.scale(dpr, dpr);
-    x.fillStyle = 'rgba(58,42,26,0.15)'; x.beginPath(); x.ellipse(150, 168, 120, 9, 0, 0, Math.PI * 2); x.fill();
-    LR.bike.side(x, 150, 166, 92, { wheelRot: 0.4, shadow: false });
+    // ground near the bottom so the helmet (~2 m up at 92 px/m) stays inside the canvas
+    x.fillStyle = 'rgba(58,42,26,0.15)'; x.beginPath(); x.ellipse(150, 203, 120, 9, 0, 0, Math.PI * 2); x.fill();
+    LR.bike.side(x, 150, 201, 92, { wheelRot: 0.4, shadow: false });
   }
 
   app.classes = function () {
@@ -156,6 +186,7 @@
         <button class="btn small alt" id="bSound">${LR.settings.sound ? '🔊 Sound on' : '🔇 Sound off'}</button>
         <button class="btn small alt" id="bHap">${LR.settings.haptics ? '📳 Buzz on' : '📴 Buzz off'}</button>
       </div>
+      <button class="btn small alt" id="bReset">🗑️ Reset progress</button>
       ${lastLic ? `<p class="tiny">Last ${LR.lvl().name} test: <b>${lastLic.pass ? 'PASSED' : 'FAILED'}</b> · ${lastLic.demerits} demerit pts</p>` : ''}
     </div>`);
     $('#bTest').onclick = () => { app.mode = 'test'; app.queue = LR.order.slice(); app.idx = 0; app.results = {}; app.intro(); };
@@ -165,6 +196,10 @@
     $('#bClass').onclick = () => app.classes();
     $('#bSound').onclick = () => { LR.settings.sound = !LR.settings.sound; LR.saveSettings(); app.menu(); };
     $('#bHap').onclick = () => { LR.settings.haptics = !LR.settings.haptics; LR.saveSettings(); LR.vibrate(40); app.menu(); };
+    $('#bReset').onclick = () => {
+      if (!window.confirm('Reset all progress?\n\nThis clears every star, passed test and unlocked class. Sound and buzz settings are kept.')) return;
+      LR.progress.reset(); LR.audio.bonk(); app.classes();
+    };
   };
 
   app.intro = function () {

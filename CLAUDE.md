@@ -1,6 +1,6 @@
 # Licence Rider: project guide
 
-A Cooking-Mama-style mobile web game based on the motorcycle circuit test, with 7 mini-games.
+A Cooking-Mama-style mobile web game based on the motorcycle circuit test, with 8 mini-games (Bike Handling is Class 2 only).
 It is plain HTML5 Canvas and vanilla JS: no build step, no npm dependencies, no modules. Scripts load in order from `index.html` and share the global `LR` namespace.
 
 Live at https://alphaxie1988.github.io/moto/, served by GitHub Pages from `main` (repo `alphaxie1988/moto`, this folder is the repo root). Pushing to `main` deploys within about a minute.
@@ -29,6 +29,7 @@ node tools/sim.js [2B|2A|2]          # headless balance check that drives the re
 | `js/ui.js` | `LR.ui` canvas helpers (`topBar` draws the class chip), `LR.fx` popups/banner/particles |
 | `js/bike.js` | `LR.bike.side/top/rear` in metres × px-per-m. `setModel('GSX-S150'|'MT-03'|'MT-07')`, `withModel` |
 | `js/games/*.js` | One course per file (see the contract below) |
+| `sw.js`, `manifest.webmanifest`, `icons/` | PWA: install to home screen and offline play. The service worker reads `index.html` and caches every local file it references, so there's no file list to maintain. The page is network-first; versioned files are cache-first. Icons were rendered from `LR.bike.side` on the title-screen yellow. |
 | `js/app.js` | DOM screens (title → class picker → menu → intro → play → result → licence), coach SVG, `PlayScene` |
 
 ## Game contract
@@ -43,15 +44,18 @@ node tools/sim.js [2B|2A|2]          # headless balance check that drives the re
 ## Product decisions (from the owner; keep these)
 
 - **Course mechanics:**
+  - Bike Handling (**Class 2 only, before the Slope**; owner's request), engine off, 4 steps. (1) Lay the bike down and (2) lift it up, in rear view: hold the grip and drag. Gravity grows with lean and strength is capped (`grip`). Slamming it down (impact over `safe` rad/s) or letting go is an immediate fail, and so is pulling it over the other side. (3) Push it round the Figure 8 layout (down the entry, ¾ anticlockwise left ring, ¾ clockwise right ring, down into the START box): drag ahead of the bike, and a finger behind rolls it back. A wheel off the lane = +2. (4) Main stand: tap with the needle in the green; a miss = +2, 3 misses = fail.
   - Slope: rollback meter, hold BRAKE and slide CLUTCH
   - Figure 8: tilt to steer, with the same front/rear tyre trails, dotted previews and contact markers as Crank (owner's request). Layout copies the owner's aerial photo of the real course: two side-by-side ring lanes touching in the middle. Start in the pink box on the top road **facing screen-left**, turn left down the entry lane, turn right onto the left ring and go ¾ anticlockwise. Cross onto the right ring, go ¾ clockwise, exit down, then turn left (east) to the finish. **Time limit 11 s** on the test clock.
   - Crank: rear-tyre tracking with dotted previews. Layout copies the owner's photo: bottom road heading east, then left, right, left, left onto the top road, finishing heading west. Straights are half the first version's length (owner's request). **Time limit 6 s** on the test clock.
   - Plank: gyro balance with random **dizzy spells** (owner asked for these instead of wind gusts): the bike sways one way and back, the view rolls and doubles, stars circle the helmet. A phone lying flat on a table must still fail
-  - Slalom: draw one line
+  - Slalom: draw one line. **Touching a cone or the grass is an immediate fail** (owner's request): the ride stops at the touch point and a red ring marks it. Both checks use the bike's width (`BIKE_HALF`); otherwise stars come from too-tight turns and smoothness.
   - E-brake: stop past the yellow line and before the red line
   - Bumpy: 7 bumps, stay balanced. No ground shadow under the bike (it rotated with the bike when it fell). The owner asked for something more realistic than the old coffee cup. Bumps throw the rider's weight forward or back, and tilting the phone leans the rider against the lurch. Being outside the safe zone drains GRIP; at 0 the rider falls off (immediate fail).
 - **Test clock:** the games run in slow motion, so the on-screen clock is scaled (`k` in figure8/crank) until a clean line reads under the real limit. `slack` in `js/levels.js` sets how tight that is per class.
-- **Course order per class:** 2B runs Figure 8, Crank, Slope, Plank, Pylon Slalom, E-brake, with **no Bumpy Road** (owner's request). 2A and 2 run the default seven: Slope, Figure 8, Crank, Plank, Slalom, E-brake, Bumpy. Course numbers and star totals follow the class's list, so never hard-code them.
+- **Course order per class:** 2B runs Figure 8, Crank, Slope, Plank, Pylon Slalom, E-brake, with **no Bumpy Road** (owner's request). 2A runs the default seven: Slope, Figure 8, Crank, Plank, Slalom, E-brake, Bumpy. Class 2 runs **Bike Handling first**, then the default seven. Course numbers and star totals follow the class's list, so never hard-code them.
+- **Reset progress:** the menu has a button, behind a confirm dialog, that clears stars, passed tests, unlocks and last results (`LR.progress.reset`). It keeps sound/buzz settings and the licence name.
+- **Title screen:** the title sits at the top (`justify-content: flex-start`) and the bike canvas is 215 px tall, so the rider's helmet isn't clipped (owner's request).
 - **Classes:** Easy 2B = GSX-S150, Medium 2A = MT-03, Hard 2 = MT-07. The next class unlocks by **passing the previous class's full licence test** (`passed_<class>` in storage) **or** by getting ★★★ on every course of that class. The class chip must stay visible during play.
 - **Intros:** Cooking-Mama-short, meaning one tip line plus an animated gesture demo. No instruction lists.
 - **Look:** Cooking Mama style, mixed camera views, stars per course, Licence Test Result card at the end.
@@ -62,6 +66,6 @@ node tools/sim.js [2B|2A|2]          # headless balance check that drives the re
 ## Conventions
 
 - **Layout:** portrait phone first. Lay out from `LR.W`/`LR.H` (CSS px) and offset from the top with `LR.safeTop`.
-- **Cache-busting:** bump the `?v=` version on every script and stylesheet in `index.html` with each release. Otherwise GitHub Pages' 10-minute cache can mix old and new files on players' phones.
+- **Cache-busting:** bump the `?v=` version on every script and stylesheet in `index.html` with each release. Otherwise GitHub Pages' 10-minute cache can mix old and new files on players' phones. The service worker also relies on it: an unchanged `?v=` URL is served from its cache forever. Unversioned files (icons, manifest) are cached once, so bump `CACHE` in `sw.js` if you change them.
 - **Commits:** author is `alphaxie1988` with the GitHub noreply email.
 - **Outside this folder:** `../index.json` and `../.env` are unrelated files. Never touch, read or commit them.

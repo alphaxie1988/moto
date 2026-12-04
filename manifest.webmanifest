@@ -1,0 +1,17 @@
+{
+  "name": "Licence Rider",
+  "short_name": "Licence Rider",
+  "description": "Motorcycle circuit test mini-games: Slope, Figure 8, Crank, Plank, Slalom, E-brake and Bumpy Road.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffd84d",
+  "theme_color": "#ffd84d",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

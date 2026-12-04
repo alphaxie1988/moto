@@ -194,7 +194,7 @@
     ctx.restore();
   };
 
-  /* Rear view. (x,y) = tyre contact point. lean = radians (+ = right). */
+  /* Rear view. (x,y) = tyre contact point. lean = radians (+ = right). o.empty = no rider (seat + handlebar shown). */
   b.rear = function (ctx, x, y, lean, s, o = {}) {
     ctx.save();
     ctx.translate(x, y); ctx.rotate(lean); ctx.scale(s, s);
@@ -222,6 +222,18 @@
     const tb = BULK; // tank width
     poly(ctx, [-0.36 * tb, -1.1, -0.2, -1.2, -0.2, -0.95, -0.32 * tb, -0.92], BLUE_D);
     poly(ctx, [0.36 * tb, -1.1, 0.2, -1.2, 0.2, -0.95, 0.32 * tb, -0.92], BLUE_D);
+    if (o.empty) {
+      // footpegs, seat, handlebar with grips (grip ends at x = ±0.4, y = -1.2), mirrors
+      limb(ctx, -0.3, -0.48, -0.16, -0.48, 0.05, GREY); limb(ctx, 0.3, -0.48, 0.16, -0.48, 0.05, GREY);
+      LR.ui.rr(ctx, -0.17, -1.08, 0.34, 0.12, 0.05); ctx.fillStyle = BLACK; ctx.fill();
+      limb(ctx, -0.34, -1.2, 0.34, -1.2, 0.035, DARK);
+      limb(ctx, -0.42, -1.2, -0.3, -1.2, 0.07, BLACK); limb(ctx, 0.42, -1.2, 0.3, -1.2, 0.07, BLACK);
+      limb(ctx, -0.32, -1.21, -0.42, -1.48, 0.02, BLACK); limb(ctx, 0.32, -1.21, 0.42, -1.48, 0.02, BLACK);
+      ctx.beginPath(); ctx.ellipse(-0.44, -1.52, 0.08, 0.05, 0, 0, Math.PI * 2); ctx.fillStyle = BLACK; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0.44, -1.52, 0.08, 0.05, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      return;
+    }
     // legs
     limb(ctx, -0.16, -1.02, -0.24, -0.5, 0.15, JEANS);
     limb(ctx, 0.16, -1.02, 0.24, -0.5, 0.15, JEANS);

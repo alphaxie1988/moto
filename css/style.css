@@ -34,13 +34,13 @@ h1 { margin: 0; font-size: 28px; line-height: 1.05; }
 h2 { margin: 6px 0 0; font-size: 20px; }
 
 /* title */
-.title-screen { justify-content: center; }
-.logo { display: flex; flex-direction: column; align-items: center; transform: rotate(-4deg); margin-top: 10px; }
+.title-screen { justify-content: flex-start; }   /* title sits high so the bike (and helmet) get room */
+.logo { display: flex; flex-direction: column; align-items: center; transform: rotate(-4deg); margin-top: 0; }
 .logo span { font-size: clamp(48px, 15vw, 72px); font-weight: 800; line-height: .9; color: var(--tomato);
   -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; text-shadow: 0 6px 0 var(--ink); letter-spacing: 1px; }
 .logo span + span { color: #fff; }
 .sub { background: var(--blue); color: #fff; border: 3px solid var(--ink); border-radius: 12px; padding: 2px 14px; font-weight: 800; transform: rotate(2deg); }
-#titleBike { width: 300px; height: 180px; animation: bob 1.2s ease-in-out infinite; }
+#titleBike { width: 300px; height: 215px; margin-top: -6px; animation: bob 1.2s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(-5px) rotate(-1deg); } }
 
 .bubble-row { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 380px; }

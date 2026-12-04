@@ -1,6 +1,6 @@
 /* 5. Pylon Slalom — Swipe Snake. Draw ONE continuous line from START to FINISH weaving
-   around every cone, then watch the bike ride it. Scored on cones cleared, cone hits,
-   too-tight turns and smoothness. */
+   around every cone, then watch the bike ride it. Touching a cone or the grass
+   is an immediate fail; otherwise scored on too-tight turns and smoothness. */
 (function () {
   const U = LR.util, ui = LR.ui;
   const N_CONES = 7, CONE_R = 0.15, RIDE_SPEED = 7;
@@ -28,6 +28,8 @@
     this.sc = Math.min((H - top - 40) / span, W / 7);
     this.ox = W / 2;
     this.oy = top + 10 + (-this.finishY + 0.8) * this.sc;
+    this.rw = Math.min(W - 30, 6 * this.sc);          // road width in px (grass either side)
+    this.roadHalf = this.rw / 2 / this.sc;            // road half-width in metres
   };
   Slalom.prototype.toW = function (px, py) { return [(px - this.ox) / this.sc, (py - this.oy) / this.sc]; };
 
@@ -94,7 +96,7 @@
     }
     const smooth = Math.round(U.clamp(100 - (wig / hd.length - 0.03) * 350, 0, 100));
     // cones: side at crossing + clearance
-    let missed = 0, hits = 0, prevSide = 0;
+    let missed = 0, prevSide = 0;
     for (const c of this.cones) {
       let side = 0;
       for (let i = 1; i < pts.length; i++) {
@@ -104,13 +106,19 @@
       c.side = side;
       if (!side || (prevSide && side === prevSide)) { missed++; c.missed = true; }
       prevSide = side || prevSide;
-      let dmin = 1e9;
-      for (let i = 1; i < pts.length; i++) dmin = Math.min(dmin, U.segDist(c.x, c.y, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]));
-      c.willHit = dmin < CONE_R + BIKE_HALF;
-      if (c.willHit) hits++;
+    }
+    // immediate fails, whichever the bike reaches first along the line:
+    // grass = the bike's side (centre ± half width) touches the grass; cone = the bike touches a cone
+    let failAt = -1, failWhy = '', failCone = null;
+    for (let i = 0; i < pts.length && failAt < 0; i++) {
+      if (Math.abs(pts[i][0]) + BIKE_HALF > this.roadHalf) { failAt = i; failWhy = 'grass'; break; }
+      if (i === 0) continue;
+      for (const c of this.cones) {
+        if (U.segDist(c.x, c.y, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]) < CONE_R + BIKE_HALF) { failAt = i; failWhy = 'cone'; failCone = c; break; }
+      }
     }
     this.path = pts; this.headings = hd;
-    this.eval = { missed, hits, tight, smooth, tightAt };
+    this.eval = { missed, tight, smooth, tightAt, failAt, failWhy, failCone };
     this.phase = 'ride'; this.s = 0; this.pi = 0;
     LR.audio.go(); LR.audio.engineStart();
   };
@@ -126,36 +134,41 @@
       this.pi = idx;
       LR.audio.engineSet(3000 + Math.sin(this.s) * 400, 0.06);
       const [bx, by] = this.path[idx];
+      const e = this.eval;
+      if (e.failAt >= 0 && idx >= e.failAt) {
+        this.pi = e.failAt; LR.audio.engineStop(); LR.audio.bonk(); LR.vibrate(120);
+        const c = e.failCone;
+        if (c) { c.fly = 0.001; c.vx = U.rand(-4, 4); c.vy = U.rand(-6, -3); }
+        this.finish(e.failWhy); return;
+      }
       for (const c of this.cones) {
-        if (c.willHit && !c.fly && U.dist(bx, by, c.x, c.y) < 0.9) {
-          c.fly = 0.001; c.vx = U.rand(-4, 4); c.vy = U.rand(-6, -3);
-          LR.fx.pop('Cone hit!', this.ox + c.x * this.sc, this.oy + c.y * this.sc, '#ff5a3c', 24); LR.audio.bonk(); LR.vibrate(50);
-        }
         if (c.missed && !c.flagged && by < c.y) { c.flagged = true; LR.fx.pop('Missed!', this.ox + c.x * this.sc, this.oy + c.y * this.sc, '#ff5a3c', 24); LR.audio.bad(); }
       }
       if (idx >= this.path.length - 1) { LR.audio.engineStop(); this.finish(); }
     }
   };
 
-  Slalom.prototype.finish = function () {
+  Slalom.prototype.finish = function (why) {
     this.phase = 'done'; this.finished = true; this.done = 'done';
     const e = this.eval;
-    let stars, dem = e.hits * 3 + e.tight, fail = false, reason = '';
-    if (e.missed) { stars = 0; dem = 20; fail = true; reason = 'Skipped a cone'; LR.fx.show('MISSED CONE!', '#ff5a3c'); LR.audio.bad(); }
+    let stars, dem = e.tight, fail = false, reason = '';
+    if (why === 'grass') { stars = 0; dem = 20; fail = true; reason = 'Rode onto the grass'; LR.fx.show('ON THE GRASS!', '#ff5a3c'); LR.audio.bad(); }
+    else if (why === 'cone') { stars = 0; dem = 20; fail = true; reason = 'Hit a cone'; LR.fx.show('CONE HIT!', '#ff5a3c'); LR.audio.bad(); }
+    else if (e.missed) { stars = 0; dem = 20; fail = true; reason = 'Skipped a cone'; LR.fx.show('MISSED CONE!', '#ff5a3c'); LR.audio.bad(); }
     else {
-      const faults = e.hits + e.tight * 0.5;
+      const faults = e.tight * 0.5;
       stars = faults === 0 && e.smooth >= 60 ? 3 : faults <= 1 ? 2 : faults <= 3 ? 1 : 0;
       LR.fx.show(['OOPS!', 'OK!', 'GREAT!', 'PERFECT!'][stars], stars ? '#ffd84d' : '#ff5a3c', 'Smoothness ' + e.smooth + '%'); LR.audio.good();
     }
     this.result = { stars, demerits: dem, fail, reason,
-      stats: [['Cones cleared', N_CONES - e.missed + ' / ' + N_CONES], ['Cones hit', String(e.hits)], ['Too-tight turns', String(e.tight)], ['Smoothness', e.smooth + '%']] };
+      stats: [['Cones cleared', N_CONES - e.missed + ' / ' + N_CONES], ['Stayed on road', why === 'grass' ? 'No' : 'Yes'], ['Hit a cone', why === 'cone' ? 'Yes' : 'No'], ['Too-tight turns', String(e.tight)], ['Smoothness', e.smooth + '%']] };
   };
 
   Slalom.prototype.draw = function (ctx) {
     const W = LR.W, H = LR.H, sc = this.sc, X = (x) => this.ox + x * sc, Y = (y) => this.oy + y * sc;
     ctx.fillStyle = '#86cf62'; ctx.fillRect(0, 0, W, H);
     // road
-    const rw = Math.min(W - 30, 6 * sc);
+    const rw = this.rw;
     ctx.fillStyle = '#666d79'; ctx.fillRect(W / 2 - rw / 2, 0, rw, H);
     ctx.fillStyle = '#fff'; ctx.fillRect(W / 2 - rw / 2, 0, 4, H); ctx.fillRect(W / 2 + rw / 2 - 4, 0, 4, H);
     // start / finish boxes
@@ -168,6 +181,11 @@
     // tight-turn markers
     if (this.eval && this.phase !== 'draw') for (const [x, y] of this.eval.tightAt) { ctx.beginPath(); ctx.arc(X(x), Y(y), 10, 0, 7); ctx.strokeStyle = '#ff9f3c'; ctx.lineWidth = 3; ctx.stroke(); }
 
+    // grass / cone touch marker
+    if (this.eval && this.eval.failAt >= 0 && this.phase === 'done') {
+      const [gx, gy] = this.path[this.eval.failAt];
+      ctx.beginPath(); ctx.arc(X(gx), Y(gy), 16, 0, 7); ctx.strokeStyle = '#ff3b30'; ctx.lineWidth = 4; ctx.stroke();
+    }
     // drawn line
     const pts = this.path || this.raw;
     if (pts.length > 1) {
@@ -197,7 +215,7 @@
     }
     ui.topBar(ctx, LR.num('slalom'), 'Pylon Slalom', this.phase === 'draw' ? 'Draw!' : 'Riding…');
     if (this.phase === 'draw' && this.active) {
-      const m = this.msgT > 0 ? this.msg : this.drawId != null ? 'Weave around every cone…' : 'Touch START and draw to FINISH';
+      const m = this.msgT > 0 ? this.msg : this.drawId != null ? 'Weave around every cone… stay off the grass!' : 'Touch START and draw to FINISH';
       ui.hint(ctx, m, W / 2, H - 34);
     }
   };
