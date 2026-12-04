@@ -196,10 +196,23 @@
     $('#bClass').onclick = () => app.classes();
     $('#bSound').onclick = () => { LR.settings.sound = !LR.settings.sound; LR.saveSettings(); app.menu(); };
     $('#bHap').onclick = () => { LR.settings.haptics = !LR.settings.haptics; LR.saveSettings(); LR.vibrate(40); app.menu(); };
-    $('#bReset').onclick = () => {
-      if (!window.confirm('Reset all progress?\n\nThis clears every star, passed test and unlocked class. Sound and buzz settings are kept.')) return;
-      LR.progress.reset(); LR.audio.bonk(); app.classes();
-    };
+    $('#bReset').onclick = () => { LR.audio.bonk(); app.resetConfirm(); };
+  };
+
+  // "Reset progress", played as a licence revoked for too many demerit points
+  app.resetConfirm = function () {
+    LR.setScene(null); quitBtn(false);
+    show(`<div class="screen intro-screen">
+      <div class="card">
+        <div class="intro-title"><span class="ic">🚫</span><h1>Licence Revoked!</h1></div>
+        <div class="bubble-row">${coach('sad', 80)}<div class="bubble">Too many demerit points! Your licence is suspended. Back to riding school to earn it all over again!</div></div>
+        <p class="tiny">This wipes every star, passed test and unlocked class. Sound and buzz settings stay.</p>
+        <button class="btn big" id="bRevoke">🔁 Start over</button>
+        <button class="btn small alt" id="bKeep">Keep my licence</button>
+      </div>
+    </div>`);
+    $('#bRevoke').onclick = () => { LR.progress.reset(); LR.audio.sad(); LR.vibrate([60, 40, 120]); app.classes(); };
+    $('#bKeep').onclick = () => { LR.audio.good(); app.menu(); };
   };
 
   app.intro = function () {

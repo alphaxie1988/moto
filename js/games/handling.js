@@ -2,9 +2,10 @@
    1. Lay it down + lift it up (rear view): hold the grip and drag. The bike is heavy: gravity pulls harder the
       further it leans and your strength is capped (GRIP). Lower it gently; slamming it down or letting go = dropped
       (immediate fail). Lifting past upright topples it over the other side (immediate fail).
-   2. Push it round the figure 8 (top view): drag ahead of the bike to walk it. Same layout as the Figure 8 course:
-      down the entry lane, right onto the left ring and ¾ anticlockwise, across onto the right ring ¾ clockwise,
-      then down the exit into the start box. A wheel off the painted lane = demerits.
+   2. Push it round a full figure 8 (top view), shaped like an infinity sign (owner's request): start on the far left
+      facing south, round the left lobe anticlockwise, across the middle X, round the right lobe clockwise, back across
+      and over the top of the left lobe into the START box. Drag ahead of the bike to walk it; a finger behind rolls it
+      back. A wheel off the painted lane = demerits.
    3. Main stand (side view): tap when the power needle is in the green. Too weak / too hard = demerits, 3 misses = fail. */
 (function () {
   const U = LR.util, ui = LR.ui;
@@ -12,9 +13,9 @@
   // rear-view physics (radians, rad/s)
   const G = 8, K = 30, D = 7, A_DOWN = 1.25, TOPPLE = -0.5, GRIP_R = 0.42, GRIP_Y = -1.2;
   // push course (metres; x east, y south)
-  const R = 2.6, AXLE = 0.69, VMAX = 1.5, BACK = 0.5, MINR = 1.0;
-  const ENTRY = [[-R, -R - 3.2], [-R, -R]], EXIT = [[R, R], [R, R + 2.8]];
-  const START = [-R, -R - 2.1], END = [R, R + 1.7];
+  // infinity-sign 8: two round lobes (centres ±C, radius RL) joined by an X through the middle
+  const C = 2.7, RL = 2.1, AXLE = 0.69, VMAX = 1.5, BACK = 0.5, MINR = 1.0;
+  const START = [-C - RL, 0];   // far left of the left lobe; the bike starts here facing south and finishes here
   let GRIP, SAFE, LANEH, ZONE; // set per licence class in create()
 
   LR.games.handling = {
@@ -24,6 +25,7 @@
     create: () => {
       const p = LR.P('handling') || {};
       GRIP = p.grip || 8.6; SAFE = p.safe || 1.3; LANEH = p.lane || 0.75; ZONE = p.zone || 0.14;
+      PATH = PATH || route();
       return new Handling();
     },
   };
@@ -36,27 +38,33 @@
       // rear view
       a: 0, w: 0, hold: null, restT: 0, softness: '', settle: 0, wobbled: false,
       // push
-      x: START[0], y: START[1], h: Math.PI / 2, v: 0, steer: 0, target: null, accL: 0, accR: 0, prevRing: 0, prevAng: 0,
-      out: false, offs: 0, walk: 0, route: route(),
+      x: START[0], y: START[1], h: Math.PI / 2, v: 0, steer: 0, target: null, prog: 0,
+      out: false, offs: 0, walk: 0,
       // stand
       needle: 0, nt: 0, tries: 0, standT: -1, rock: 0,
     });
     this.layout();
   }
 
-  // dotted guide for the push
+  // the 8's centreline, in riding order (~0.1 m apart). Screen coords: y south, so on a circle a decreasing angle is
+  // anticlockwise. Tangent points of the X lines through the origin sit at ±AL from each lobe centre's +x/-x side.
   function route() {
-    const pts = [], C1 = [-R, 0], C2 = [R, 0];
-    for (let y = START[1]; y <= -R; y += 0.2) pts.push([-R, y]);
-    for (let a = -90; a >= -360; a -= 4) pts.push([C1[0] + R * Math.cos(U.deg(a)), R * Math.sin(U.deg(a))]);
-    for (let a = 180; a <= 450; a += 4) pts.push([C2[0] + R * Math.cos(U.deg(a)), R * Math.sin(U.deg(a))]);
-    for (let y = R; y <= END[1]; y += 0.2) pts.push([R, y]);
+    const pts = [], AL = Math.acos(RL / C), st = 0.1 / RL;
+    const arc = (cx, a0, a1) => { const n = Math.ceil(Math.abs(a1 - a0) / st); for (let i = 0; i < n; i++) { const a = a0 + ((a1 - a0) * i) / n; pts.push([cx + RL * Math.cos(a), RL * Math.sin(a)]); } };
+    const seg = (a, b) => { const n = Math.ceil(U.dist(a[0], a[1], b[0], b[1]) / 0.1); for (let i = 0; i < n; i++) pts.push([a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n]); };
+    const kx = RL * Math.cos(AL), ky = RL * Math.sin(AL);
+    arc(-C, Math.PI, AL);                                   // left lobe: far left → bottom → lower right (anticlockwise)
+    seg([-C + kx, ky], [C - kx, -ky]);                        // up across the middle
+    arc(C, Math.PI + AL, 3 * Math.PI - AL);                   // right lobe: top → far right → bottom (clockwise)
+    seg([C - kx, ky], [-C + kx, -ky]);                        // up across the middle again
+    arc(-C, 2 * Math.PI - AL, Math.PI);                       // left lobe: top → back to the far left
+    pts.push([START[0], START[1]]);
     return pts;
   }
+  let PATH = null;
   function laneDist(x, y) {
-    let d = Math.min(Math.abs(Math.hypot(x + R, y) - R), Math.abs(Math.hypot(x - R, y) - R));
-    d = Math.min(d, U.segDist(x, y, ENTRY[0][0], ENTRY[0][1], ENTRY[1][0], ENTRY[1][1]));
-    d = Math.min(d, U.segDist(x, y, EXIT[0][0], EXIT[0][1], EXIT[1][0], EXIT[1][1]));
+    let d = 1e9;
+    for (let i = 1; i < PATH.length; i += 1) d = Math.min(d, U.segDist(x, y, PATH[i - 1][0], PATH[i - 1][1], PATH[i][0], PATH[i][1]));
     return d;
   }
 
@@ -65,10 +73,10 @@
     // rear view
     this.sR = Math.min(W / 3.4, (H - top - 230) / 2.1);
     this.cx = W * 0.36; this.gy = top + 40 + 1.95 * this.sR;
-    // push view: fits x -2R-LANE .. 2R+LANE, y START-1.3 .. EXIT end
-    const y0 = START[1] - 1.4, y1 = EXIT[1][1] + 0.3;
-    this.sP = Math.min(W / (4 * R + 2 * LANEH + 0.8), (H - top - 80) / (y1 - y0));
-    this.ox = W / 2; this.oy = top + 10 + (H - top - 80 - (y1 - y0) * this.sP) / 2 - y0 * this.sP;
+    // push view: the whole 8 (x ±(C+RL+lane), y ±(RL+lane)) centred in the space under the top bar
+    const hw = C + RL + LANEH + 0.4, hh = RL + LANEH + 0.6;
+    this.sP = Math.min(W / (2 * hw), (H - top - 120) / (2 * hh));
+    this.ox = W / 2; this.oy = top + 40 + (H - top - 120) / 2;
     // side view
     this.sS = Math.min(W / 3.1, (H - top) / 4);
     this.sx = W * 0.52; this.sy = top + 40 + 2.2 * this.sS;
@@ -169,19 +177,18 @@
     }
     this.out = off;
 
-    // ring progress: left ring anticlockwise (angle decreasing on screen), right ring clockwise
-    const ring = Math.abs(Math.hypot(this.x + R, this.y) - R) < LANEH + 0.3 && this.x < 0 ? -1
-      : Math.abs(Math.hypot(this.x - R, this.y) - R) < LANEH + 0.3 && this.x > 0 ? 1 : 0;
-    if (ring) {
-      const ang = Math.atan2(this.y, this.x - ring * R);
-      if (ring === this.prevRing) { if (ring < 0) this.accL += wrap(ang - this.prevAng); else this.accR += wrap(ang - this.prevAng); }
-      this.prevAng = ang;
+    // progress along the 8, in order: only look a little behind/ahead of the furthest point so the X crossing can't skip a lobe
+    const n = PATH.length;
+    let bi = this.prog, bd = 1e9;
+    for (let i = Math.max(0, this.prog - 10); i < Math.min(n, this.prog + 25); i++) {
+      const d = U.dist(PATH[i][0], PATH[i][1], this.x, this.y);
+      if (d < bd) { bd = d; bi = i; }
     }
-    this.prevRing = ring;
+    if (bd < LANEH + 0.6 && bi > this.prog) this.prog = bi;
 
-    const loops = this.accL <= -4.0 && this.accR >= 4.0;
-    if (loops && !this.loopsSaid) { this.loopsSaid = true; LR.audio.good(); this.say('Nice 8! Now into the start box'); }
-    const inBox = Math.abs(this.x - END[0]) < 0.75 && Math.abs(this.y - END[1]) < 1.2;
+    const loops = this.prog >= n - 12;
+    if (loops && !this.loopsSaid) { this.loopsSaid = true; LR.audio.good(); this.say('Full 8! Stop in the START box'); }
+    const inBox = Math.abs(this.x - START[0]) < 0.75 && Math.abs(this.y - START[1]) < 1.2;
     if (loops && inBox && Math.abs(this.v) < 0.15 && !this.target) {
       LR.fx.pop('Parked!', LR.W / 2, LR.H * 0.4, '#3fbf5f', 40); LR.audio.good();
       this.phase = 'stand'; this.nt = 0;
@@ -250,7 +257,7 @@
         down: this.hold ? 'Ease it down… slowly!' : 'Hold the grip ● and lay the bike down',
         downOK: 'Good! Now lift it back up',
         up: this.hold ? 'Lift… stop when it\'s upright!' : 'Hold the grip ● and lift the bike',
-        push: this.accL <= -4 && this.accR >= 4 ? 'Into the START box, then let go' : 'Drag ahead of the bike to push it',
+        push: this.prog >= PATH.length - 12 ? 'Stop in the START box, then let go' : 'Drag ahead of the bike to push it',
         stand: 'Tap when the needle is in the green!',
       }[ph];
       ui.hint(ctx, m, LR.W / 2, LR.H - 34);
@@ -292,18 +299,21 @@
     ctx.fillStyle = '#86cf62'; ctx.fillRect(0, 0, W, H);
     // lanes
     const lane = (fn) => { ctx.beginPath(); fn(); ctx.lineCap = 'butt'; ctx.lineWidth = 2 * LANEH * s + 6; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.lineWidth = 2 * LANEH * s - 6; ctx.strokeStyle = '#666d79'; ctx.stroke(); };
-    const paths = [() => ctx.arc(X(-R), Y(0), R * s, 0, 7), () => ctx.arc(X(R), Y(0), R * s, 0, 7),
-      () => { ctx.moveTo(X(ENTRY[0][0]), Y(ENTRY[0][1] - 0.2)); ctx.lineTo(X(ENTRY[1][0]), Y(ENTRY[1][1])); },
-      () => { ctx.moveTo(X(EXIT[0][0]), Y(EXIT[0][1])); ctx.lineTo(X(EXIT[1][0]), Y(EXIT[1][1] + 0.2)); }];
-    for (const p of paths) lane(p);
-    ctx.lineWidth = 2 * LANEH * s - 6; ctx.strokeStyle = '#666d79'; for (const p of paths) { ctx.beginPath(); p(); ctx.stroke(); }
-    // start box (end) and the lift spot
-    ui.rr(ctx, X(END[0] - 0.7), Y(END[1] - 1.15), 1.4 * s, 2.3 * s, 6);
+    const eight = () => { PATH.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.closePath(); };
+    ctx.lineJoin = 'round'; lane(eight);
+    // start box on the far left (the bike starts and finishes here)
+    ui.rr(ctx, X(START[0] - 0.7), Y(START[1] - 1.15), 1.4 * s, 2.3 * s, 6);
     ctx.fillStyle = 'rgba(255,111,181,0.5)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#ff6fb5'; ctx.stroke();
-    ui.text(ctx, 'START', X(END[0]), Y(END[1] + 1.55), 14, '#fff');
+    ui.text(ctx, 'START', X(START[0]), Y(START[1] - 1.5) - 4, 14, '#fff');
+    // progress along the dotted line
+    ctx.save(); ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(63,191,95,0.9)'; ctx.lineCap = 'round'; ctx.beginPath();
+    for (let i = 0; i <= this.prog; i++) i ? ctx.lineTo(X(PATH[i][0]), Y(PATH[i][1])) : ctx.moveTo(X(PATH[0][0]), Y(PATH[0][1]));
+    ctx.stroke(); ctx.restore();
     // guide
     ctx.save(); ctx.setLineDash([3, 7]); ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(255,216,77,0.85)'; ctx.beginPath();
-    this.route.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.stroke(); ctx.restore();
+    PATH.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.stroke(); ctx.restore();
+    // direction arrow at the start
+    if (this.prog < 15) { ctx.save(); ctx.translate(X(START[0]) - 0.95 * s, Y(START[1])); ui.text(ctx, '↓', 0, 0, 26, '#ffd84d'); ctx.restore(); }
     // finger target
     if (this.target) { ctx.beginPath(); ctx.arc(X(this.target.x), Y(this.target.y), 14, 0, 7); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.stroke(); }
     // bike + walker on its left
@@ -316,9 +326,7 @@
     ctx.beginPath(); ctx.ellipse(0.1, -0.74, 0.16, 0.26, 0, 0, 7); ctx.fillStyle = VEST; ctx.fill();
     ctx.beginPath(); ctx.arc(0.14, -0.74, 0.15, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 0.025; ctx.strokeStyle = INK; ctx.stroke();
     ctx.restore();
-    // progress chips
-    const done = (v) => (v ? '✓' : '…');
-    ui.hint(ctx, `Left ring ${done(this.accL <= -4)}   Right ring ${done(this.accR >= 4)}`, W / 2, LR.safeTop + 82);
+    ui.hint(ctx, `Figure 8: ${Math.min(100, Math.round((this.prog / (PATH.length - 12)) * 100))}%`, W / 2, LR.safeTop + 82);
   };
 
   Handling.prototype.drawStand = function (ctx) {
