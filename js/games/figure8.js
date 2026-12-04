@@ -14,6 +14,7 @@
   const ENTRY = [[-R, TOPY], [-R, -R]];                    // entry lane down into the left ring
   const EXIT = [[R, R], [R, R + 3.5], [R + 5, R + 3.5]];  // bottom lane out of the right ring, then east
   const FINISH_X = R + 3.2, LIMIT = 11;   // test time limit (seconds on the scaled "test clock")
+  const EDGE = 0.15;      // painted white edge line width (m) each side of the lane; beyond it is grass
   let LANE, SPEED, SLACK; // set per licence class in create()
 
   LR.games.figure8 = {
@@ -88,7 +89,7 @@
       LR.fx.pop('On the line!', LR.W / 2, LR.H * 0.3, '#ff5a3c', 28); LR.audio.bonk(); LR.vibrate(60);
     }
     this.onLine = off;
-    if (d > LANE / 2 + 1.0) return this.finish('out');
+    if (d > LANE / 2 + EDGE) return this.finish('grass');   // a tyre past the white edge line = on the grass: immediate fail (owner's request)
     if (this.faults >= 4) return this.finish('faults');
 
     // progress along the route (only moves forward; can't skip a loop)
@@ -141,8 +142,8 @@
       LR.audio.good();
     } else {
       fail = true; dem = 20;
-      reason = { foot: 'Foot down', out: 'Rode out of the course', faults: 'Touched the lines too many times', timeout: 'Over the ' + LIMIT + ' s time limit' }[kind];
-      LR.fx.show({ foot: 'FOOT DOWN!', out: 'OFF COURSE!', faults: 'TOO MANY!', timeout: 'TIME UP!' }[kind], '#ff5a3c');
+      reason = { foot: 'Foot down', grass: 'Touched the grass', faults: 'Touched the lines too many times', timeout: 'Over the ' + LIMIT + ' s time limit' }[kind];
+      LR.fx.show({ foot: 'FOOT DOWN!', grass: 'ON THE GRASS!', faults: 'TOO MANY!', timeout: 'TIME UP!' }[kind], '#ff5a3c');
       LR.audio.bad(); LR.vibrate([100, 50, 100]);
     }
     this.result = { stars, demerits: dem, fail, reason,
@@ -165,7 +166,7 @@
       ctx.beginPath(); ctx.moveTo(X(ENTRY[0][0]), Y(ENTRY[0][1])); ctx.lineTo(X(ENTRY[1][0]), Y(ENTRY[1][1] + 0.3)); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(X(EXIT[0][0]), Y(EXIT[0][1] - 0.3)); ctx.lineTo(X(EXIT[1][0]), Y(EXIT[1][1])); ctx.lineTo(X(EXIT[2][0] + 6), Y(EXIT[2][1])); ctx.stroke();
     };
-    lanes((LANE + 0.3) * sc, '#e9ecef');
+    lanes((LANE + 2 * EDGE) * sc, '#e9ecef');
     lanes(LANE * sc, '#9aa0a8');
 
     // direction chevrons along the route
