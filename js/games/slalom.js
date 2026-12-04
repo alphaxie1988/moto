@@ -195,7 +195,7 @@
       let dh = h2 - h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
       LR.bike.top(ctx, X(bx), Y(by), h, sc, { lean: U.clamp(dh * 3, -1, 1), steer: U.clamp(dh, -0.4, 0.4) });
     }
-    ui.topBar(ctx, 5, 'Pylon Slalom', this.phase === 'draw' ? 'Draw!' : 'Riding…');
+    ui.topBar(ctx, LR.num('slalom'), 'Pylon Slalom', this.phase === 'draw' ? 'Draw!' : 'Riding…');
     if (this.phase === 'draw' && this.active) {
       const m = this.msgT > 0 ? this.msg : this.drawId != null ? 'Weave around every cone…' : 'Touch START and draw to FINISH';
       ui.hint(ctx, m, W / 2, H - 34);

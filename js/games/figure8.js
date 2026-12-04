@@ -178,7 +178,7 @@
     this.drawMap(ctx, W - 78, LR.safeTop + 66, 68);
 
     const tt = this.time * this.k;
-    ui.topBar(ctx, 2, 'Figure 8', tt.toFixed(1) + ' / ' + LIMIT + 's');
+    ui.topBar(ctx, LR.num('figure8'), 'Figure 8', tt.toFixed(1) + ' / ' + LIMIT + 's');
     if (!this.done && tt > LIMIT * 0.8) ui.text(ctx, 'HURRY!', LR.W / 2, LR.safeTop + 82, 22, '#ff5a3c');
     ui.tiltMeter(ctx, W / 2, H - 46, LR.input.tilt, FOOT);
     for (let i = 0; i < 3; i++) {

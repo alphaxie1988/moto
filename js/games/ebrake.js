@@ -135,7 +135,7 @@
     LR.bike.side(ctx, X(this.x), gy + 0.35 * sc, sc, { wheelRot: this.wheel, pitch: this.pitch, riderLean: -this.pitch * 2 });
 
     // HUD
-    const barB = ui.topBar(ctx, 6, 'E-Brake', Math.round(this.v * 3.6) + ' km/h');
+    const barB = ui.topBar(ctx, LR.num('ebrake'), 'E-Brake', Math.round(this.v * 3.6) + ' km/h');
     // distance strip (minimap)
     const mx0 = 30, mx1 = W - 30, my = barB + 28;
     const M = (x) => mx0 + ((x + APPROACH) / (APPROACH + RED + 3)) * (mx1 - mx0);

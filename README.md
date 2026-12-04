@@ -11,14 +11,16 @@ Plain HTML5 Canvas + JS. No build step and no dependencies.
 | 4 | Plank | Unstable balance with random gusts, so a phone lying flat on a table falls | Gyro tilt |
 | 5 | Pylon Slalom | Draw one line through the cones, then the bike rides it | Finger draw |
 | 6 | Emergency Brake | Stop between the yellow and red lines; full brakes stop short | FRONT + REAR buttons |
-| 7 | Bumpy Road | Keep the coffee on the tank level | Gyro tilt |
+| 7 | Bumpy Road | Bumps throw the rider's weight; lean against the lurch to keep grip | Gyro tilt |
+
+That is the order for Classes 2A and 2. Class 2B runs six courses in its own order: Figure 8, Crank Course, Slope Start, Plank, Pylon Slalom, Emergency Brake (no Bumpy Road).
 
 ### Licence classes
 
 | Class | Difficulty | Bike | Unlock |
 |---|---|---|---|
 | 2B | Easy | GSX-S150 | Available from the start |
-| 2A | Medium | MT-03 | Pass the Class 2B test, or ★★★ on all 7 courses in Class 2B |
+| 2A | Medium | MT-03 | Pass the Class 2B test, or ★★★ on all 6 courses in Class 2B |
 | 2 | Hard | MT-07 | Pass the Class 2A test, or ★★★ on all 7 courses in Class 2A |
 
 Each class changes the course settings, such as slope angle, lane width, gust strength, brake-test speed and spill limit. All values are in `js/levels.js`. Best stars per class, the selected class and the last licence result are saved in `localStorage` under keys starting with `lr_`.

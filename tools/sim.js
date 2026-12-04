@@ -21,6 +21,7 @@ function run(id, ctrl, maxT = 60) {
 let CUR_LV = '2A';
 const delayed = (n) => { const q = []; return (v) => { q.push(v); return q.length > n ? q.shift() : 0; }; };
 function trials(name, id, mk, n = 100) {
+  if (!env().order.includes(id)) return;   // course not in this class (e.g. no Bumpy Road in 2B)
   let ok = 0, st = [0, 0, 0, 0], ex = null;
   for (let i = 0; i < n; i++) { const r = run(id, mk()); if (!r.fail) ok++; st[Math.max(0, r.stars)]++; ex = r; }
   console.log(`${CUR_LV.padEnd(3)} ${id.padEnd(8)} ${name.padEnd(28)} pass ${String(ok).padStart(3)}/${n}  stars[0..3]=${st.join(',')}  e.g. ${ex.stats.map((s) => s.join(':')).join(' | ')}${ex.reason ? ' | ' + ex.reason : ''}`);

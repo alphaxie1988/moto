@@ -22,8 +22,8 @@ node tools/sim.js [2B|2A|2]          # headless balance check that drives the re
 
 | File | Role |
 |---|---|
-| `js/core.js` | `LR` namespace, `LR.util`, `LR.store` (localStorage, `lr_` prefix), canvas, main loop, `LR.order` (course order) |
-| `js/levels.js` | Licence classes 2B/2A/2 (bike, colour, per-course settings), `LR.P(gameId)`, `LR.progress` (best stars and unlocks), `LR.setLevel` |
+| `js/core.js` | `LR` namespace, `LR.util`, `LR.store` (localStorage, `lr_` prefix), canvas, main loop, `LR.baseOrder` (default course order) |
+| `js/levels.js` | Licence classes 2B/2A/2 (bike, colour, per-course settings, optional `order`), `LR.P(gameId)`, `LR.order`/`LR.orderFor(lv)` (course list of the current/given class), `LR.num(id)` (course number shown), `LR.progress` (best stars and unlocks), `LR.setLevel` |
 | `js/input.js` | `LR.input.tilt` (degrees, zeroed at GO), pointers, keys, drag-to-tilt fallback when there's no gyro |
 | `js/audio.js` | WebAudio: blips, `wind(dir, strength)`, and a synthesized engine (`engineStart/Set/Stop`, `crackle`). Firing order and tone per bike are in `ENGINES` |
 | `js/ui.js` | `LR.ui` canvas helpers (`topBar` draws the class chip), `LR.fx` popups/banner/particles |
@@ -51,6 +51,7 @@ node tools/sim.js [2B|2A|2]          # headless balance check that drives the re
   - E-brake: stop past the yellow line and before the red line
   - Bumpy: 7 bumps, stay balanced. The owner asked for something more realistic than the old coffee cup. Bumps throw the rider's weight forward or back, and tilting the phone leans the rider against the lurch. Being outside the safe zone drains GRIP; at 0 the rider falls off (immediate fail).
 - **Test clock:** the games run in slow motion, so the on-screen clock is scaled (`k` in figure8/crank) until a clean line reads under the real limit. `slack` in `js/levels.js` sets how tight that is per class.
+- **Course order per class:** 2B runs Figure 8, Crank, Slope, Plank, Pylon Slalom, E-brake, with **no Bumpy Road** (owner's request). 2A and 2 run the default seven: Slope, Figure 8, Crank, Plank, Slalom, E-brake, Bumpy. Course numbers and star totals follow the class's list, so never hard-code them.
 - **Classes:** Easy 2B = GSX-S150, Medium 2A = MT-03, Hard 2 = MT-07. The next class unlocks by **passing the previous class's full licence test** (`passed_<class>` in storage) **or** by getting ★★★ on every course of that class. The class chip must stay visible during play.
 - **Intros:** Cooking-Mama-short, meaning one tip line plus an animated gesture demo. No instruction lists.
 - **Look:** Cooking Mama style, mixed camera views, stars per course, Licence Test Result card at the end.

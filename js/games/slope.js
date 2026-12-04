@@ -185,7 +185,7 @@
     LR.bike.side(ctx, X(Pb), Y(Pb) - 0.25 * sc + shake, sc, { pitch: -THETA, wheelRot: this.wheel, bodyDrop: this.shake * 0.02 });
 
     // HUD
-    const barB = ui.topBar(ctx, 1, 'Slope Start', this.time.toFixed(1) + 's');
+    const barB = ui.topBar(ctx, LR.num('slope'), 'Slope Start', this.time.toFixed(1) + 's');
     this.drawGauge(ctx, W / 2, barB + 92);
 
     // hint

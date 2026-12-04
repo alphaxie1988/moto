@@ -3,6 +3,7 @@
   const L = (LR.levels = {
     '2B': {
       id: '2B', short: '2B', name: 'Class 2B', diff: 'Easy', bike: 'GSX-S150', cc: '147 cc', color: '#3fbf5f',
+      order: ['figure8', 'crank', 'slope', 'plank', 'slalom', 'ebrake'],   // owner's order for 2B; no Bumpy Road in this class
       p: {
         slope: { theta: 11, stall: 3.4 },
         figure8: { lane: 2.0, speed: 2.3, slack: 1.3 },
@@ -10,7 +11,6 @@
         plank: { fall: 2.5, gust: 0.7, speed: 1.3 },
         slalom: { gap: 3.4, half: 0.3, minR: 0.65 },
         ebrake: { vmin: 33, vmax: 38, yellow: 13, red: 16.5 },
-        bumpy: { rim: 17, bump: 0.95, kick: 0.35 },
       },
     },
     '2A': {
@@ -42,6 +42,10 @@
   LR.level = L[LR.settings.level] ? LR.settings.level : '2B';
   LR.lvl = () => L[LR.level];
   LR.P = (game) => L[LR.level].p[game];
+  // course list per class (a class may leave courses out or reorder them); LR.order = the current class's list
+  LR.orderFor = (lv) => (L[lv] && L[lv].order) || LR.baseOrder;
+  Object.defineProperty(LR, 'order', { get: () => LR.orderFor(LR.level) });
+  LR.num = (id) => LR.order.indexOf(id) + 1;                 // course number shown to the player in the current class
 
   // one-time migration: stars from before classes existed count toward Class 2B
   const old = LR.store.get('best', null);
@@ -53,8 +57,9 @@
       const b = prog.best(lv);
       if ((stars || 0) > (b[id] || 0)) { b[id] = stars; LR.store.set('best_' + lv, b); }
     },
-    total: (lv) => { const b = prog.best(lv); return LR.order.reduce((s, id) => s + (b[id] || 0), 0); },
-    perfect: (lv) => { const b = prog.best(lv); return LR.order.every((id) => b[id] === 3); },
+    total: (lv) => { const b = prog.best(lv); return LR.orderFor(lv).reduce((s, id) => s + (b[id] || 0), 0); },
+    perfect: (lv) => { const b = prog.best(lv); return LR.orderFor(lv).every((id) => b[id] === 3); },
+    max: (lv) => LR.orderFor(lv).length * 3,
     passed: (lv) => !!LR.store.get('passed_' + lv, false),       // ever passed this class's full test
     markPassed: (lv) => LR.store.set('passed_' + lv, true),
     cleared: (lv) => prog.perfect(lv) || prog.passed(lv),          // either route unlocks the next class

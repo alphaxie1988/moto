@@ -126,7 +126,7 @@
       ui.text(ctx, '!', hx + 14 * Math.sin(LR.time * 30), hy, 34, '#ff5a3c');
     }
 
-    const barB = ui.topBar(ctx, 7, 'Bumpy Road', Math.round(this.grip) + '% grip');
+    const barB = ui.topBar(ctx, LR.num('bumpy'), 'Bumpy Road', Math.round(this.grip) + '% grip');
     this.drawBalance(ctx, W / 2, barB + 40);
     // grip bar
     const gx = 22, gby = barB + 86, gbh = H * 0.34;

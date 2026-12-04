@@ -148,7 +148,7 @@
     LR.bike.rear(ctx, W / 2, nearY, this.phi, Math.min(W * 0.38, H * 0.2));
 
     // HUD
-    const barB = ui.topBar(ctx, 4, 'Plank', this.time.toFixed(1) + 's');
+    const barB = ui.topBar(ctx, LR.num('plank'), 'Plank', this.time.toFixed(1) + 's');
     this.drawLevel(ctx, W / 2, barB + 34);
     // progress strip
     const px = W - 24, py0 = barB + 70, py1 = H * 0.8;

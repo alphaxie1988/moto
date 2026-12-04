@@ -119,8 +119,8 @@
           <div class="lvl-mid"><canvas class="lvl-bike" data-bike="${lv.bike}"></canvas>
             <div><div class="bike-nm">${lv.bike}</div><small>${lv.cc}</small></div></div>
           ${open
-            ? `<div class="lvl-bot"><span class="st">★ ${P.total(id)} / 21</span>${P.passed(id) ? '<span class="done">TEST PASSED</span>' : ''}${P.perfect(id) ? '<span class="done">ALL CLEAR!</span>' : ''}</div>`
-            : `<div class="lvl-bot lock">🔒 Pass the ${LR.levels[prev].name} test, or get ★★★ on all its courses <b>(${P.total(prev)}/21)</b></div>`}
+            ? `<div class="lvl-bot"><span class="st">★ ${P.total(id)} / ${P.max(id)}</span>${P.passed(id) ? '<span class="done">TEST PASSED</span>' : ''}${P.perfect(id) ? '<span class="done">ALL CLEAR!</span>' : ''}</div>`
+            : `<div class="lvl-bot lock">🔒 Pass the ${LR.levels[prev].name} test, or get ★★★ on all its courses <b>(${P.total(prev)}/${P.max(prev)})</b></div>`}
         </button>`; }).join('')}
     </div>`);
     document.querySelectorAll('.lvl-bike').forEach((c) => {
@@ -149,7 +149,7 @@
       <h2>Practice courses</h2>
       <div class="courses">
         ${LR.order.map((id) => { const g = LR.games[id]; return `<button class="course" data-id="${id}">
-          <span class="num">${g.num}</span><span class="ic">${g.icon}</span><span class="nm">${g.title}</span>
+          <span class="num">${LR.num(id)}</span><span class="ic">${g.icon}</span><span class="nm">${g.title}</span>
           <span class="st">${starStr(b[id] || 0)}</span></button>`; }).join('')}
       </div>
       <div class="row">
@@ -247,13 +247,13 @@
           <div class="lic-photo">${coach(pass ? 'happy' : 'sad', 64)}</div>
           <div class="lic-info">
             <div><small>Bike</small><b>${lv.bike} (${lv.diff})</b></div>
-            <div><small>Total stars</small><b>${stars} / 21 ★</b></div>
+            <div><small>Total stars</small><b>${stars} / ${rows.length * 3} ★</b></div>
             <div><small>Demerit points</small><b class="${dem > 18 ? 'bad' : ''}">${dem}</b></div>
           </div>
         </div>
         <div class="stamp ${pass ? 'pass' : 'fail'}">${pass ? 'PASSED' : 'FAILED'}</div>
       </div>
-      <table class="stats lic-table">${rows.map((x) => `<tr><td>${x.g.num}. ${x.g.title}</td><td class="st">${starStr(x.r ? x.r.stars : 0)}</td><td>${x.r ? x.r.demerits : '-'}${x.r && x.r.fail ? ' <b class="bad">✗</b>' : ''}</td></tr>`).join('')}</table>
+      <table class="stats lic-table">${rows.map((x) => `<tr><td>${LR.num(x.id)}. ${x.g.title}</td><td class="st">${starStr(x.r ? x.r.stars : 0)}</td><td>${x.r ? x.r.demerits : '-'}${x.r && x.r.fail ? ' <b class="bad">✗</b>' : ''}</td></tr>`).join('')}</table>
       <div class="bubble-row">${coach(pass ? 'happy' : 'smile', 70)}<div class="bubble">${pass
         ? 'Congratulations! You passed! Ride safe out there! 🎉'
         : fails.length ? `Immediate fail: ${fails.map((f) => f.g.title).join(', ')}. Practise and come back!` : 'Over 18 demerit points. So close! Try again!'}</div></div>

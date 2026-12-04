@@ -2,7 +2,7 @@
 (function () {
   const LR = (window.LR = {
     games: {},
-    order: ['slope', 'figure8', 'crank', 'plank', 'slalom', 'ebrake', 'bumpy'],
+    baseOrder: ['slope', 'figure8', 'crank', 'plank', 'slalom', 'ebrake', 'bumpy'],   // default; a class can set its own `order` in levels.js (LR.order follows the current class)
     W: 390, H: 780, dpr: 1, time: 0, scene: null, safeTop: 0,
   });
 
