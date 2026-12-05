@@ -1,6 +1,6 @@
 /* Circuit Map: unlocked when every class is cleared, by passing its licence test or getting ★★★ on all its courses (owner's request).
-   The layout follows the owner's second reference diagram of the test circuit closely: its grass islands, kerb,
-   buildings and road markings are traced into js/circuit-map.js (640 x 404 px, M metres per px). Plank, Pylon Slalom,
+   The layout follows the owner's second reference diagram of the test circuit closely, hand-built from clean shapes
+   in js/circuit-map.js (640 x 404 diagram px, M metres per px). Plank, Pylon Slalom,
    E-brake and Bumpy are placed where the owner's first reference map shows them; START, Figure 8, Crank and Slope
    follow the second diagram. The yellow-box junction in the middle has a traffic light.
    Tilt to steer, GAS slider + BRAKE button like the Slope.
@@ -15,67 +15,72 @@
   const VMAX = 12, ACC = 3.2, BRAKE = 7.5, DRAG = 0.7, RMIN = 2.6, MAX_YAW = 1.5;
   const m = (px) => px * M;
 
-  // yellow box junction (map px, from the diagram) and its stop distance
-  const BOXPX = [302, 152, 347, 204];
+  // yellow box junction (map px) and its half sizes in metres
+  const BOXPX = MAP.box;
   const J = [m((BOXPX[0] + BOXPX[2]) / 2), m((BOXPX[1] + BOXPX[3]) / 2)];
   const BHX = m((BOXPX[2] - BOXPX[0]) / 2), BHY = m((BOXPX[3] - BOXPX[1]) / 2);
-  // slope area: raised dividers (block the bike) and ramp surfaces (drawn lighter), map px [x, y, w, h]
-  const DIVIDERS = [[134, 205, 6, 159], [207, 205, 6, 159], [228, 209, 3, 153]];
-  const RAMPS = [[103, 232, 31, 27], [140, 232, 32, 27], [103, 314, 31, 25], [140, 314, 32, 25],
-    [213, 209, 15, 50], [231, 209, 15, 50], [213, 314, 15, 25], [231, 314, 15, 25]];
 
-  // ---- traced geometry → Path2D (map px) ----
-  // smooth = Chaikin corner-cutting passes (rounds off the pixel steps of the trace)
-  function path(str, smooth = 0) {
-    const p = new Path2D();
-    if (!str) return p;
-    for (const loop of str.split('|')) {
-      let pts = loop.split(' ').map((xy) => xy.split(',').map(Number));
-      for (let k = 0; k < smooth && pts.length > 3; k++) {
-        const out = [];
-        for (let i = 0; i < pts.length; i++) {
-          const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
-          out.push([0.75 * ax + 0.25 * bx, 0.75 * ay + 0.25 * by], [0.25 * ax + 0.75 * bx, 0.25 * ay + 0.75 * by]);
-        }
-        pts = out;
+  // ---- map shapes → Path2D (map px) ----
+  const P2 = (d) => new Path2D(d);
+  const P = {
+    bounds: P2(MAP.bounds), grass: MAP.grass.map(P2), islands: MAP.islands.map(P2), buildings: MAP.buildings.map(P2),
+    carve: MAP.carve.map((c) => ({ p: P2(c.d), w: c.w })), dashes: MAP.dashes.map(P2), stops: MAP.stops.map(P2), hatch: P2(MAP.hatch),
+  };
+  const pDiv = new Path2D(); for (const [x, y, w, h] of MAP.dividers) pDiv.rect(x, y, w, h);
+  const COL = { grass: '#3f9b3c', edge: '#2f7d2d', road: '#6b717c', kerb: '#f2b630', bldg: '#e4e7eb', ink: '#2a2e35' };
+
+  // ground layers. mask = true paints drivable white / blocked black (no outlines, no markings)
+  function paintGround(x, mask, lw1 = 1) {
+    const g = mask ? '#000' : COL.grass, r = mask ? '#fff' : COL.road, e = mask ? '#000' : COL.edge;
+    const ol = Math.max(0.5, lw1 * 1.6);
+    x.lineJoin = 'round'; x.lineCap = 'butt';
+    x.fillStyle = g; x.fillRect(-40, -40, MW + 80, MH + 80);
+    x.fillStyle = r; x.fill(P.bounds);
+    for (const p of P.grass) { x.fillStyle = g; x.fill(p); if (!mask) { x.lineWidth = ol; x.strokeStyle = e; x.stroke(p); } }
+    for (const c of P.carve) {
+      if (c.w) {
+        if (!mask) { x.lineWidth = c.w + ol * 2; x.strokeStyle = e; x.stroke(c.p); }
+        x.lineWidth = c.w; x.strokeStyle = r; x.lineJoin = 'miter'; x.stroke(c.p); x.lineJoin = 'round';
+      } else {
+        if (!mask) { x.lineWidth = ol * 2; x.strokeStyle = e; x.stroke(c.p); }
+        x.fillStyle = r; x.fill(c.p);
       }
-      pts.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
-      p.closePath();
     }
-    return p;
+    for (const p of P.islands) { x.fillStyle = g; x.fill(p); if (!mask) { x.lineWidth = ol; x.strokeStyle = e; x.stroke(p); } }
+    for (const p of P.buildings) { x.fillStyle = mask ? '#000' : COL.bldg; x.fill(p); if (!mask) { x.lineWidth = Math.max(0.6, lw1 * 2); x.strokeStyle = COL.ink; x.stroke(p); } }
+    x.lineWidth = 2.4; x.strokeStyle = mask ? '#000' : COL.kerb; x.stroke(P.bounds);
   }
-  const P = { green: path(MAP.green, 2), kerb: path(MAP.kerb, 1), bldg: path(MAP.bldg, 1), mark: path(MAP.mark) };
-  const pDiv = new Path2D(); for (const [x, y, w, h] of DIVIDERS) pDiv.roundRect ? pDiv.roundRect(x, y, w, h, 3) : pDiv.rect(x, y, w, h);
 
-  // drivable mask (1 = road), rasterised once from the same shapes that are drawn
+  // drivable mask (1 = road) at RES samples per map px, rasterised once from the same shapes that are drawn
+  const RES = 2;
   let MASK = null, MINI = null;
   function build() {
-    const c = document.createElement('canvas'); c.width = MW; c.height = MH;
+    const c = document.createElement('canvas'); c.width = MW * RES; c.height = MH * RES;
     const x = c.getContext('2d');
-    x.fillStyle = '#fff'; x.fillRect(0, 0, MW, MH);
-    x.fillStyle = '#000'; x.fill(P.green, 'evenodd'); x.fill(P.kerb, 'evenodd'); x.fill(P.bldg, 'evenodd'); x.fill(pDiv);
-    const d = x.getImageData(0, 0, MW, MH).data;
-    MASK = new Uint8Array(MW * MH);
-    for (let i = 0; i < MW * MH; i++) MASK[i] = d[i * 4] > 128 ? 1 : 0;
+    x.scale(RES, RES);
+    paintGround(x, true);
+    x.fillStyle = '#000'; x.fill(pDiv);
+    const d = x.getImageData(0, 0, MW * RES, MH * RES).data;
+    MASK = new Uint8Array(MW * RES * MH * RES);
+    for (let i = 0; i < MASK.length; i++) MASK[i] = d[i * 4] > 128 ? 1 : 0;
     // minimap picture
     MINI = document.createElement('canvas'); MINI.width = MW; MINI.height = MH;
     const k = MINI.getContext('2d');
-    k.fillStyle = '#8a909b'; k.fillRect(0, 0, MW, MH);
-    k.fillStyle = '#3f9b3c'; k.fill(P.green, 'evenodd');
-    k.fillStyle = '#f2b630'; k.fill(P.kerb, 'evenodd');
-    k.fillStyle = '#e4e7eb'; k.fill(P.bldg, 'evenodd');
+    paintGround(k, false, 0.6);
+    k.fillStyle = '#f4f5f7'; k.fill(pDiv);
   }
-  function onRoad(x, y) {   // metres
-    const px = Math.floor(x / M), py = Math.floor(y / M);
-    if (px < 1 || py < 1 || px >= MW - 1 || py >= MH - 1) return false;
-    return MASK[py * MW + px] === 1;
-  }
+  const maskAt = (px, py) => {   // map px
+    const ix = Math.floor(px * RES), iy = Math.floor(py * RES);
+    if (ix < 1 || iy < 1 || ix >= MW * RES - 1 || iy >= MH * RES - 1) return false;
+    return MASK[iy * MW * RES + ix] === 1;
+  };
+  const onRoad = (x, y) => maskAt(x / M, y / M);   // metres
   // nearest road point to a map-px position (stations snap onto the road)
   function snap(px, py) {
     for (let r = 0; r < 40; r++) {
       for (let a = 0; a < 16; a++) {
-        const x = px + Math.round(Math.cos((a / 16) * 2 * Math.PI) * r), y = py + Math.round(Math.sin((a / 16) * 2 * Math.PI) * r);
-        if (x > 0 && y > 0 && x < MW && y < MH && MASK[y * MW + x]) return [m(x + 0.5), m(y + 0.5)];
+        const x = px + Math.cos((a / 16) * 2 * Math.PI) * r, y = py + Math.sin((a / 16) * 2 * Math.PI) * r;
+        if (maskAt(x, y)) return [m(x), m(y)];
       }
     }
     return [m(px), m(py)];
@@ -83,14 +88,14 @@
 
   // course markers (map px before snapping)
   const STATION_PX = {
-    handling: [372, 342, 'BIKE HANDLING'],
+    handling: [377, 245, 'BIKE HANDLING'],
     slope: [119, 286, 'SLOPE'],
-    figure8: [402, 232, 'FIGURE 8'],
-    crank: [497, 226, 'CRANK COURSE'],
-    plank: [30, 276, 'NARROW PLANK'],
-    slalom: [30, 184, 'PYLON SLALOM'],
-    ebrake: [420, 22, 'EMERGENCY BRAKE'],
-    bumpy: [495, 22, 'BUMPY ROAD'],
+    figure8: [434, 232, 'FIGURE 8'],
+    crank: [507, 220, 'CRANK COURSE'],
+    plank: [27, 276, 'NARROW PLANK'],
+    slalom: [27, 140, 'PYLON SLALOM'],
+    ebrake: [420, 27, 'EMERGENCY BRAKE'],
+    bumpy: [495, 27, 'BUMPY ROAD'],
   };
   const START_PX = [402, 300];
   let STATIONS = null, START = null;
@@ -300,20 +305,44 @@
     this.drawHUD(ctx, nxt);
   };
 
-  // the traced map, in map px (1 unit = M metres); lw1 = one screen px in map units
+  // the map, in map px (1 unit = M metres); lw1 = one screen px in map units
   function drawWorld(ctx, s, lw1) {
-    ctx.fillStyle = '#6b717c'; ctx.fillRect(0, 0, MW, MH);                    // asphalt
-    // slope ramps (lighter, with stripes) and their raised dividers
-    for (const [x, y, w, h] of RAMPS) {
-      const gr = ctx.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#d9dde3'); gr.addColorStop(1, '#8d939d');
+    paintGround(ctx, false, lw1);
+    // slope ramps (lighter, shaded) and their raised dividers
+    for (const [x, y, w, h] of MAP.ramps) {
+      const gr = ctx.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#d9dde3'); gr.addColorStop(1, '#9aa0a9');
       ctx.fillStyle = gr; ctx.fillRect(x, y, w, h);
     }
-    ctx.fillStyle = '#f4f5f7'; ctx.fill(pDiv); ctx.lineWidth = 0.4; ctx.strokeStyle = '#9aa0a8'; ctx.stroke(pDiv);
-    ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fill(P.mark, 'evenodd');     // road markings
-    ctx.fillStyle = '#3f9b3c'; ctx.fill(P.green, 'evenodd');                  // grass + islands
-    ctx.lineWidth = Math.max(0.35, lw1 * 1.5); ctx.strokeStyle = '#2f7d2d'; ctx.stroke(P.green);
-    ctx.fillStyle = '#f2b630'; ctx.fill(P.kerb, 'evenodd');
-    ctx.fillStyle = '#e4e7eb'; ctx.fill(P.bldg, 'evenodd'); ctx.lineWidth = 0.6; ctx.strokeStyle = '#2a2e35'; ctx.stroke(P.bldg);
+    ctx.fillStyle = '#f4f5f7'; ctx.fill(pDiv); ctx.lineWidth = 0.4; ctx.strokeStyle = '#8a9099'; ctx.stroke(pDiv);
+
+    const white = 'rgba(255,255,255,0.92)';
+    // hatched area: outline + diagonal stripes
+    ctx.save(); ctx.clip(P.hatch);
+    ctx.strokeStyle = white; ctx.lineWidth = 0.9; ctx.beginPath();
+    for (let x = 40; x < 320; x += 5) { ctx.moveTo(x, 40); ctx.lineTo(x + 30, 90); }
+    ctx.stroke(); ctx.restore();
+    ctx.lineWidth = 0.8; ctx.strokeStyle = white; ctx.stroke(P.hatch);
+    // dashed lane lines, stop lines
+    ctx.lineCap = 'butt'; ctx.setLineDash([6, 5]); ctx.lineWidth = 0.8;
+    for (const p of P.dashes) ctx.stroke(p);
+    ctx.setLineDash([]); ctx.lineWidth = 1.6;
+    for (const p of P.stops) ctx.stroke(p);
+    // parking bays
+    const b = MAP.bays; ctx.lineWidth = 0.7; ctx.beginPath();
+    for (let y = b.y0; y <= b.y1; y += b.step) { ctx.moveTo(b.x0, y); ctx.lineTo(b.x1, y); }
+    ctx.stroke();
+    // zebra crossings: stripes along the road, spread across it
+    for (const [x, y, hd, half] of MAP.zebras) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate((hd * Math.PI) / 180); ctx.fillStyle = white;
+      for (let k = -half + 1; k < half - 1; k += 3.6) ctx.fillRect(-5, k, 10, 1.9);
+      ctx.restore();
+    }
+    // lane arrows
+    for (const [x, y, hd] of MAP.arrows) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate((hd * Math.PI) / 180); ctx.fillStyle = white;
+      ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(1.5, -3.2); ctx.lineTo(1.5, -1); ctx.lineTo(-6, -1); ctx.lineTo(-6, 1); ctx.lineTo(1.5, 1); ctx.lineTo(1.5, 3.2); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
 
     // yellow box with its X
     const [x0, y0, x1, y1] = BOXPX;
