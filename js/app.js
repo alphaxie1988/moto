@@ -176,6 +176,9 @@
       <div class="menu-head">${coach('smile', 70)}<div><h1>Choose your test</h1><div class="pill">${gyro}</div></div></div>
       <div class="cls-row">${chip()}<button class="btn small alt" id="bClass">Change class</button></div>
       <button class="btn big green" id="bTest">🏁 Full Licence Test</button>
+      ${LR.circuit.unlocked()
+        ? '<button class="btn big map-btn" id="bMap">🗺️ Circuit Map</button>'
+        : '<button class="btn small alt locked" id="bMap">🔒 Circuit Map · pass all 3 licence tests</button>'}
       <h2>Practice courses</h2>
       <div class="courses">
         ${LR.order.map((id) => { const g = LR.games[id]; return `<button class="course" data-id="${id}">
@@ -194,6 +197,10 @@
       el.onclick = () => { app.mode = 'practice'; app.queue = [el.dataset.id]; app.idx = 0; app.results = {}; app.intro(); };
     });
     $('#bClass').onclick = () => app.classes();
+    $('#bMap').onclick = () => {
+      if (!LR.circuit.unlocked()) { LR.audio.bonk(); LR.vibrate(40); const b = $('#bMap'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
+      LR.audio.good(); app.mapMenu();
+    };
     $('#bSound').onclick = () => { LR.settings.sound = !LR.settings.sound; LR.saveSettings(); app.menu(); };
     $('#bHap').onclick = () => { LR.settings.haptics = !LR.settings.haptics; LR.saveSettings(); LR.vibrate(40); app.menu(); };
     $('#bReset').onclick = () => { LR.audio.bonk(); app.resetConfirm(); };
@@ -215,10 +222,41 @@
     $('#bKeep').onclick = () => { LR.audio.good(); app.menu(); };
   };
 
+  /* ---------- Circuit Map (unlocked by passing all 3 licence tests) ---------- */
+  const inMap = () => app.mode === 'mapfree' || app.mode === 'maptest';
+  app.mapMenu = function () {
+    LR.setScene(null); quitBtn(false); LR.input.tiltMode = false;
+    show(`<div class="screen intro-screen">
+      <div class="card">
+        <div class="cls-row">${chip()}<div class="pill">🗺️ Circuit Map</div></div>
+        <div class="intro-title"><span class="ic">🗺️</span><h1>Circuit Map</h1></div>
+        <div class="bubble-row">${coach('happy', 80)}<div class="bubble">The whole circuit is yours! Watch the traffic light in the middle!</div></div>
+        <button class="btn big" id="bFree">🛵 Free Ride</button>
+        <p class="tiny">Ride anywhere. Stop on a course marker to play it.</p>
+        <button class="btn big green" id="bMapTest">🏁 Map Test</button>
+        <p class="tiny">Ride the ${LR.lvl().name} courses in order from START, then back to START. Running the red light fails the test.</p>
+        <button class="btn small alt" id="bBack">Back</button>
+      </div></div>`);
+    $('#bFree').onclick = () => { LR.audio.init(); app.mapStart('free'); };
+    $('#bMapTest').onclick = () => { LR.audio.init(); app.mapStart('test'); };
+    $('#bBack').onclick = () => app.menu();
+  };
+  app.mapStart = function (mode) {
+    LR.circuit.fresh(mode); app.mode = mode === 'test' ? 'maptest' : 'mapfree'; app.results = {};
+    app.mapResume();
+  };
+  app.mapResume = function () {
+    hide(); quitBtn(true); LR.fx.clear();
+    LR.setScene(new LR.circuit.Scene(
+      (id) => { app.queue = [id]; app.idx = 0; app.intro(); },
+      () => { const st = LR.circuit.state; app.licence({ fail: st.fail, demerits: st.dem, grass: st.grass }); },
+    ));
+  };
+
   app.intro = function () {
     const id = app.queue[app.idx], g = LR.games[id];
     LR.setScene(null); quitBtn(false);
-    const prog = `<div class="cls-row">${chip()}<div class="pill">${app.mode === 'test' ? `Course ${app.idx + 1} of ${app.queue.length}` : 'Practice'}</div></div>`;
+    const prog = `<div class="cls-row">${chip()}<div class="pill">${app.mode === 'test' ? `Course ${app.idx + 1} of ${app.queue.length}` : inMap() ? '🗺️ Circuit Map' : 'Practice'}</div></div>`;
     const touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     show(`<div class="screen intro-screen">
       <div class="card">
@@ -228,10 +266,10 @@
         <div class="bubble-row">${coach('wow', 80)}<div class="bubble tip">${g.tip}</div></div>
         ${touch ? '' : `<p class="tiny">${g.keys}</p>`}
         <button class="btn big" id="bGo">Ready!</button>
-        <button class="btn small alt" id="bBack">${app.mode === 'test' ? 'Quit test' : 'Back'}</button>
+        <button class="btn small alt" id="bBack">${app.mode === 'test' ? 'Quit test' : inMap() ? '🗺️ Back to map' : 'Back'}</button>
       </div></div>`);
     $('#bGo').onclick = () => { LR.audio.init(); app.play(id); };
-    $('#bBack').onclick = () => app.menu();
+    $('#bBack').onclick = () => (inMap() ? app.mapResume() : app.menu());
   };
 
   app.play = function (id) {
@@ -266,16 +304,26 @@
           <button class="btn big green" id="bGrand">🪪 Collect licence</button></div>` : ''}
         ${app.mode === 'test'
           ? `<button class="btn big green" id="bNext">${last ? '🪪 Licence Result' : 'Next course ▶'}</button>`
+          : app.mode === 'maptest' ? '<button class="btn big green" id="bToMap">🗺️ Back to the map</button>'
+          : app.mode === 'mapfree' ? '<button class="btn big" id="bRetry">↻ Try again</button><button class="btn small alt" id="bToMap">🗺️ Back to the map</button>'
           : `<button class="btn big" id="bRetry">↻ Try again</button><button class="btn small alt" id="bMenu">Courses</button>`}
       </div></div>`);
     [0, 1, 2].forEach((i) => { if (i < res.stars) setTimeout(() => LR.audio.star(i), 250 + i * 250); });
     if (grand) $('#bGrand').onclick = () => app.grandLicence(() => app.result(id, res));
+    if (inMap() && LR.circuit.state) LR.circuit.state.done[id] = true;
     if (app.mode === 'test') $('#bNext').onclick = () => { if (last) app.licence(); else { app.idx++; app.intro(); } };
+    else if (inMap()) { if ($('#bRetry')) $('#bRetry').onclick = () => app.play(id); $('#bToMap').onclick = () => app.mapResume(); }
     else { $('#bRetry').onclick = () => app.play(id); $('#bMenu').onclick = () => app.menu(); }
   };
 
-  app.licence = function () {
+  // circuit (optional): the Map Test's riding between courses ({ fail, demerits, grass }), shown as an extra row
+  app.licence = function (circuit) {
     const rows = LR.order.map((id) => ({ id, g: LR.games[id], r: app.results[id] }));
+    if (circuit) {
+      const d = circuit.demerits;
+      rows.push({ id: 'circuit', g: { title: 'Circuit riding', icon: '🗺️' },
+        r: { stars: circuit.fail ? 0 : d === 0 ? 3 : d <= 4 ? 2 : d <= 8 ? 1 : 0, demerits: circuit.fail ? 20 : d, fail: !!circuit.fail, reason: circuit.fail } });
+    }
     const dem = rows.reduce((s, x) => s + (x.r ? x.r.demerits : 0), 0);
     const fails = rows.filter((x) => x.r && x.r.fail);
     const stars = rows.reduce((s, x) => s + (x.r ? x.r.stars : 0), 0);
@@ -301,16 +349,16 @@
         </div>
         <div class="stamp ${pass ? 'pass' : 'fail'}">${pass ? 'PASSED' : 'FAILED'}</div>
       </div>
-      <table class="stats lic-table">${rows.map((x) => `<tr><td>${LR.num(x.id)}. ${x.g.title}</td><td class="st">${starStr(x.r ? x.r.stars : 0)}</td><td>${x.r ? x.r.demerits : '-'}${x.r && x.r.fail ? ' <b class="bad">✗</b>' : ''}</td></tr>`).join('')}</table>
+      <table class="stats lic-table">${rows.map((x, i) => `<tr><td>${i + 1}. ${x.g.title}</td><td class="st">${starStr(x.r ? x.r.stars : 0)}</td><td>${x.r ? x.r.demerits : '-'}${x.r && x.r.fail ? ' <b class="bad">✗</b>' : ''}</td></tr>`).join('')}</table>
       <div class="bubble-row">${coach(pass ? 'happy' : 'smile', 70)}<div class="bubble">${pass
         ? 'Congratulations! You passed! Ride safe out there! 🎉'
-        : fails.length ? `Immediate fail: ${fails.map((f) => f.g.title).join(', ')}. Practise and come back!` : 'Over 18 demerit points. So close! Try again!'}</div></div>
+        : fails.length ? `Immediate fail: ${fails.map((f) => (f.r.reason && f.id === 'circuit' ? f.r.reason : f.g.title)).join(', ')}. Practise and come back!` : 'Over 18 demerit points. So close! Try again!'}</div></div>
       ${unlocked ? `<div class="unlock">🔓 <b>${unlocked.name} unlocked!</b><span>You can now ride the ${unlocked.bike}. Pick it from “Change class”.</span></div>` : ''}
       <p class="tiny">Game rules: pass with 18 demerit points or fewer and no immediate-fail mistakes. Just for fun, not the official scoring.</p>
       <button class="btn big" id="bAgain">↻ Retake test</button>
       <button class="btn small alt" id="bMenu">Menu</button>
     </div>`);
-    $('#bAgain').onclick = () => { app.mode = 'test'; app.queue = LR.order.slice(); app.idx = 0; app.results = {}; app.intro(); };
+    $('#bAgain').onclick = () => (circuit ? app.mapStart('test') : (app.mode = 'test', app.queue = LR.order.slice(), app.idx = 0, app.results = {}, app.intro()));
     $('#bMenu').onclick = () => app.menu();
   };
 
@@ -421,9 +469,10 @@
     LR.init();
     $('#quit').onclick = () => {
       if (!LR.scene) return;
+      if (LR.scene instanceof LR.circuit.Scene) { LR.scene.leave(); LR.fx.clear(); return app.mapMenu(); }
       if (LR.scene.g && LR.scene.g.stop) LR.scene.g.stop();
       LR.audio.engineStop(); LR.fx.clear(); LR.input.tiltMode = false;
-      app.mode === 'test' ? app.menu() : app.intro();
+      app.mode === 'test' ? app.menu() : inMap() ? app.mapResume() : app.intro();
     };
     app.title();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawTitleBike);

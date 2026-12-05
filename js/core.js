@@ -55,8 +55,8 @@
     LR.time += dt;
     LR.input.update(dt);
     ctx.setTransform(LR.dpr, 0, 0, LR.dpr, 0, 0);
-    if (LR.scene) {
-      LR.scene.update(dt);
+    if (LR.scene) LR.scene.update(dt);
+    if (LR.scene) {                 // update may have switched scenes (e.g. the map launching a course)
       LR.scene.draw(ctx);
     } else {
       ctx.fillStyle = '#ffd84d';

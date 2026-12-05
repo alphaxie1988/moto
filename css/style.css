@@ -27,6 +27,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--sun); 
 .btn.small { font-size: 17px; padding: 8px 18px; box-shadow: 0 4px 0 var(--ink); }
 .btn.alt { background: #fff; color: var(--ink); text-shadow: none; }
 .btn.green { background: var(--green); }
+.btn.map-btn { background: #2f6fe0; }
+.btn.locked { opacity: .7; font-size: 15px; }
 
 .pill { display: inline-block; background: #fff; border: 3px solid var(--ink); border-radius: 999px; padding: 2px 14px; font-weight: 800; font-size: 15px; }
 .tiny { font-size: 13px; font-weight: 700; opacity: .75; text-align: center; margin: 0; }

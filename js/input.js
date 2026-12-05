@@ -12,6 +12,7 @@
     keyTilt: 0,
     tiltMode: false,  // current game wants tilt (enables drag-to-tilt fallback when no gyro)
     dragTilt: 0,
+    dragIgnore: null, // optional (pointer) => true for touches that are on a scene's own buttons, not a drag-to-tilt
   });
 
   window.addEventListener('deviceorientation', (e) => {
@@ -50,6 +51,7 @@
     I.dragTilt = 0;
     if (I.tiltMode && !I.hasGyro) {
       for (const p of I.pointers.values()) {
+        if (I.dragIgnore && I.dragIgnore(p)) continue;
         I.dragTilt = U.clamp(((p.x - p.sx) / (LR.W * 0.32)) * 35, -45, 45);
         break;
       }
