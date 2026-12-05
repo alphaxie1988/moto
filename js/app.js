@@ -178,7 +178,7 @@
       <button class="btn big green" id="bTest">🏁 Full Licence Test</button>
       ${LR.circuit.unlocked()
         ? '<button class="btn big map-btn" id="bMap">🗺️ Circuit Map</button>'
-        : '<button class="btn small alt locked" id="bMap">🔒 Circuit Map · pass all 3 licence tests</button>'}
+        : '<button class="btn small alt locked" id="bMap">🔒 Circuit Map · pass or ★★★ all 3 classes</button>'}
       <h2>Practice courses</h2>
       <div class="courses">
         ${LR.order.map((id) => { const g = LR.games[id]; return `<button class="course" data-id="${id}">
@@ -222,7 +222,7 @@
     $('#bKeep').onclick = () => { LR.audio.good(); app.menu(); };
   };
 
-  /* ---------- Circuit Map (unlocked by passing all 3 licence tests) ---------- */
+  /* ---------- Circuit Map (unlocked when all 3 classes are passed or ★★★) ---------- */
   const inMap = () => app.mode === 'mapfree' || app.mode === 'maptest';
   app.mapMenu = function () {
     LR.setScene(null); quitBtn(false); LR.input.tiltMode = false;
