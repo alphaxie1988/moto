@@ -476,5 +476,12 @@
     };
     app.title();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawTitleBike);
+    // testing: ?mapview[=2B|2A|2] opens the Circuit Map overview straight away (Free Ride, no unlock needed)
+    const mv = new URLSearchParams(location.search).get('mapview');
+    if (mv !== null) {
+      if (LR.levels[mv]) { LR.level = mv; LR.bike.setModel(LR.levels[mv].bike); }   // just for this visit, not saved
+      LR.circuit.preview = true;
+      app.mapStart('free');
+    }
   });
 })();
