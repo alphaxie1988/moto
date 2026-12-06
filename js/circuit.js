@@ -1,4 +1,4 @@
-/* Circuit Map: unlocked when every class is cleared, by passing its licence test or getting ★★★ on all its courses (owner's request).
+/* Circuit Map: open from the start. Its TP Test (Full Circuit) is the licence test, and Free Ride is the other mode (owner's request).
    The layout follows the owner's high-resolution plan of the test circuit, hand-built from clean shapes in
    js/circuit-map.js (plan pixels, MAP.M metres each). Plank, Pylon Slalom, E-brake and Bumpy are placed where the
    owner's first reference map shows them. The yellow-box junction in the middle has a traffic light.
@@ -168,7 +168,6 @@
   /* ---------- state that survives trips into the courses ---------- */
   const C = (LR.circuit = {
     state: null,
-    unlocked: () => LR.levelOrder.every((lv) => LR.progress.cleared(lv)),   // each class: test passed or ★★★ on every course
     fresh(mode) {
       init();
       C.state = { mode, x: START.x, y: START.y, h: START.h, v: 0, c: 0, lightT: Math.random() * CYC_T, dem: 0, grass: 0,

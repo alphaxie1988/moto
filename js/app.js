@@ -175,10 +175,9 @@
     show(`<div class="screen menu-screen">
       <div class="menu-head">${coach('smile', 70)}<div><h1>Choose your test</h1><div class="pill">${gyro}</div></div></div>
       <div class="cls-row">${chip()}<button class="btn small alt" id="bClass">Change class</button></div>
-      <button class="btn big green" id="bTest">🏁 TP Test (Minigame only)</button>
-      ${LR.circuit.unlocked()
-        ? '<button class="btn big map-btn" id="bMap">🗺️ Circuit Map</button>'
-        : '<button class="btn small alt locked" id="bMap">🔒 Circuit Map · pass or ★★★ all 3 classes</button>'}
+      <button class="btn big green" id="bTest">🏁 TP Test<small class="btn-sub">(Full Circuit)</small></button>
+      <p class="tiny">Ride the ${LR.lvl().name} courses in order round the circuit, from START back to START.</p>
+      <button class="btn big map-btn" id="bFree">🛵 Free Ride<small class="btn-sub">Ride past a course marker to play it</small></button>
       <h2>Practice courses</h2>
       <div class="courses">
         ${LR.order.map((id) => { const g = LR.games[id]; return `<button class="course" data-id="${id}">
@@ -192,15 +191,12 @@
       <button class="btn small alt" id="bReset">🗑️ Reset progress</button>
       ${lastLic ? `<p class="tiny">Last ${LR.lvl().name} test: <b>${lastLic.pass ? 'PASSED' : 'FAILED'}</b> · ${lastLic.demerits} demerit pts</p>` : ''}
     </div>`);
-    $('#bTest').onclick = () => { app.mode = 'test'; app.queue = LR.order.slice(); app.idx = 0; app.results = {}; app.intro(); };
+    $('#bTest').onclick = () => { LR.audio.init(); app.mapStart('test'); };
+    $('#bFree').onclick = () => { LR.audio.init(); app.mapStart('free'); };
     document.querySelectorAll('.course').forEach((el) => {
       el.onclick = () => { app.mode = 'practice'; app.queue = [el.dataset.id]; app.idx = 0; app.results = {}; app.intro(); };
     });
     $('#bClass').onclick = () => app.classes();
-    $('#bMap').onclick = () => {
-      if (!LR.circuit.unlocked()) { LR.audio.bonk(); LR.vibrate(40); const b = $('#bMap'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
-      LR.audio.good(); app.mapMenu();
-    };
     $('#bSound').onclick = () => { LR.settings.sound = !LR.settings.sound; LR.saveSettings(); app.menu(); };
     $('#bHap').onclick = () => { LR.settings.haptics = !LR.settings.haptics; LR.saveSettings(); LR.vibrate(40); app.menu(); };
     $('#bReset').onclick = () => { LR.audio.bonk(); app.resetConfirm(); };
@@ -222,25 +218,8 @@
     $('#bKeep').onclick = () => { LR.audio.good(); app.menu(); };
   };
 
-  /* ---------- Circuit Map (unlocked when all 3 classes are passed or ★★★) ---------- */
+  /* ---------- the circuit: TP Test (Full Circuit) and Free Ride, both open from the start (owner's request) ---------- */
   const inMap = () => app.mode === 'mapfree' || app.mode === 'maptest';
-  app.mapMenu = function () {
-    LR.setScene(null); quitBtn(false); LR.input.tiltMode = false;
-    show(`<div class="screen intro-screen">
-      <div class="card">
-        <div class="cls-row">${chip()}<div class="pill">🗺️ Circuit Map</div></div>
-        <div class="intro-title"><span class="ic">🗺️</span><h1>Circuit Map</h1></div>
-        <div class="bubble-row">${coach('happy', 80)}<div class="bubble">The whole circuit is yours! Mind the grass!</div></div>
-        <button class="btn big" id="bFree">🛵 Free Ride</button>
-        <p class="tiny">Ride anywhere. Ride past a course marker to play it.</p>
-        <button class="btn big green" id="bMapTest">🏁 TP Test (Full Circuit)</button>
-        <p class="tiny">Ride the ${LR.lvl().name} courses in order from START, then back to START.</p>
-        <button class="btn small alt" id="bBack">Back</button>
-      </div></div>`);
-    $('#bFree').onclick = () => { LR.audio.init(); app.mapStart('free'); };
-    $('#bMapTest').onclick = () => { LR.audio.init(); app.mapStart('test'); };
-    $('#bBack').onclick = () => app.menu();
-  };
   app.mapStart = function (mode) {
     LR.circuit.fresh(mode); app.mode = mode === 'test' ? 'maptest' : 'mapfree'; app.results = {};
     app.mapResume();
@@ -256,7 +235,7 @@
   app.intro = function () {
     const id = app.queue[app.idx], g = LR.games[id];
     LR.setScene(null); quitBtn(false);
-    const prog = `<div class="cls-row">${chip()}<div class="pill">${app.mode === 'test' ? `Course ${app.idx + 1} of ${app.queue.length}` : inMap() ? '🗺️ Circuit Map' : 'Practice'}</div></div>`;
+    const prog = `<div class="cls-row">${chip()}<div class="pill">${app.mode === 'maptest' ? `TP Test · ${Object.keys(LR.circuit.state.done).length + 1} of ${LR.order.length}` : inMap() ? '🛵 Free Ride' : 'Practice'}</div></div>`;
     const touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     show(`<div class="screen intro-screen">
       <div class="card">
@@ -266,7 +245,7 @@
         <div class="bubble-row">${coach('wow', 80)}<div class="bubble tip">${g.tip}</div></div>
         ${touch ? '' : `<p class="tiny">${g.keys}</p>`}
         <button class="btn big" id="bGo">Ready!</button>
-        <button class="btn small alt" id="bBack">${app.mode === 'test' ? 'Quit test' : inMap() ? '🗺️ Back to map' : 'Back'}</button>
+        <button class="btn small alt" id="bBack">${inMap() ? '🗺️ Back to map' : 'Back'}</button>
       </div></div>`);
     $('#bGo').onclick = () => { LR.audio.init(); app.play(id); };
     $('#bBack').onclick = () => (inMap() ? app.mapResume() : app.menu());
@@ -290,7 +269,6 @@
     if (grand) setTimeout(() => LR.audio.fanfare(), 1100);
     const unlocked = nxt && !wasOpen && LR.progress.unlocked(nxt) ? LR.levels[nxt] : null;
     if (unlocked) setTimeout(() => LR.audio.fanfare(), 1100);
-    const last = app.idx >= app.queue.length - 1;
     const line = res.fail && res.reason ? `${res.reason}! ${U.pick(LINES[0])}` : U.pick(LINES[res.stars]);
     show(`<div class="screen result-screen">
       <div class="card">
@@ -302,21 +280,18 @@
         ${unlocked ? `<div class="unlock">🔓 <b>${unlocked.name} unlocked!</b><span>You can now ride the ${unlocked.bike}. Pick it from “Change class”.</span></div>` : ''}
         ${grand ? `<div class="unlock">🏆 <b>All 3 classes: ★ 63 / 63!</b><span>You've earned your riding licence!</span>
           <button class="btn big green" id="bGrand">🪪 Collect licence</button></div>` : ''}
-        ${app.mode === 'test'
-          ? `<button class="btn big green" id="bNext">${last ? '🪪 Licence Result' : 'Next course ▶'}</button>`
-          : app.mode === 'maptest' ? '<button class="btn big green" id="bToMap">🗺️ Back to the map</button>'
+        ${app.mode === 'maptest' ? '<button class="btn big green" id="bToMap">🗺️ Back to the map</button>'
           : app.mode === 'mapfree' ? '<button class="btn big" id="bRetry">↻ Try again</button><button class="btn small alt" id="bToMap">🗺️ Back to the map</button>'
           : `<button class="btn big" id="bRetry">↻ Try again</button><button class="btn small alt" id="bMenu">Courses</button>`}
       </div></div>`);
     [0, 1, 2].forEach((i) => { if (i < res.stars) setTimeout(() => LR.audio.star(i), 250 + i * 250); });
     if (grand) $('#bGrand').onclick = () => app.grandLicence(() => app.result(id, res));
     if (inMap() && LR.circuit.state) { LR.circuit.state.done[id] = true; LR.circuit.exit(id); }   // ride on from the course's exit
-    if (app.mode === 'test') $('#bNext').onclick = () => { if (last) app.licence(); else { app.idx++; app.intro(); } };
-    else if (inMap()) { if ($('#bRetry')) $('#bRetry').onclick = () => app.play(id); $('#bToMap').onclick = () => app.mapResume(); }
+    if (inMap()) { if ($('#bRetry')) $('#bRetry').onclick = () => app.play(id); $('#bToMap').onclick = () => app.mapResume(); }
     else { $('#bRetry').onclick = () => app.play(id); $('#bMenu').onclick = () => app.menu(); }
   };
 
-  // circuit (optional): the Map Test's riding between courses ({ fail, demerits, grass }), shown as an extra row
+  // TP Test (Full Circuit) result; circuit = the riding between courses ({ fail, demerits, grass }), shown as an extra row
   app.licence = function (circuit) {
     const rows = LR.order.map((id) => ({ id, g: LR.games[id], r: app.results[id] }));
     if (circuit) {
@@ -358,7 +333,7 @@
       <button class="btn big" id="bAgain">↻ Retake test</button>
       <button class="btn small alt" id="bMenu">Menu</button>
     </div>`);
-    $('#bAgain').onclick = () => (circuit ? app.mapStart('test') : (app.mode = 'test', app.queue = LR.order.slice(), app.idx = 0, app.results = {}, app.intro()));
+    $('#bAgain').onclick = () => app.mapStart('test');
     $('#bMenu').onclick = () => app.menu();
   };
 
@@ -469,14 +444,14 @@
     LR.init();
     $('#quit').onclick = () => {
       if (!LR.scene) return;
-      if (LR.scene instanceof LR.circuit.Scene) { LR.scene.leave(); LR.fx.clear(); return app.mapMenu(); }
+      if (LR.scene instanceof LR.circuit.Scene) { LR.scene.leave(); LR.fx.clear(); return app.menu(); }
       if (LR.scene.g && LR.scene.g.stop) LR.scene.g.stop();
       LR.audio.engineStop(); LR.fx.clear(); LR.input.tiltMode = false;
-      app.mode === 'test' ? app.menu() : inMap() ? app.mapResume() : app.intro();
+      inMap() ? app.mapResume() : app.intro();
     };
     app.title();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawTitleBike);
-    // testing: ?mapview[=2B|2A|2] opens the Circuit Map overview straight away (Free Ride, no unlock needed)
+    // testing: ?mapview[=2B|2A|2] opens the Circuit Map overview straight away (Free Ride)
     const mv = new URLSearchParams(location.search).get('mapview');
     if (mv !== null) {
       if (LR.levels[mv]) { LR.level = mv; LR.bike.setModel(LR.levels[mv].bike); }   // just for this visit, not saved
