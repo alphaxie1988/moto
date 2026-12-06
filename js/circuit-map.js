@@ -47,7 +47,7 @@ LR.circuitMap = {
     { p: [697, 589, 821, 589, 821, 632, 777, 632, 777, 602, 760, 602, 760, 632, 697, 632], r: 8 },
     { p: [694, 649, 821, 649, 821, 693, 694, 693], r: 8 },
     // big pad (START): its frame, open to the diagonal road on the east
-    'M901,532 L901,477 Q901,449 929,449 L1036,449 L1036,457 L938,457 Q911,457 911,484 L911,532 Z',
+    'M901,523 L901,477 Q901,449 929,449 L1036,449 L1036,457 L938,457 Q911,457 911,484 L911,523 Z',   // ends at 523: both exits onto the road west of START are 2.3 m wide
     { p: [902, 546, 911, 546, 911, 605, 902, 605], r: 3 },
     'M1347,117 L1503,117 L1503,165 L1492,165 L1489,140 L1395,140 Z',   // top-right corner: grass wedge along the wall (owner's sketch)
     { p: [1010, 560, 1185, 560, 1080, 665, 1062, 683, 1010, 683], r: 6 },   // grass patch the zebra crossing leads to, between START and the diagonal road (owner's request)
