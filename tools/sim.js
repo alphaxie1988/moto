@@ -89,4 +89,13 @@ trials('centreline late turn-in', 'crank', crankLine(center, 0.6, 1.5), 3);
 function lagged(mk, n) { return () => { const c = mk(), d = delayed(n); return (g, LR, t) => { c(g, LR, t); LR.input.tilt = d(LR.input.tilt); }; }; }
 trials("centreline lag 15f", "crank", lagged(() => crankLine(center, 1.0, 1.5)(), 15), 3);
 trials('fig8 lag 15f', 'figure8', lagged(() => pursuit(1.5, 1.0), 15), 3);
+// PYLON SLALOM: tilt to weave; pursue a weave of amplitude A through the cones (lag in frames, noise in degrees)
+function weave(A, la, gain, lag, noise) { return () => { const d = delayed(lag); return (g, LR) => {
+  const G = -g.cones[0].y, path = (y) => { const s = Math.min(1, Math.max(0, (g.startY - y) / (G + 0.5))); return A * s * s * (3 - 2 * s) * Math.cos(Math.PI * (-y / G - 1)); };
+  const ty = g.y - la, tx = path(ty); let e = Math.atan2(ty - g.y, tx - g.x) - g.h; while (e > Math.PI) e -= 2 * Math.PI; while (e < -Math.PI) e += 2 * Math.PI;
+  LR.input.tilt = Math.max(-45, Math.min(45, d(e * gain * 32) + (Math.random() - 0.5) * noise)); }; }; }
+trials('phone flat', 'slalom', () => (g, LR) => { LR.input.tilt = 0; }, 3);
+trials('weave A0.7 lag12', 'slalom', weave(0.7, 1.0, 1.5, 12, 0), 20);
+trials('weave A0.65 lag12 noise4', 'slalom', weave(0.65, 1.0, 1.5, 12, 4), 20);
+trials('weave A0.75 lag18 noise4', 'slalom', weave(0.75, 0.9, 1.5, 18, 4), 20);
 }

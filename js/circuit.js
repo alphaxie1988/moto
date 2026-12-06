@@ -3,7 +3,8 @@
    js/circuit-map.js (plan pixels, MAP.M metres each). Plank, Pylon Slalom, E-brake and Bumpy are placed where the
    owner's first reference map shows them. The yellow-box junction in the middle has a traffic light.
    Tilt to steer, GAS slider + BRAKE button like the Slope, and hold PUSH to walk the bike backwards (owner's request).
-   Modes: 'free' = ride anywhere, stop on a marker and tap ▶ to play that course. The 🗺 button shows the whole map;
+   Modes: 'free' = ride anywhere; riding onto a marker starts that course (owner's request). A finished course puts
+                   you at its exit (EXIT_PX); after a whole-map jump onto a marker you sit on it: tap ▶ to play or ride off. The 🗺 button shows the whole map;
                    tap a marker or a road there to jump to it. ?mapview opens this straight from the URL, for testing.
           'test' = ride the class's course order from START; each marker starts its course automatically;
                    back at START the Licence Test Result shows, with an extra "Circuit riding" row.
@@ -120,23 +121,37 @@
 
   // course markers (map px before snapping)
   const STATION_PX = {                                     // owner's placements, on the roads beside each course
-    handling: [1100, 570, 'BIKE HANDLING'],   // open space below Figure 8
+    handling: [1100, 545, 'BIKE HANDLING'],   // road below Figure 8, above the grass patch
     slope: [673, 520, 'SLOPE'],               // the right-hand (motorcycle) ramps; the left pair is for cars
     figure8: [1110, 441, 'FIGURE 8'],         // the entrance, on the road above the rings
     crank: [1180, 543, 'CRANK COURSE'],       // the entrance, bottom-left of the crank block
-    plank: [305, 640, 'NARROW PLANK'],        // outer lane of the left road
-    slalom: [305, 470, 'PYLON SLALOM'],
-    ebrake: [985, 133, 'EMERGENCY BRAKE'],    // outer lane of the top road
-    bumpy: [1240, 132, 'BUMPY ROAD'],
+    plank: [300, 640, 'NARROW PLANK'],        // outer lane of the left road
+    slalom: [300, 470, 'PYLON SLALOM'],
+    ebrake: [685, 129, 'EMERGENCY BRAKE'],    // outer lane of the top road, 30 m west of its first spot (owner's request)
+    bumpy: [1240, 129, 'BUMPY ROAD'],
+  };
+  // where the rider comes out after finishing each course (map px, heading: 0 east, 90 south; owner's placements).
+  // null = back on the course's own marker, facing the same way
+  const EXIT_PX = {
+    handling: null,                  // Bike Handling ends where it started
+    slope: [668, 672, 90],           // 6pm: at the bottom of the ramp, heading down it
+    figure8: [1137, 548, 0],         // out of the exit lane below the right ring, facing east
+    crank: [1250, 441, 180],         // 1pm: the road above the Crank block, heading west
+    plank: [300, 540, -90],          // 12pm, 10 m ahead
+    slalom: [348, 270, -53],         // 12pm, 20 m ahead: middle of the outer lane, facing along the curve
+    ebrake: [485, 167, 158],         // 9pm, 20 m along the outer lane into the curve (50 m would run off the top road; owner's choice)
+    bumpy: [1040, 129, 180],         // 9pm, 20 m
   };
   const START_PX = [975, 640];
-  let STATIONS = null, START = null;
+  let STATIONS = null, START = null, EXITS = null;
   const NEAR = 3.5;
   function init() {
     if (STATIONS) return;
     build();
     STATIONS = {};
     for (const [id, [x, y, label]] of Object.entries(STATION_PX)) { const [sx, sy] = snap(x, y); STATIONS[id] = { x: sx, y: sy, label }; }
+    EXITS = {};
+    for (const [id, e] of Object.entries(EXIT_PX)) { if (e) { const [ex, ey] = snap(e[0], e[1]); EXITS[id] = { x: ex, y: ey, h: (e[2] * Math.PI) / 180 }; } }
     const [sx, sy] = snap(...START_PX);
     START = { x: sx, y: sy, h: -Math.PI / 2 };   // START / END pad, facing north (as in the owner's map)
   }
@@ -161,6 +176,12 @@
         done: {}, fail: null, finished: false, time: 0, left: false, safe: [] };
       return C.state;
     },
+    // a course was finished: carry on riding from its exit
+    exit(id) {
+      const s = C.state; init();
+      const e = EXITS[id] || STATIONS[id]; if (!s || !e) return;
+      s.x = e.x; s.y = e.y; if (e.h != null) s.h = e.h; s.v = 0; s.c = 0;
+    },
     // the course the test wants next ('end' = back to START), or null in free ride
     next() {
       const s = C.state;
@@ -175,6 +196,7 @@
     Object.assign(this, { brakeOn: false, pushOn: false, ptrT: null, msg: '', msgT: 0, inBox: false, arrive: 0, endT: -1, play: null, safeT: 0,
       overview: !!C.preview && this.s.mode === 'free' });
     this.s.safe = [{ x: this.s.x, y: this.s.y, h: this.s.h }];
+    this.hold = this.markerAt();   // back from a course on its marker: no auto start until you ride off it
     this.resize();
     LR.input.tiltMode = true; LR.input.calibrate();
     LR.input.dragIgnore = (p) => this.onControl(p.sx, p.sy);
@@ -229,7 +251,13 @@
     else if (maskAt(mx, my)) { s.x = m(mx); s.y = m(my); }
     else return;
     s.v = 0; s.c = 0; s.safe = [{ x: s.x, y: s.y, h: s.h }];
-    this.overview = false; this.arrive = 0;
+    this.overview = false; this.arrive = 0; this.hold = this.markerAt();
+  };
+
+  // the current class's marker the bike is on, or null
+  CircuitScene.prototype.markerAt = function () {
+    const s = this.s;
+    return LR.order.find((id) => STATIONS[id] && U.dist(s.x, s.y, STATIONS[id].x, STATIONS[id].y) <= NEAR) || null;
   };
 
   CircuitScene.prototype.launch = function (id) {
@@ -307,16 +335,17 @@
     const nxt = C.next();
     this.play = null;
     s.left = s.left || U.dist(s.x, s.y, START.x, START.y) > 12;
-    let atNext = false;
+    let atNext = null;
     for (const id of LR.order) {
       const st = STATIONS[id]; if (!st || U.dist(s.x, s.y, st.x, st.y) > NEAR) continue;
-      if (s.mode === 'free') { if (Math.abs(s.v) < 1.2) this.play = id; }
-      else if (id === nxt) atNext = true;
+      if (s.mode === 'free') { if (id !== this.hold) atNext = id; else if (Math.abs(s.v) < 1.2) this.play = id; }
+      else if (id === nxt) atNext = id;
       else if (!s.done[id] && this.msgT <= 0) this.say(`Not yet! Next: ${nxt === 'end' ? 'back to START' : LR.games[nxt].title}`);
     }
-    // test: arriving at the next course starts it (after a short moment on the marker)
+    if (this.hold && this.hold !== this.markerAt()) this.hold = null;   // rode off the marker you were sitting on
+    // riding onto a course marker starts it (test: only the next one), after a short moment on it
     this.arrive = atNext && s.v > -0.2 ? this.arrive + dt : 0;
-    if (this.arrive > 0.4) return this.launch(nxt);
+    if (this.arrive > 0.4) return this.launch(atNext);
     if (nxt === 'end' && s.left && U.dist(s.x, s.y, START.x, START.y) < NEAR + 1 && Math.abs(s.v) < 1.5) {
       s.finished = true; this.endT = 0; LR.audio.good(); LR.fx.show('FINISHED!', '#ffd84d', 'Back at START');
     }
@@ -624,7 +653,7 @@
     const hint = this.msgT > 0 ? this.msg
       : s.finished ? '' : s.v < -0.05 ? 'Pushing the bike back'
       : s.v < 0.2 && s.c < 0.05 && !this.play ? 'GAS ▲ · tilt to steer'
-      : s.mode === 'free' && !this.play && s.v > 0.5 ? 'Stop on a marker' : '';
+      : s.mode === 'free' && !this.play && s.v > 0.5 ? 'Ride onto a marker to play' : '';
     const l = this.bb.x + this.bb.r + 6, rgt = this.track.x - 30;
     if (hint) ui.hint(ctx, hint, (l + rgt) / 2, H - 50, rgt - l);
   };

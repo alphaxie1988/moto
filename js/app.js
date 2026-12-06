@@ -310,7 +310,7 @@
       </div></div>`);
     [0, 1, 2].forEach((i) => { if (i < res.stars) setTimeout(() => LR.audio.star(i), 250 + i * 250); });
     if (grand) $('#bGrand').onclick = () => app.grandLicence(() => app.result(id, res));
-    if (inMap() && LR.circuit.state) LR.circuit.state.done[id] = true;
+    if (inMap() && LR.circuit.state) { LR.circuit.state.done[id] = true; LR.circuit.exit(id); }   // ride on from the course's exit
     if (app.mode === 'test') $('#bNext').onclick = () => { if (last) app.licence(); else { app.idx++; app.intro(); } };
     else if (inMap()) { if ($('#bRetry')) $('#bRetry').onclick = () => app.play(id); $('#bToMap').onclick = () => app.mapResume(); }
     else { $('#bRetry').onclick = () => app.play(id); $('#bMenu').onclick = () => app.menu(); }

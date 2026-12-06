@@ -16,9 +16,7 @@ LR.circuitMap = {
 
   grass: [
     // verge inside the wall: top-left curve, left side, bottom-left corner and bottom
-    'M250,757 L250,450 C250,264 418.3,108 760,108 L988,108 L988,125 L780,125 C378.3,125 288,248.7 288,480 L288,668 C288,722 298,748 345,750 L600,758 L855,763 L955,799 L952,826 L815,779 L640,768 L440,760 L250,757 Z',
-    { p: [1094, 108, 1151, 108, 1151, 125, 1094, 125], r: 4 },
-    { p: [1251, 108, 1496, 108, 1496, 131, 1468, 135, 1435, 135, 1412, 128, 1251, 128], r: 4 },
+    'M250,757 L250,450 C250,264 418.3,108 760,108 L1503,108 L1503,117 L760,117 C380,117 288,248.7 288,480 L288,668 C288,722 298,748 345,750 L600,758 L855,763 L955,799 L952,826 L815,779 L640,768 L440,760 L250,757 Z',
     { p: [1474, 162, 1503, 162, 1503, 176, 1474, 176], r: 4 },
     // top-left: four islands under the hatched area
     { p: [567, 233, 648, 233, 648, 262, 567, 262], r: 12 },
@@ -40,9 +38,9 @@ LR.circuitMap = {
     { p: [378, 460, 488, 460, 497, 472, 378, 472], r: 4 },
     { p: [378, 490, 430, 490, 430, 521, 449, 521, 449, 493, 494, 493, 494, 534, 378, 534], r: 6 },
     { p: [376, 553, 429, 553, 429, 586, 447, 586, 447, 558, 491, 558, 491, 598, 376, 598], r: 6 },
-    { p: [374, 619, 424, 619, 424, 649, 440, 649, 440, 624, 486, 624, 486, 680, 374, 680], r: 8 },
+    { p: [374, 619, 424, 619, 424, 649, 440, 649, 440, 624, 486, 624, 486, 693, 374, 693], r: 8 },
     // hedge strip between the two slopes
-    { p: [592, 458, 607, 461, 604, 666, 594, 669, 587, 666, 587, 552, 592, 534], r: 5 },
+    { p: [591, 458, 642, 458, 642, 693, 591, 693], r: 5 },   // grass between the car ramps and the motorcycle ramps (owner's request)
     // blocks east of the slopes (notches open to the south)
     { p: [702, 453, 819, 453, 819, 507, 773, 507, 773, 481, 756, 481, 756, 507, 702, 507], r: 10 },
     { p: [700, 530, 820, 530, 820, 570, 776, 570, 776, 543, 760, 543, 760, 570, 700, 570], r: 8 },
@@ -51,10 +49,11 @@ LR.circuitMap = {
     // big pad (START): its frame, open to the diagonal road on the east
     'M901,532 L901,477 Q901,449 929,449 L1036,449 L1036,457 L938,457 Q911,457 911,484 L911,532 Z',
     { p: [902, 546, 911, 546, 911, 605, 902, 605], r: 3 },
-    'M904,628 L911,628 L911,680 Q911,694 925,694 L1053,694 L1064,690 L1081,672 L1088,675 L1071,694 L1055,702 L925,702 Q904,702 904,682 Z',
+    { p: [1010, 560, 1185, 560, 1080, 665, 1062, 683, 1010, 683], r: 6 },   // grass patch the zebra crossing leads to, between START and the diagonal road (owner's request)
+    'M904,628 L911,628 L911,671 Q911,685 925,685 L1053,685 L1064,681 L1081,663 L1088,666 L1071,685 L1055,693 L925,693 Q904,693 904,673 Z',   // bottom flush with the block west of the road (y 693)
     // figure-8 frame + the crank block (rings carved below)
-    { p: [1036, 449, 1219, 449, 1219, 483, 1174, 483, 1174, 530, 1141, 530, 1141, 508, 1075, 508, 1075, 530, 1036, 530], r: 5 },
-    { p: [1232, 448, 1276, 448, 1292, 463, 1292, 478, 1244, 527, 1186, 529, 1186, 494, 1232, 494], r: 6 },
+    { p: [1036, 449, 1219, 449, 1219, 483, 1174, 483, 1174, 530, 1036, 530], r: 5 },   // solid bottom: grass below the rings (owner's request)
+    { p: [1232, 448, 1276, 448, 1290, 455, 1218, 527, 1186, 529, 1186, 494, 1232, 494], r: 6 },   // corner trimmed to the diagonal road's edge, so its lane keeps its width
     // right side: little triangles by the right road, verge and blocks at the bottom right
     { p: [1422, 439, 1427, 443, 1427, 495, 1397, 466], r: 3 },
     { p: [1422, 530, 1427, 533, 1427, 570, 1402, 551], r: 3 },
@@ -72,7 +71,8 @@ LR.circuitMap = {
     { d: 'M448,382 L448,348 Q448,330 466,329 Q484,328 500,342 Q520,355 545,354 Q568,353 574,336 L576,296', w: 22 },
     { d: 'M626,382 L626,348 Q626,329 644,328 Q662,327 678,338 Q700,353 725,351 Q747,350 750,332 L750,296', w: 22 },
     { d: 'M1109,489 A31,31 0 1 1 1109,488.99 Z M1161,491 A31,31 0 1 1 1161,490.99 Z' },
-    { d: 'M1078,446 L1078,468', w: 13 },   // Figure 8 entry lane from the road above into the left ring (as in the game); the exit is the open gap at the bottom
+    { d: 'M1078,446 L1078,468', w: 13 },
+    { d: 'M1130,514 L1130,534', w: 13 },   // Figure 8 exit lane down from the right ring (as in the game)   // Figure 8 entry lane from the road above into the left ring (as in the game); the exit is the open gap at the bottom
   ],
   islands: [
     'M1096.5,489 A18.5,18.5 0 1 1 1096.5,488.99 Z',
@@ -94,22 +94,28 @@ LR.circuitMap = {
   // ---- markings (copied from the plan) ----
   // thin dashed lane lines
   dashes: [
-    'M1075,740 L390,736 Q340,736 338,690 L338,430 C338,271.7 457,160 740,160 L1400,160',   // outer loop, between its two lanes
+    'M1075,740 L390,736 Q335,736 335,690 L335,430 C335,271.7 457,160 740,160 L1400,160',   // outer loop, between its two lanes
     'M505,283 L800,283', 'M950,239 L1356,244',                                          // inner roads
-    'M412,393 L808,393', 'M904,393 L1405,393', 'M385,433 L808,433', 'M904,433 L1310,433', // middle east-west road, 2 lanes each way
-    'M833,205 L833,362', 'M876,205 L876,362', 'M835,458 L835,700', 'M878,458 L878,700', // middle north-south road, 2 lanes each way
-    'M1385,432 L1219,598', 'M1171,646 L1092,725',                                       // diagonal road (gap at the zebra)
+    'M412,393 L808,393', 'M904,393 L1405,393', 'M385,436 L808,436', 'M904,433 L1310,433', // middle east-west road, 2 lanes each way
+    'M833,205 L833,362', 'M876,205 L876,362', 'M835,458 L835,693', 'M878,458 L878,686', // middle north-south road, 2 lanes each way
+    'M1385,432 L1219,598', 'M1171,646 L1092,725',   // diagonal road (gap at the zebra)
+    'M1456,215 L1456,588', 'M1456,622 L1456,700',   // right road: divider between its two southbound lanes
   ],
   // bold dashed line along the outside lane of the loop
-  bold: ['M362,744 Q322,740 322,690 L322,430 C322,262 435.7,141 720,141 L1320,141'],
+  bold: ['M357,744 Q312,740 312,690 L312,430 C312,262 435.7,141 720,141 L1320,141'],
   // thin solid lines: inner edge of the loop (service road beyond it), centre lines of the middle roads
   solids: [
     'M1075,718 L380,718 Q357,716 357,690 L357,440 C357,294.7 446.3,182 760,182 L1405,182 Q1432,182 1432,210 L1432,372',
-    'M382,458 L382,418 L808,413', 'M904,413 L1405,413', 'M920,237 L901,237 L901,259', 'M1378,244 L1398,244 L1398,226',   // L-shaped end lines by the zig-zag block
-    'M854,205 L854,362', 'M856,458 L856,700',
+    'M382,458 L382,418 L808,413', 'M904,413 L1405,413',
+    'M1370,412 L1190,592', 'M1100,682 Q1064,718 1030,718', 'M1165,617 L1100,682',   // diagonal road: solid line between the north-east lane and the two south-west lanes, curving into the bottom road
+    'M920,237 L901,237 L901,259', 'M1378,244 L1398,244 L1398,226',   // L-shaped end lines by the zig-zag block
+    'M854,205 L854,362', 'M856,458 L856,693',
   ],
   // stop lines at the yellow box (keep left: each covers the approach lane only)
-  stops: ['M808,374 L808,413', 'M904,413 L904,452', 'M822,456 L856,456', 'M856,363 L898,363'],
+  stops: ['M488,689 L589,689', 'M644,689 L693,689',   // slope exits onto the bottom road
+    'M1406,372 L1406,412',   // east end of the middle road
+    'M1190,592 L1225,627', 'M1146,599 L1165,617',   // diagonal road, either side of the zebra
+    'M808,374 L808,413', 'M904,413 L904,452', 'M822,456 L856,456', 'M856,363 L898,363', 'M857,691 L903,691'],
   box: [812, 367, 900, 452],
   // floor arrows [x, y, heading in degrees (0 = east, 90 = south), type]; all one size (ARROW in js/circuit.js), sized to fit the narrowest lane
   // type: S straight, L / R turn, SL / SR straight + turn, LR fork (left or right), SLR all three
@@ -124,11 +130,21 @@ LR.circuitMap = {
     [933, 248, 180, 'SLR'], [1372, 231, 0, 'R'],
     [965, 290, -90, 'LR'], [1068, 290, 90, 'S'], [1254, 290, -90, 'LR'], [1352, 290, 90, 'S'],
     [1138, 347, 90, 'LR'], [1284, 347, 90, 'LR'],
-    [1420, 307, -90, 'SL'], [1438, 305, 90, 'S'],
+    [1420, 307, -90, 'SL'], [1444, 305, 90, 'S'],
     // the yellow-box junction: on every approach, straight + left in the left lane, straight + right in the right lane
     [760, 383, 0, 'SL'], [760, 403, 0, 'SR'], [952, 423, 180, 'SR'], [951, 438, 180, 'SL'],
     [828, 500, -90, 'SL'], [846, 500, -90, 'SR'], [887, 322, 90, 'SL'], [866, 322, 90, 'SR'],
-    [1318, 398, 0, 'SR'], [888, 662, 90, 'L'], [867, 662, 90, 'R'],
+    [430, 426, 180, 'SR'], [430, 447, 180, 'L'],   // west leg, westbound lanes at their far end (owner's first map)
+    [1298, 465, -45, 'LR'],   // diagonal road, north-east lane beside the Crank block
+    [1110, 690, 135, 'S'], [1146, 690, 135, 'S'],   // diagonal road, south-west lanes before the bottom road
+    [1390, 384, 0, 'L'], [1390, 401, 0, 'R'],   // east end of the middle road: left lane left only, right lane right only [888, 662, 90, 'L'], [867, 662, 90, 'R'],
+    // bottom road between the north-south road and the diagonal (owner's first map): eastbound above the solid line, westbound below it
+    [760, 706, 0, 'SLR'], [960, 706, 0, 'SL'], [1035, 706, 0, 'S'],
+    [760, 729, 180, 'S'], [960, 729, 180, 'SR'], [1035, 729, 180, 'SR'],
+    // slope exits onto the bottom road
+    [514, 668, 90, 'R'], [566, 668, 90, 'L'], [668, 668, 90, 'LR'],
+    // road under Figure 8 and Crank, eastbound towards the diagonal road
+    [1045, 545, 0, 'S'],
     // left road
     [346, 508, -90, 'SR'],
     // bottom right
@@ -137,7 +153,7 @@ LR.circuitMap = {
   // zebra crossings [x, y, road heading in degrees, half road width]
   zebras: [[1452, 605, 90, 26], [1184.5, 611.5, 135, 37]],   // right road; across the diagonal road to the buildings
   // hatched (no-entry paint) area over the top-left islands
-  hatch: ['M535,258 C545,228 590,205 640,203 L792,203 C805,203 809,214 805,225 L800,230 L580,232 Q558,236 552,258 Z',
+  hatch: ['M535,258 C545,236 590,216 640,214 L792,214 C805,214 809,220 805,226 L800,230 L580,232 Q558,236 552,258 Z',
     'M1020,768 L1080,762 L1074,789 Z'],   // top-left area; chevron by the building's south-west corner
   // parking bays: right-hand strip (horizontal lines) and the band along the slanted bottom wall
   bays: { x0: 1480, x1: 1502, y0: 205, y1: 700, step: 13 },
