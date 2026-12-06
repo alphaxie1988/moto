@@ -175,7 +175,7 @@
     show(`<div class="screen menu-screen">
       <div class="menu-head">${coach('smile', 70)}<div><h1>Choose your test</h1><div class="pill">${gyro}</div></div></div>
       <div class="cls-row">${chip()}<button class="btn small alt" id="bClass">Change class</button></div>
-      <button class="btn big green" id="bTest">🏁 Full Licence Test</button>
+      <button class="btn big green" id="bTest">🏁 TP Test (Minigame only)</button>
       ${LR.circuit.unlocked()
         ? '<button class="btn big map-btn" id="bMap">🗺️ Circuit Map</button>'
         : '<button class="btn small alt locked" id="bMap">🔒 Circuit Map · pass or ★★★ all 3 classes</button>'}
@@ -230,11 +230,11 @@
       <div class="card">
         <div class="cls-row">${chip()}<div class="pill">🗺️ Circuit Map</div></div>
         <div class="intro-title"><span class="ic">🗺️</span><h1>Circuit Map</h1></div>
-        <div class="bubble-row">${coach('happy', 80)}<div class="bubble">The whole circuit is yours! Watch the traffic light in the middle!</div></div>
+        <div class="bubble-row">${coach('happy', 80)}<div class="bubble">The whole circuit is yours! Mind the grass!</div></div>
         <button class="btn big" id="bFree">🛵 Free Ride</button>
-        <p class="tiny">Ride anywhere. Stop on a course marker to play it.</p>
-        <button class="btn big green" id="bMapTest">🏁 Map Test</button>
-        <p class="tiny">Ride the ${LR.lvl().name} courses in order from START, then back to START. Running the red light fails the test.</p>
+        <p class="tiny">Ride anywhere. Ride past a course marker to play it.</p>
+        <button class="btn big green" id="bMapTest">🏁 TP Test (Full Circuit)</button>
+        <p class="tiny">Ride the ${LR.lvl().name} courses in order from START, then back to START.</p>
         <button class="btn small alt" id="bBack">Back</button>
       </div></div>`);
     $('#bFree').onclick = () => { LR.audio.init(); app.mapStart('free'); };

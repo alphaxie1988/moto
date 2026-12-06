@@ -8,7 +8,7 @@
                    tap a marker or a road there to jump to it. ?mapview opens this straight from the URL, for testing.
           'test' = ride the class's course order from START; each marker starts its course automatically;
                    back at START the Licence Test Result shows, with an extra "Circuit riding" row.
-   Running the red light = immediate fail (test) / back behind the stop line (free). Grass = +2 and back onto the road. */
+   The traffic light is for show: a red light is ignored in every mode (owner's request). Grass = +2 and back onto the road. */
 (function () {
   const U = LR.util, ui = LR.ui;
   const MAP = LR.circuitMap, M = MAP.M;                      // metres per map pixel
@@ -321,13 +321,8 @@
       if (this.safeT > 0.25) { this.safeT = 0; s.safe.push({ x: s.x, y: s.y, h: s.h }); if (s.safe.length > 5) s.safe.shift(); }
     }
 
-    // traffic light at the yellow-box junction
-    const inBox = inBoxAt(s.x, s.y);
-    if (inBox && !this.inBox && s.v > 0.3) {
-      const axis = Math.abs(Math.cos(s.h)) > Math.abs(Math.sin(s.h)) ? 'ew' : 'ns';
-      if (lightAt(s.lightT, axis) === 'r') this.redLight(axis);
-    }
-    this.inBox = inBox;
+    // the traffic light at the yellow box is for show: a red light is ignored in every mode (owner's request)
+    this.inBox = inBoxAt(s.x, s.y);
     if (s.finished) return;
 
     // course markers
@@ -347,21 +342,6 @@
     if (this.arrive > 0.4) return this.launch(atNext);
     if (nxt === 'end' && s.left && U.dist(s.x, s.y, START.x, START.y) < NEAR + 1 && Math.abs(s.v) < 1.5) {
       s.finished = true; this.endT = 0; LR.audio.good(); LR.fx.show('FINISHED!', '#ffd84d', 'Back at START');
-    }
-  };
-
-  CircuitScene.prototype.redLight = function (axis) {
-    const s = this.s;
-    LR.audio.bad(); LR.vibrate([120, 60, 120]);
-    if (s.mode === 'test') {
-      s.fail = 'Ran the red light'; s.finished = true; this.endT = 0;
-      LR.fx.show('RED LIGHT!', '#ff3b30', 'Immediate fail');
-    } else {
-      // free ride: back behind the stop line you crossed
-      if (axis === 'ns') { s.y = J[1] - Math.sign(Math.sin(s.h)) * (BHY + 3); }
-      else { s.x = J[0] - Math.sign(Math.cos(s.h)) * (BHX + 3); }
-      s.v = 0; s.c = 0; s.safe = [{ x: s.x, y: s.y, h: s.h }];
-      LR.fx.show('RED LIGHT!', '#ff3b30', 'Wait for green');
     }
   };
 
@@ -581,7 +561,7 @@
   CircuitScene.prototype.drawHUD = function (ctx, nxt) {
     const W = LR.W, H = LR.H, s = this.s;
     const kmh = Math.round(Math.abs(s.v) * 3.6);
-    ui.topBar(ctx, '🗺', s.mode === 'test' ? 'Map Test' : 'Free Ride', s.v < -0.05 ? 'R · pushing' : kmh + ' km/h');
+    ui.topBar(ctx, '🗺', s.mode === 'test' ? 'TP Test' : 'Free Ride', s.v < -0.05 ? 'R · pushing' : kmh + ' km/h');
 
     // minimap (the traced map, scaled down)
     const mm = this.mini, ms = mm.w / (MAP.view[2] - MAP.view[0]);
