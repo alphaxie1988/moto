@@ -49,6 +49,7 @@ LR.circuitMap = {
     // big pad (START): its frame, open to the diagonal road on the east
     'M901,532 L901,477 Q901,449 929,449 L1036,449 L1036,457 L938,457 Q911,457 911,484 L911,532 Z',
     { p: [902, 546, 911, 546, 911, 605, 902, 605], r: 3 },
+    'M1347,117 L1503,117 L1503,165 L1492,165 L1489,140 L1395,140 Z',   // top-right corner: grass wedge along the wall (owner's sketch)
     { p: [1010, 560, 1185, 560, 1080, 665, 1062, 683, 1010, 683], r: 6 },   // grass patch the zebra crossing leads to, between START and the diagonal road (owner's request)
     'M904,628 L911,628 L911,671 Q911,685 925,685 L1053,685 L1064,681 L1081,663 L1088,666 L1071,685 L1055,693 L925,693 Q904,693 904,673 Z',   // bottom flush with the block west of the road (y 693)
     // figure-8 frame + the crank block (rings carved below)

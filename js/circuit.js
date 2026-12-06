@@ -139,7 +139,7 @@
     plank: [300, 540, -90],          // 12pm, 10 m ahead
     slalom: [348, 270, -53],         // 12pm, 20 m ahead: middle of the outer lane, facing along the curve
     ebrake: [1185, 129, 0],          // 3pm, 50 m east along the outer lane, heading east
-    bumpy: [1440, 129, 0],           // 3pm, 20 m east, heading east
+    bumpy: [1340, 129, 0],           // 3pm, 10 m east, heading east
   };
   const START_PX = [975, 640];
   let STATIONS = null, START = null, EXITS = null;
