@@ -95,17 +95,17 @@ LR.circuitMap = {
   // thin dashed lane lines
   dashes: [
     'M1075,740 L390,736 Q340,736 338,690 L338,430 C338,271.7 457,160 740,160 L1400,160',   // outer loop, between its two lanes
-    'M400,283 L800,283', 'M905,243 L1395,243',                                          // inner roads
-    'M412,393 L808,393', 'M904,393 L1405,393', 'M385,433 L808,433', 'M904,433 L1405,433', // middle east-west road, 2 lanes each way
+    'M505,283 L800,283', 'M950,239 L1356,244',                                          // inner roads
+    'M412,393 L808,393', 'M904,393 L1405,393', 'M385,433 L808,433', 'M904,433 L1310,433', // middle east-west road, 2 lanes each way
     'M833,205 L833,362', 'M876,205 L876,362', 'M835,458 L835,700', 'M878,458 L878,700', // middle north-south road, 2 lanes each way
-    'M1415,402 L1219,598', 'M1171,646 L1092,725',                                       // diagonal road (gap at the zebra)
+    'M1385,432 L1219,598', 'M1171,646 L1092,725',                                       // diagonal road (gap at the zebra)
   ],
   // bold dashed line along the outside lane of the loop
   bold: ['M362,744 Q322,740 322,690 L322,430 C322,262 435.7,141 720,141 L1320,141'],
   // thin solid lines: inner edge of the loop (service road beyond it), centre lines of the middle roads
   solids: [
     'M1075,718 L380,718 Q357,716 357,690 L357,440 C357,294.7 446.3,182 760,182 L1405,182 Q1432,182 1432,210 L1432,372',
-    'M382,458 L382,418 L808,413', 'M904,413 L1405,413',
+    'M382,458 L382,418 L808,413', 'M904,413 L1405,413', 'M920,237 L901,237 L901,259', 'M1378,244 L1398,244 L1398,226',   // L-shaped end lines by the zig-zag block
     'M854,205 L854,362', 'M856,458 L856,700',
   ],
   // stop lines at the yellow box (keep left: each covers the approach lane only)
@@ -117,11 +117,11 @@ LR.circuitMap = {
     // top road: two lanes east, service road west beyond the solid line
     [745, 152, 0, 'S'], [745, 170, 0, 'SR'], [748, 190, 180, 'S'], [940, 190, 180, 'SL'], [1380, 190, 180, 'S'],
     // the sweeping curve
-    [537, 207, -18, 'S'], [518, 226, 160, 'SL'], [375, 307, -55, 'S'], [399, 321, 125, 'SL'],
+    [532, 199, -20, 'S'], [518, 226, 160, 'SL'], [375, 307, -55, 'S'], [399, 321, 125, 'SL'],
     // inner road and the S bends
     [480, 291, 180, 'SL'], [448, 363, 90, 'L'], [626, 351, 90, 'L'],
     // zig-zag block: lane above it and the gaps between the pieces
-    [933, 247, 180, 'SLR'], [1384, 240, 0, 'R'],
+    [933, 248, 180, 'SLR'], [1372, 231, 0, 'R'],
     [965, 290, -90, 'LR'], [1068, 290, 90, 'S'], [1254, 290, -90, 'LR'], [1352, 290, 90, 'S'],
     [1138, 347, 90, 'LR'], [1284, 347, 90, 'LR'],
     [1420, 307, -90, 'SL'], [1438, 305, 90, 'S'],
