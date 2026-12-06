@@ -131,16 +131,15 @@
     bumpy: [1240, 129, 'BUMPY ROAD'],
   };
   // where the rider comes out after finishing each course (map px, heading: 0 east, 90 south; owner's placements).
-  // null = back on the course's own marker, facing the same way
   const EXIT_PX = {
-    handling: null,                  // Bike Handling ends where it started
+    handling: [1100, 545, 180],      // Bike Handling ends where it started, facing west (owner's request)
     slope: [668, 672, 90],           // 6pm: at the bottom of the ramp, heading down it
     figure8: [1137, 548, 0],         // out of the exit lane below the right ring, facing east
     crank: [1250, 441, 180],         // 1pm: the road above the Crank block, heading west
     plank: [300, 540, -90],          // 12pm, 10 m ahead
     slalom: [348, 270, -53],         // 12pm, 20 m ahead: middle of the outer lane, facing along the curve
-    ebrake: [485, 167, 158],         // 9pm, 20 m along the outer lane into the curve (50 m would run off the top road; owner's choice)
-    bumpy: [1040, 129, 180],         // 9pm, 20 m
+    ebrake: [1185, 129, 0],          // 3pm, 50 m east along the outer lane, heading east
+    bumpy: [1440, 129, 0],           // 3pm, 20 m east, heading east
   };
   const START_PX = [975, 640];
   let STATIONS = null, START = null, EXITS = null;
