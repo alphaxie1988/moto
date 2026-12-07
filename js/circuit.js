@@ -14,6 +14,7 @@
   const MAP = LR.circuitMap, M = MAP.M;                      // metres per map pixel
   const MW = MAP.w, MH = MAP.h;
   const VMAX = 10, ACC = 3.2, BRAKE = 7.5, DRAG = 0.7, RMIN = 2.6, MAX_YAW = 1.5;
+  const THROTTLE_RETURN = 0.7;                                 // released throttle eases back to zero: fraction of full per second
   const PUSH_V = 0.9;                                          // walking the bike backwards, m/s
   const K = 0.1 / M;                                           // drawing sizes below are in px at 0.1 m/px
   const ARROW = 1.5;                                           // floor arrow size: the largest that fits the 2 m zig-zag gaps
@@ -293,8 +294,11 @@
     for (const p of I.pointers.values()) if (inRect(this.pb, p.sx, p.sy, 8) && inRect(this.pb, p.x, p.y, 30)) push = true;
     this.pushOn = push;
     const t = this.track;
-    if (this.ptrT != null && I.pointers.has(this.ptrT)) s.c = U.clamp((t.y0 - I.pointers.get(this.ptrT).y) / (t.y0 - t.y1), 0, 1);
-    if (I.keys.has('ArrowUp') || I.keys.has('w')) s.c = Math.min(1, s.c + 0.8 * dt);
+    // the throttle springs back like a real twist grip: let go and it eases down to zero (owner's request)
+    const held = this.ptrT != null && I.pointers.has(this.ptrT), keyUp = I.keys.has('ArrowUp') || I.keys.has('w');
+    if (held) s.c = U.clamp((t.y0 - I.pointers.get(this.ptrT).y) / (t.y0 - t.y1), 0, 1);
+    else if (keyUp) s.c = Math.min(1, s.c + 0.8 * dt);
+    else s.c = Math.max(0, s.c - THROTTLE_RETURN * dt);
     if (I.keys.has('ArrowDown') || I.keys.has('s')) s.c = Math.max(0, s.c - 1.6 * dt);
 
     // speed: THROTTLE sets the target speed, BRAKE slows hard, otherwise engine braking/drag

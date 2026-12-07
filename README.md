@@ -52,3 +52,7 @@ On iPhone, tap **Start** and allow "Motion & Orientation" access when asked.
 - `js/games/*.js`: one file per course. Each exports `create()` → `{update(dt, active), draw(ctx), finished, result}`
 - `js/app.js`: screens (title, menu, intro, result, licence) and the play-scene wrapper
 - `tools/sim.js`: headless balance tests that drive the real game code with scripted players (`node tools/sim.js [2B|2A|2]`)
+
+## Disclaimer
+
+The circuit map is modelled on the ComfortDelGro Driving Centre circuit. This app is not affiliated with or endorsed by ComfortDelGro Driving Centre.

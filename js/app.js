@@ -100,6 +100,7 @@
       <button class="btn big" id="bStart">Start!</button>
       <p class="tiny">Best in portrait. Tilt games use your phone's gyroscope.</p>
       <div id="installSlot"></div>
+      <p class="tiny disclaimer">The circuit map is modelled on the ComfortDelGro Driving Centre circuit. This app is not affiliated with or endorsed by ComfortDelGro Driving Centre.</p>
     </div>`);
     drawTitleBike(); renderInstall();
     $('#bStart').onclick = async () => {
