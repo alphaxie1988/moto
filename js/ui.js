@@ -66,10 +66,35 @@
     ctx.fillStyle = lv.color; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke();
     ui.plain(ctx, label, cx + cw / 2, y + h / 2 + 1, 13, '#fff', 'center', 800);
     ctx.restore();
+    ui.topBarSpace = { x0: cx + cw + 10, x1: x + w - 16, y: y + h / 2 };   // free room right of the class chip (the map puts its hints there)
     return y + h;
   };
 
   // Speech-bubble hint
+  // text fitted into [x0, x1] on one line, or two if it's long, right-aligned at x1 and centred on y
+  ui.fitRight = function (ctx, str, x0, x1, y, color = INK) {
+    if (!str) return;
+    const mw = Math.max(20, x1 - x0);
+    ctx.save();
+    for (let size = 15; size >= 10; size--) {
+      ctx.font = `800 ${size}px ${FONT}`;
+      if (ctx.measureText(str).width <= mw) { ui.plain(ctx, str, x1, y + 1, size, color, 'right', 800); ctx.restore(); return; }
+    }
+    const words = str.split(' ');
+    let best = null;
+    for (let i = 1; i < words.length; i++) {
+      const a = words.slice(0, i).join(' '), b = words.slice(i).join(' ');
+      ctx.font = `800 10px ${FONT}`;
+      const wmax = Math.max(ctx.measureText(a).width, ctx.measureText(b).width);
+      if (!best || wmax < best.w) best = { a, b, w: wmax };
+    }
+    if (!best) best = { a: str, b: '', w: ctx.measureText(str).width };
+    const size = Math.max(8, Math.min(13, (10 * mw) / best.w));
+    ui.plain(ctx, best.a, x1, y - size * 0.55, size, color, 'right', 800);
+    ui.plain(ctx, best.b, x1, y + size * 0.6, size, color, 'right', 800);
+    ctx.restore();
+  };
+
   ui.hint = function (ctx, str, x, y, maxW) {
     if (!str) return;
     ctx.save();

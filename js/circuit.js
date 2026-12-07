@@ -183,12 +183,13 @@
   function grassSpot(px, py) {   // map px: on the grass inside the wall, clear of the road, buildings and the closed-off area
     if (!LIFE_CTX) LIFE_CTX = document.createElement('canvas').getContext('2d');
     if (!LIFE_CTX.isPointInPath(P.bounds, px, py) || inClosed(m(px), m(py))) return false;
+    if (U.dist(px, py, LIFE.coach[0], LIFE.coach[1]) < 15 || U.dist(px, py, LIFE.cat[0], LIFE.cat[1]) < 15) return false;   // birds keep clear of the instructor and the cat
     for (const b of P.buildings) if (LIFE_CTX.isPointInPath(b, px, py)) return false;
     for (const [dx, dy] of [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]]) if (maskAt(px + dx, py + dy)) return false;
     return true;
   }
   function Life() {
-    this.t = 0; this.birds = []; this.cat = { wake: 0 }; this.wave = 0;
+    this.t = 0; this.birds = []; this.cat = { wake: 0 }; this.wave = 0; this.face = Math.PI;
     for (let i = 0; i < 9; i++) this.flock(null);
   }
   // a small flock lands somewhere on the grass (away from the bike, if given)
@@ -232,6 +233,8 @@
     // the cat wakes up when a bike rides close, then dozes off again
     if (moving && U.dist(s.x, s.y, m(LIFE.cat[0]), m(LIFE.cat[1])) < 6) this.cat.wake = 4;
     this.cat.wake = Math.max(0, this.cat.wake - dt);
+    const fa = Math.atan2(s.y - m(LIFE.coach[1]), s.x - m(LIFE.coach[0]));
+    this.face += ((((fa - this.face) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) * Math.min(1, dt * 3);   // turn to face the bike
     this.wave = U.dist(s.x, s.y, m(LIFE.coach[0]), m(LIFE.coach[1])) < 14 ? Math.min(1, this.wave + dt * 3) : Math.max(0, this.wave - dt * 2);
   };
   // screen space: X/Y map metres to screen px, sc = px per metre
@@ -241,7 +244,7 @@
     for (const b of this.birds) {
       const gx = X(b.x), gy = Y(b.y);
       if (!on(gx, gy)) continue;
-      const r = Math.max(5, 0.32 * sc), up = b.fly > 0 ? Math.min(1, b.fly * 1.2) : 0, hop = b.hop > 0 ? Math.sin((b.hop / 0.22) * Math.PI) * 0.35 : 0;
+      const r = Math.max(3, 0.19 * sc), up = b.fly > 0 ? Math.min(1, b.fly * 1.2) : 0, hop = b.hop > 0 ? Math.sin((b.hop / 0.22) * Math.PI) * 0.35 : 0;
       ctx.save();
       ctx.globalAlpha = b.fly > 1.7 ? Math.max(0, 1 - (b.fly - 1.7) / 0.9) : 1;
       ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(gx, gy, r * (1 - up * 0.4), r * 0.6 * (1 - up * 0.4), 0, 0, 7); ctx.fill();   // shadow stays on the ground
@@ -263,7 +266,7 @@
     // the cat, curled up asleep (or awake with a "!" when a bike rides by)
     const cx = X(m(LIFE.cat[0])), cy = Y(m(LIFE.cat[1]));
     if (on(cx, cy)) {
-      const r = Math.max(10, 0.55 * sc), awake = this.cat.wake > 0, br = awake ? 1 : 1 + Math.sin(t * 2.2) * 0.04;
+      const r = Math.max(6, 0.32 * sc), awake = this.cat.wake > 0, br = awake ? 1 : 1 + Math.sin(t * 2.2) * 0.04;
       ctx.save(); ctx.translate(cx, cy);
       ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(2, 3, r * 1.15, r * 0.95, 0, 0, 7); ctx.fill();
       ctx.lineWidth = 1.6; ctx.strokeStyle = INK; ctx.fillStyle = '#f4a24a';
@@ -290,27 +293,38 @@
         ctx.restore();
       }
     }
-    // the instructor by the START box (front view, like the coach), waving when you ride near
+    // the instructor by the START box, seen from above like everything else (owner's request): turns to face the bike and waves
     const ix = X(m(LIFE.coach[0])), iy = Y(m(LIFE.coach[1]));
     if (on(ix, iy)) {
-      const u = Math.max(0.7, sc / 22), w = this.wave, swing = Math.sin(t * 9) * 0.5;
-      ctx.save(); ctx.translate(ix, iy); ctx.scale(u, u);
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
-      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(0, 2, 11, 4, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = '#2a3550'; ctx.fillRect(-6, -9, 5, 10); ctx.fillRect(1, -9, 5, 10); ctx.strokeRect(-6, -9, 5, 10); ctx.strokeRect(1, -9, 5, 10);   // legs
-      const arm = (sx, ang) => { ctx.save(); ctx.translate(sx, -20); ctx.rotate(ang); ctx.fillStyle = '#2f6fe0'; ctx.beginPath(); ctx.moveTo(-2.5, 0); ctx.lineTo(2.5, 0); ctx.lineTo(2.5, 11); ctx.lineTo(-2.5, 11); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#f2c79b'; ctx.beginPath(); ctx.arc(0, 12.5, 3, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); };
-      arm(-8, 0.25);                                                   // left arm at the side
-      arm(8, -0.25 - w * (2.2 + swing));                               // right arm: up and waving when you're near
-      ui.rr(ctx, -9, -25, 18, 17, 5); ctx.fillStyle = '#2f6fe0'; ctx.fill(); ctx.stroke();   // shirt
-      ctx.fillStyle = '#f2c79b'; ctx.beginPath(); ctx.arc(0, -33, 9, 0, 7); ctx.fill(); ctx.stroke();   // head
-      ctx.fillStyle = '#e8473f'; ctx.beginPath(); ctx.arc(0, -35, 9.4, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();   // red cap, like the coach
-      ctx.beginPath(); ctx.ellipse(6, -35, 6, 2.2, 0, 0, 7); ctx.fill(); ctx.stroke();   // peak
-      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(-3, -31, 1.3, 0, 7); ctx.arc(3, -31, 1.3, 0, 7); ctx.fill();
-      ctx.beginPath(); ctx.arc(0, -28.5, 2.4, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();   // smile
+      const u = Math.max(0.7, sc / 22), w = this.wave, k = sc * 1.45;   // drawn a little larger than life so it reads on a phone
+      ctx.save(); ctx.translate(ix, iy);
+      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(0.08 * k, 0.1 * k, 0.3 * k, 0.24 * k, 0, 0, 7); ctx.fill();   // shadow
+      ctx.rotate(this.face); ctx.scale(k, k);   // local frame: +x = the way they face
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 0.025;
+      ctx.fillStyle = '#2a3550'; for (const sd of [-1, 1]) { ctx.beginPath(); ctx.ellipse(0.15, sd * 0.08, 0.08, 0.05, 0, 0, 7); ctx.fill(); }   // shoes peeking out in front
+      // arms: left hangs by the side, right swings out and waves when you're near
+      const arm = (sd, ang) => {
+        ctx.save(); ctx.translate(0, sd * 0.2); ctx.rotate(ang);
+        ctx.lineWidth = 0.09; ctx.strokeStyle = '#2f6fe0'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, sd * 0.3); ctx.stroke();
+        ctx.fillStyle = '#f2c79b'; ctx.lineWidth = 0.02; ctx.strokeStyle = INK; ctx.beginPath(); ctx.arc(0, sd * 0.34, 0.06, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      };
+      arm(-1, 0.15);
+      arm(1, -w * (0.9 + Math.sin(t * 9) * 0.45));
+      if (w > 0.3) {   // little motion marks by the waving hand
+        ctx.save(); ctx.globalAlpha = w; ctx.lineWidth = 0.025; ctx.strokeStyle = '#fff';
+        ctx.beginPath(); ctx.arc(0.1, 0.5, 0.22, -0.2, 0.5); ctx.stroke(); ctx.beginPath(); ctx.arc(0.1, 0.5, 0.3, -0.1, 0.4); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.lineWidth = 0.025; ctx.strokeStyle = INK;
+      ctx.fillStyle = '#2f6fe0'; ctx.beginPath(); ctx.ellipse(0, 0, 0.14, 0.26, 0, 0, 7); ctx.fill(); ctx.stroke();   // shoulders
+      ctx.fillStyle = '#e8473f'; ctx.beginPath(); ctx.ellipse(0.15, 0, 0.09, 0.1, 0, -Math.PI / 2, Math.PI / 2); ctx.fill(); ctx.stroke();   // cap peak, pointing forward
+      ctx.beginPath(); ctx.arc(0.01, 0, 0.14, 0, 7); ctx.fill(); ctx.stroke();   // red cap from above
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0.01, 0, 0.03, 0, 7); ctx.fill();   // button on top
       ctx.restore();
       if (w > 0.6) {   // speech bubble
         ctx.save(); ctx.globalAlpha = (w - 0.6) / 0.4;
-        let bx = ix + 16 * u; const by = iy - 62 * u;
+        let bx = ix + 14 * u; const by = iy - 36 * u;
         if (bx + 84 > W - 6) bx = ix - 16 * u - 80;   // no room on the right: put it on the left
         ui.rr(ctx, bx - 4, by - 13, 84, 24, 10); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke();
         ui.plain(ctx, 'Ride safe!', bx + 38, by - 1, 13, INK, 'center', 800);
@@ -439,16 +453,18 @@
     let brake = I.keys.has(' ');
     for (const p of I.pointers.values()) if (U.dist(p.sx, p.sy, this.bb.x, this.bb.y) < this.bb.r * 1.4 && U.dist(p.x, p.y, this.bb.x, this.bb.y) < this.bb.r * 2) brake = true;
     this.brakeOn = brake;
-    let push = I.keys.has('r');
+    const down = I.keys.has('ArrowDown') || I.keys.has('s');
+    let push = I.keys.has('r') || (down && s.v <= 0.05 && s.c < 0.05);   // ↓ at 0 km/h walks the bike backwards too (owner's request)
     for (const p of I.pointers.values()) if (inRect(this.pb, p.sx, p.sy, 8) && inRect(this.pb, p.x, p.y, 30)) push = true;
     this.pushOn = push;
+    if (push && s.v <= 0.05) this.walk = (this.walk || 0) + Math.abs(s.v) * dt;   // steps for the walking animation
     const t = this.track;
     // the throttle springs back like a real twist grip: let go and it eases down to zero (owner's request)
     const held = this.ptrT != null && I.pointers.has(this.ptrT), keyUp = I.keys.has('ArrowUp') || I.keys.has('w');
     if (held) s.c = U.clamp((t.y0 - I.pointers.get(this.ptrT).y) / (t.y0 - t.y1), 0, 1);
     else if (keyUp) s.c = Math.min(1, s.c + 0.8 * dt);
     else s.c = Math.max(0, s.c - THROTTLE_RETURN * dt);
-    if (I.keys.has('ArrowDown') || I.keys.has('s')) s.c = Math.max(0, s.c - 1.6 * dt);
+    if (down) s.c = Math.max(0, s.c - 1.6 * dt);
 
     // speed: THROTTLE sets the target speed, BRAKE slows hard, otherwise engine braking/drag
     const target = s.c * ((LR.P('circuit') || {}).vmax || VMAX * 3.6) / 3.6;   // per-class top speed in km/h (js/levels.js)
@@ -583,8 +599,10 @@
     }
     ui.text(ctx, nxt === 'end' ? 'END' : 'START', X(START.x), Y(START.y + 4.2), 14, '#fff');
 
-    // bike (the rider walks it backwards when pushing)
-    LR.bike.top(ctx, X(s.x), Y(s.y), s.h, sc, { lean: this.lean || 0, steer: U.clamp((this.lean || 0) * 0.5, -0.4, 0.4) });
+    // bike: when pushing (stopped, then rolling back) the rider gets off and walks it backwards beside it (owner's request)
+    const walking = this.pushOn && s.v <= 0.05 && !this.crash;
+    LR.bike.top(ctx, X(s.x), Y(s.y), s.h, sc, { lean: walking ? 0 : this.lean || 0, steer: U.clamp((this.lean || 0) * 0.5, -0.4, 0.4), rider: walking ? false : undefined });
+    if (walking) LR.bike.walker(ctx, X(s.x), Y(s.y), s.h, sc, this.walk || 0);
 
     this.drawHUD(ctx, nxt);
     if (this.crash) this.drawCrash(ctx);
@@ -612,7 +630,7 @@
       ui.rr(ctx, px - tw / 2, ly, tw, 15, 5); ctx.fillStyle = 'rgba(30,42,58,0.9)'; ctx.fill();
       ui.plain(ctx, st.label, px, ly + 8, 10, '#fff', 'center', 800);
     }
-    ctx.fillStyle = '#ff6fb5'; ctx.fillRect(X(START.x) - 5, Y(START.y) - 5, 10, 10);
+    ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.strokeRect(X(START.x) - 5, Y(START.y) - 5, 10, 10);
     ui.plain(ctx, 'START', X(START.x), Y(START.y) + 14, 10, '#fff', 'center', 800);
     ctx.beginPath(); ctx.arc(X(s.x), Y(s.y), 6, 0, 7); ctx.fillStyle = '#ff3b30'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
     ui.topBar(ctx, '🗺', 'Whole map', LR.lvl().name);
@@ -756,16 +774,15 @@
     head(x1 + o, y1 + o * 1.4, 'ns', 0); head(x0 - o, y0 - o * 1.4, 'ns', Math.PI);
     head(x1 + o * 1.4, y0 - o, 'ew', -Math.PI / 2); head(x0 - o * 1.4, y1 + o, 'ew', Math.PI / 2);
 
-    // START / END pad: a 3.2 m square (owner's request)
+    // START / END pad: a 3.2 m square (owner's request), painted as a white parking bay open to the north, the way the bike leaves (owner's request)
     const sx = START.x / M, sy = START.y / M, pw = 1.6 / M, ph = 1.6 / M;
-    ctx.fillStyle = 'rgba(255,111,181,0.45)'; ctx.fillRect(sx - pw, sy - ph, pw * 2, ph * 2);
-    ctx.strokeStyle = '#ff6fb5'; ctx.lineWidth = 2.5 * K; ctx.strokeRect(sx - pw, sy - ph, pw * 2, ph * 2);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5 * K; ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
+    ctx.beginPath(); ctx.moveTo(sx - pw, sy - ph); ctx.lineTo(sx - pw, sy + ph); ctx.lineTo(sx + pw, sy + ph); ctx.lineTo(sx + pw, sy - ph); ctx.stroke();
   }
 
   CircuitScene.prototype.drawHUD = function (ctx, nxt) {
     const W = LR.W, H = LR.H, s = this.s;
-    const kmh = Math.round(Math.abs(s.v) * 3.6);
-    ui.topBar(ctx, '🗺', s.mode === 'test' ? 'TP Test' : 'Self Practice', s.v < -0.05 ? 'R · pushing' : kmh + ' km/h');
+    ui.topBar(ctx, '🗺', s.mode === 'test' ? 'TP Test' : 'Self Practice', '');   // the right side holds the hint; speed is on the dash
 
     // minimap (the traced map, scaled down)
     const mm = this.mini, ms = mm.w / (MAP.view[2] - MAP.view[0]);
@@ -778,7 +795,7 @@
       ctx.fillStyle = s.done[id] ? '#3fbf5f' : id === nxt ? '#ffd84d' : '#fff'; ctx.fill();
       ctx.lineWidth = 1; ctx.strokeStyle = ui.INK; ctx.stroke();
     }
-    ctx.fillStyle = '#ff6fb5'; ctx.fillRect(MX(START.x) - 2.5, MY(START.y) - 2.5, 5, 5);
+    ctx.lineWidth = 1.2; ctx.strokeStyle = '#fff'; ctx.strokeRect(MX(START.x) - 2.5, MY(START.y) - 2.5, 5, 5);
     ctx.beginPath(); ctx.arc(MX(s.x), MY(s.y), 3.6, 0, 7); ctx.fillStyle = '#ff3b30'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
 
     // traffic light ahead (when near the junction)
@@ -833,11 +850,68 @@
       ui.rr(ctx, x, y, w, h, 26); ctx.fillStyle = '#3fbf5f'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = ui.INK; ctx.stroke();
       ui.text(ctx, `▶ ${g.title}`, x + w / 2, y + h / 2 + 1, w < 190 ? 16 : 20, '#fff');
     }
+    // hint: top right of the top bar, where the speed used to be (owner's request)
     const hint = this.msgT > 0 ? this.msg
       : s.finished ? '' : s.v < -0.05 ? 'Pushing the bike back'
       : s.v < 0.2 && s.c < 0.05 && !this.play ? 'THROTTLE ▲ · tilt to steer'
       : s.mode === 'free' && !this.play && s.v > 0.5 ? 'Ride onto a marker to play' : '';
-    const l = this.bb.x + this.bb.r + 6, rgt = this.track.x - 30;
-    if (hint) ui.hint(ctx, hint, (l + rgt) / 2, H - 50, rgt - l);
+    const sp = ui.topBarSpace;
+    if (hint && sp) ui.fitRight(ctx, hint, sp.x0, sp.x1, sp.y);
+    // digital dash, bottom centre between BRAKE and THROTTLE (lifted above the ▶ button when it shows)
+    const l = this.bb.x + this.bb.r + 8, rgt = this.track.x - 32, dw = Math.min(230, rgt - l), dh = Math.round(dw * 0.5);
+    this.drawDash(ctx, (l + rgt) / 2 - dw / 2, (this.playBtn ? this.playBtn.y - 10 : H - 22) - dh, dw, dh);
+  };
+
+  // dash in the game's cartoon style (owner's request): yellow bezel with bulb shift lights and blinking turn arrows,
+  // cream screen with the speed in big outlined numbers, a round gear badge, and a green-yellow-red rev bar
+  CircuitScene.prototype.drawDash = function (ctx, x, y, w, h) {
+    const s = this.s, k = w / 200, INK = ui.INK, kmh = Math.min(199, Math.round(Math.max(0, s.v) * 3.6)), push = s.v < -0.05;
+    // gears 1-4 (no 5th on the circuit; owner's request): a new gear every 9 km/h, 4th from 27 km/h up to the class's top speed
+    const gear = push ? 'R' : kmh < 1 ? 'N' : Math.min(4, 1 + Math.floor(kmh / 9));
+    const top = Math.max(36, (LR.P('circuit') || {}).vmax || VMAX * 3.6);
+    const inGear = gear === 'N' || gear === 'R' ? 0 : gear === 4 ? (kmh - 27) / (top - 27) : (kmh - (gear - 1) * 9) / 9;
+    const rpm = U.clamp(gear === 'N' || gear === 'R' ? 0.12 + s.c * 0.5 : 0.2 + inGear * 0.62 + s.c * 0.15, 0, 1);
+    ctx.save();
+    // bezel, with a button-style drop shadow
+    ui.rr(ctx, x, y + 5, w, h, 22 * k); ctx.fillStyle = INK; ctx.fill();
+    ui.rr(ctx, x, y, w, h, 22 * k); ctx.fillStyle = '#ffd84d'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+    // bulb shift lights along the top
+    const nB = 7, bx0 = x + w / 2 - ((nB - 1) * 15 * k) / 2;
+    for (let i = 0; i < nB; i++) {
+      const lit = rpm * nB > i + 0.3, col = i < 4 ? '#3fbf5f' : i < 6 ? '#ffb31a' : '#ff3b30';
+      ctx.beginPath(); ctx.arc(bx0 + i * 15 * k, y + 10 * k, 4.6 * k, 0, 7); ctx.fillStyle = lit ? col : '#e8c23a'; ctx.fill();
+      ctx.lineWidth = 1.6; ctx.strokeStyle = INK; ctx.stroke();
+    }
+    // chunky turn arrows on the bezel sides, blinking while leaning
+    const blink = Math.floor(LR.time * 3) % 2 === 0, lean = this.lean || 0;
+    const arrow = (cx, dir, on) => {
+      ctx.save(); ctx.translate(cx, y + 11 * k); ctx.scale(dir * k, k);
+      ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(0, -8); ctx.lineTo(0, -4); ctx.lineTo(8, -4); ctx.lineTo(8, 4); ctx.lineTo(0, 4); ctx.lineTo(0, 8); ctx.closePath();
+      ctx.fillStyle = on ? '#3fbf5f' : '#e8c23a'; ctx.fill(); ctx.lineWidth = 2 / k; ctx.strokeStyle = INK; ctx.stroke(); ctx.restore();
+    };
+    arrow(x + 20 * k, 1, lean < -0.35 && blink); arrow(x + w - 20 * k, -1, lean > 0.35 && blink);
+    // cream screen
+    const sx = x + 9 * k, sy = y + 21 * k, sw = w - 18 * k, sh = h - 29 * k;
+    ui.rr(ctx, sx, sy, sw, sh, 14 * k); ctx.fillStyle = '#fff8e7'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.stroke();
+    // speed: big outlined numbers + km/h
+    const gx = sx + sw - 24 * k, cy = sy + sh * 0.4, mid = sx + (sw - 48 * k) / 2;
+    ui.text(ctx, String(kmh), mid, cy, Math.max(26, 34 * k), '#fff');
+    ui.plain(ctx, 'km/h', mid + 32 * k, cy + 6 * k, Math.max(9, 11 * k), INK, 'left', 800);
+    // gear badge
+    const gc = gear === 'N' ? '#3fbf5f' : gear === 'R' ? '#ff9f3c' : '#2f6fe0';
+    ctx.beginPath(); ctx.arc(gx, cy, 15 * k, 0, 7); ctx.fillStyle = gc; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.stroke();
+    ui.text(ctx, String(gear), gx, cy + 1, Math.max(13, 19 * k), '#fff');
+    ui.plain(ctx, 'GEAR', gx, cy + 22 * k, Math.max(7, 8 * k), INK, 'center', 800);
+    // rev bar: a rounded pill that fills green, then yellow, then red
+    const rx = sx + 10 * k, ry = sy + sh - 15 * k, rw = sw - 62 * k, rh = 9 * k;
+    ui.rr(ctx, rx, ry, rw, rh, rh / 2); ctx.fillStyle = '#e9dfc7'; ctx.fill();
+    if (rpm > 0.02) {
+      ctx.save(); ui.rr(ctx, rx, ry, rw, rh, rh / 2); ctx.clip();
+      const g = ctx.createLinearGradient(rx, 0, rx + rw, 0);
+      g.addColorStop(0, '#3fbf5f'); g.addColorStop(0.6, '#ffd84d'); g.addColorStop(0.85, '#ff9f3c'); g.addColorStop(1, '#ff3b30');
+      ctx.fillStyle = g; ctx.fillRect(rx, ry, rw * rpm, rh); ctx.restore();
+    }
+    ui.rr(ctx, rx, ry, rw, rh, rh / 2); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.restore();
   };
 })();

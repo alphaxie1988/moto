@@ -5,7 +5,8 @@
    2. Push it round a full figure 8 (top view), shaped like an infinity sign (owner's request): start on the far left
       facing south, round the left lobe anticlockwise, across the middle X, round the right lobe clockwise, back across
       and over the top of the left lobe into the START box. Drag ahead of the bike to walk it; a finger behind rolls it
-      back. A wheel off the painted lane = demerits.
+      back. It's done on the road: white lines mark the lane and a cone stands in the middle of each loop (owner's request);
+      a wheel past a line = demerits.
    3. Main stand (side view): tap when the power needle is in the green. Too weak / too hard = demerits, 3 misses = fail. */
 (function () {
   const U = LR.util, ui = LR.ui;
@@ -168,12 +169,12 @@
     this.x += Math.cos(this.h) * this.v * dt; this.y += Math.sin(this.h) * this.v * dt;
     this.walk += Math.abs(this.v) * dt;
 
-    // lane: both tyres must stay on the painted lane
+    // lane: both tyres must stay inside the white lines
     const tyres = [[this.x + Math.cos(this.h) * AXLE, this.y + Math.sin(this.h) * AXLE], [this.x - Math.cos(this.h) * AXLE, this.y - Math.sin(this.h) * AXLE]];
     const off = tyres.some(([tx, ty]) => laneDist(tx, ty) > LANEH);
     if (off && !this.out) {
       this.offs++; this.dem += 2; LR.audio.bonk(); LR.vibrate(40);
-      LR.fx.pop('Off the lane! +2', this.ox + this.x * this.sP, this.oy + this.y * this.sP - 30, '#ff5a3c', 24);
+      LR.fx.pop('Over the line! +2', this.ox + this.x * this.sP, this.oy + this.y * this.sP - 30, '#ff5a3c', 24);
     }
     this.out = off;
 
@@ -224,7 +225,7 @@
     this.result = { stars, demerits: d, fail: false, reason: '', stats: this.stats() };
   };
   Handling.prototype.stats = function () {
-    return [['Laid down', this.softness || '-'], ['Off-lane touches', String(this.offs)],
+    return [['Laid down', this.softness || '-'], ['Line touches', String(this.offs)],
       ['Stand tries', String(this.tries + (this.standT >= 0 ? 1 : 0))], ['Time', this.time.toFixed(1) + ' s']];
   };
 
@@ -241,7 +242,7 @@
     ui.rr(ctx, fx - 0.1 * s + face * 0.06 * s, gy - 0.1 * s, 0.2 * s, 0.1 * s, 0.04 * s); ctx.fillStyle = INK; ctx.fill();
     L(fx, hip, shx, shy, 0.34 * s, JACKET); L(fx, hip - 0.04 * s, shx, shy + 0.02 * s, 0.24 * s, VEST);
     for (const [hx, hy2] of hands) { L(shx, shy, hx, hy2, 0.1 * s, JACKET); ctx.beginPath(); ctx.arc(hx, hy2, 0.055 * s, 0, 7); ctx.fillStyle = INK; ctx.fill(); }
-    ctx.beginPath(); ctx.arc(shx + face * 0.04 * s, shy - 0.22 * s, 0.16 * s, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 0.025 * s; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.beginPath(); ctx.arc(shx + face * 0.04 * s, shy - 0.22 * s, 0.16 * s, 0, 7); ctx.fillStyle = LR.bike.helmetColour(); ctx.fill(); ctx.lineWidth = 0.025 * s; ctx.strokeStyle = INK; ctx.stroke();
     ctx.beginPath(); ctx.arc(shx + face * 0.1 * s, shy - 0.21 * s, 0.07 * s, -0.9, 0.9); ctx.fillStyle = SKIN; ctx.fill();
   }
 
@@ -296,11 +297,14 @@
 
   Handling.prototype.drawPush = function (ctx) {
     const W = LR.W, H = LR.H, s = this.sP, X = (x) => this.ox + x * s, Y = (y) => this.oy + y * s;
-    ctx.fillStyle = '#86cf62'; ctx.fillRect(0, 0, W, H);
-    // lanes
-    const lane = (fn) => { ctx.beginPath(); fn(); ctx.lineCap = 'butt'; ctx.lineWidth = 2 * LANEH * s + 6; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.lineWidth = 2 * LANEH * s - 6; ctx.strokeStyle = '#666d79'; ctx.stroke(); };
-    const eight = () => { PATH.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.closePath(); };
-    ctx.lineJoin = 'round'; lane(eight);
+    // done on the road (owner's request): plain asphalt, white lines along both edges of the lane, a cone in the middle of each loop
+    ctx.fillStyle = '#9aa0a8'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,255,255,0.05)'; for (let i = 0; i < 40; i++) ctx.fillRect((i * 97) % W, (i * 61) % H, 3, 3);   // a little grit
+    const eight = () => { ctx.beginPath(); PATH.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.closePath(); };
+    ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
+    eight(); ctx.lineWidth = 2 * LANEH * s + 6; ctx.strokeStyle = '#fff'; ctx.stroke();        // white edge lines (3 px each side)...
+    eight(); ctx.lineWidth = 2 * LANEH * s - 6; ctx.strokeStyle = '#9aa0a8'; ctx.stroke();     // ...with road between them
+    for (const cx of [-C, C]) ui.cone(ctx, X(cx), Y(0), Math.max(9, 0.28 * s));
     // start box on the far left (the bike starts and finishes here)
     ui.rr(ctx, X(START[0] - 0.7), Y(START[1] - 1.15), 1.4 * s, 2.3 * s, 6);
     ctx.fillStyle = 'rgba(255,111,181,0.5)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#ff6fb5'; ctx.stroke();
@@ -318,14 +322,7 @@
     if (this.target) { ctx.beginPath(); ctx.arc(X(this.target.x), Y(this.target.y), 14, 0, 7); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.stroke(); }
     // bike + walker on its left
     LR.bike.top(ctx, X(this.x), Y(this.y), this.h, s, { rider: false, steer: U.clamp(this.steer * 0.4, -0.5, 0.5) });
-    ctx.save(); ctx.translate(X(this.x), Y(this.y)); ctx.rotate(this.h); ctx.scale(s, s);
-    const sw = Math.sin(this.walk * 5) * 0.12;
-    ctx.fillStyle = JEANS; ctx.beginPath(); ctx.ellipse(0.1 + sw, -0.62, 0.12, 0.06, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(0.1 - sw, -0.86, 0.12, 0.06, 0, 0, 7); ctx.fill();
-    ctx.lineCap = 'round'; ctx.lineWidth = 0.09; ctx.strokeStyle = JACKET;
-    ctx.beginPath(); ctx.moveTo(0.12, -0.62); ctx.lineTo(0.42, -0.38); ctx.moveTo(0.12, -0.84); ctx.lineTo(0.0, -0.25); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(0.1, -0.74, 0.16, 0.26, 0, 0, 7); ctx.fillStyle = VEST; ctx.fill();
-    ctx.beginPath(); ctx.arc(0.14, -0.74, 0.15, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 0.025; ctx.strokeStyle = INK; ctx.stroke();
-    ctx.restore();
+    LR.bike.walker(ctx, X(this.x), Y(this.y), this.h, s, this.walk);
     ui.hint(ctx, `Figure 8: ${Math.min(100, Math.round((this.prog / (PATH.length - 12)) * 100))}%`, W / 2, LR.safeTop + 82);
   };
 

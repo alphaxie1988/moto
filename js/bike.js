@@ -20,6 +20,7 @@
   // helmet colours the player picks by tapping the rider on the title screen (owner's request); white is the default
   b.HELMETS = ['#ffffff', '#ff8fc7', '#ff4d4d', '#ff9a2e', '#ffd84d', '#4fcf6b', '#3a8bff', '#9b6bff', '#5a606b'];   // the last one is dark grey: black hid the outline and visor (owner's request)
   const helmet = () => { const c = (LR.settings && LR.settings.helmet) || '#ffffff'; return c === '#2c2f36' ? '#5a606b' : c; };   // old black picks show dark grey
+  b.helmetColour = () => helmet();
   const stripe = () => (helmet() === '#ffffff' ? BLUE : '#ffffff');   // the stripe stays visible on any shell colour
   b.setModel = function (name) {
     const m = MODELS[name] || MODELS['MT-03'];
@@ -158,6 +159,21 @@
     ctx.fillStyle = '#28334f'; ctx.fill();
     limb(ctx, head[0] - 0.16, head[1] - 0.04, head[0] + 0.05, head[1] - 0.15, 0.035, stripe());
   }
+
+  /* Top-down rider walking beside the bike (on its left), pushing it: one hand on the bar, one on the seat.
+     Same frame as b.top; `walk` = metres walked, which drives the stepping feet (forwards or backwards). */
+  b.walker = function (ctx, x, y, heading, s, walk) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(heading); ctx.scale(s, s);
+    const sw = Math.sin(walk * 5) * 0.12;
+    ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(0.1, -0.72, 0.24, 0.18, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = JEANS; ctx.beginPath(); ctx.ellipse(0.1 + sw, -0.62, 0.12, 0.06, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(0.1 - sw, -0.86, 0.12, 0.06, 0, 0, 7); ctx.fill();
+    ctx.lineCap = 'round'; ctx.lineWidth = 0.09; ctx.strokeStyle = JACKET;
+    ctx.beginPath(); ctx.moveTo(0.12, -0.62); ctx.lineTo(0.42 * KX, -0.36); ctx.moveTo(0.12, -0.84); ctx.lineTo(0.0, -0.25); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0.1, -0.74, 0.16, 0.26, 0, 0, 7); ctx.fillStyle = VEST; ctx.fill();
+    circ(ctx, 0.14, -0.74, 0.15, helmet(), BLACK, 0.025);
+    limb(ctx, 0.0, -0.74, 0.28, -0.74, 0.035, stripe());
+    ctx.restore();
+  };
 
   /* Top-down view. (x,y) = midpoint between axles, heading = radians (0 = east, y down). */
   b.top = function (ctx, x, y, heading, s, o = {}) {
