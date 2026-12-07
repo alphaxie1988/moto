@@ -320,13 +320,19 @@
     }
     LR.audio.engineSet(1300 + Math.max(0, s.v) * 380 + s.c * 900 + (brake ? -300 : 0), 0.06);
 
-    // grass: +2 (test) and back to where the bike last was on the road
+    // grass: a hard stop at the edge, like the barriers (owner's request; it used to jump the bike back). +2 in the test, once per touch
     if (!onRoad(s.x, s.y)) {
-      s.grass++; if (s.mode === 'test') s.dem += 2;
-      const back = s.safe[0] || { x: START.x, y: START.y, h: START.h };
-      s.x = back.x; s.y = back.y; s.h = back.h; s.v = 0; s.c = 0; s.safe = [back];
-      LR.audio.bonk(); LR.vibrate(60);
-      LR.fx.show('ON THE GRASS!', '#ff9f3c', s.mode === 'test' ? '+2 demerit points' : 'Back on the road');
+      if (onRoad(x0, y0)) { s.x = x0; s.y = y0; s.v = 0; s.c = 0; }
+      else {   // somehow off the road already: back to where the bike last was on it
+        const back = s.safe[0] || { x: START.x, y: START.y, h: START.h };
+        s.x = back.x; s.y = back.y; s.h = back.h; s.v = 0; s.c = 0; s.safe = [back];
+      }
+      if (!this.grassT || s.time - this.grassT > 2) {
+        s.grass++; if (s.mode === 'test') s.dem += 2;
+        LR.audio.bonk(); LR.vibrate(60);
+        LR.fx.show('ON THE GRASS!', '#ff9f3c', s.mode === 'test' ? '+2 demerit points · push back ◀' : 'Push back ◀');
+      }
+      this.grassT = s.time;
     } else {
       this.safeT += dt;
       if (this.safeT > 0.25) { this.safeT = 0; s.safe.push({ x: s.x, y: s.y, h: s.h }); if (s.safe.length > 5) s.safe.shift(); }
