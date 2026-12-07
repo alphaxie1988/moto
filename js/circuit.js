@@ -69,6 +69,7 @@
     for (const p of P.islands) { x.fillStyle = g; x.fill(p); if (!mask) { x.lineWidth = ol; x.strokeStyle = e; x.stroke(p); } }
     for (const p of P.buildings) { x.fillStyle = mask ? '#000' : COL.bldg; x.fill(p); if (!mask) { x.lineWidth = Math.max(0.6 * K, lw1 * 2); x.strokeStyle = COL.ink; x.stroke(p); } }
     if (!mask) { x.lineWidth = Math.max(0.5 * K, lw1 * 1.5); x.strokeStyle = COL.ink; for (const p of P.bLines) x.stroke(p); }
+    x.fillStyle = mask ? '#000' : '#17181c'; for (const [wx, wy, ww, wh] of MAP.walls || []) x.fillRect(wx, wy, ww, wh);   // barriers
     x.lineWidth = 9 * K; x.strokeStyle = mask ? '#000' : COL.wall; x.stroke(P.bounds);
     if (mask && MAP.closed) { x.fillStyle = '#000'; x.beginPath(); const c = MAP.closed; x.moveTo(c[0], c[1]); for (let i = 2; i < c.length; i += 2) x.lineTo(c[i], c[i + 1]); x.closePath(); x.fill(); }
   }
@@ -106,6 +107,12 @@
       if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
     }
     return inside;
+  };
+  // how far into a barrier's stop zone (the barrier plus half a metre, so the bike stops short of it); 0 = clear. Metres in, map px out.
+  const wallDepth = (x, y) => {
+    const px = x / M, py = y / M, pad = 5; let d = 0;
+    for (const [wx, wy, ww, wh] of MAP.walls || []) d = Math.max(d, Math.min(px - (wx - pad), wx + ww + pad - px, py - (wy - pad), wy + wh + pad - py));
+    return d;
   };
   LR.circuitRoadAt = (px, py) => (MASK || init(), maskAt(px, py));   // map px; used by the marking check
   // nearest road point to a map-px position (stations snap onto the road)
@@ -305,6 +312,11 @@
     if (inClosed(s.x, s.y)) {
       s.x = x0; s.y = y0; s.v = 0; s.c = 0;
       if (!this.coneT || s.time - this.coneT > 2) { this.coneT = s.time; LR.audio.bonk(); LR.vibrate(40); LR.fx.show('CONES!', '#ff7a1a', 'Closed off · push back ◀'); }
+    }
+    // barriers by the slope ramps: the same hard stop
+    else if (wallDepth(s.x, s.y) > 0 && wallDepth(s.x, s.y) >= wallDepth(x0, y0)) {   // moving away from it is always allowed
+      s.x = x0; s.y = y0; s.v = 0; s.c = 0;
+      if (!this.coneT || s.time - this.coneT > 2) { this.coneT = s.time; LR.audio.bonk(); LR.vibrate(40); LR.fx.show('BLOCKED!', '#ff7a1a', 'Barrier · push back ◀'); }
     }
     LR.audio.engineSet(1300 + Math.max(0, s.v) * 380 + s.c * 900 + (brake ? -300 : 0), 0.06);
 
