@@ -175,15 +175,15 @@
     show(`<div class="screen menu-screen">
       <div class="menu-head">${coach('smile', 70)}<div><h1>Choose your test</h1><div class="pill">${gyro}</div></div></div>
       <div class="cls-row">${chip()}<button class="btn small alt" id="bClass">Change class</button></div>
-      <button class="btn big green" id="bTest">🏁 TP Test<small class="btn-sub">(Full Circuit)</small></button>
-      <p class="tiny">Ride the ${LR.lvl().name} courses in order round the circuit, from START back to START.</p>
-      <button class="btn big map-btn" id="bFree">🛵 Free Ride<small class="btn-sub">Ride past a course marker to play it</small></button>
       <h2>Practice courses</h2>
       <div class="courses">
         ${LR.order.map((id) => { const g = LR.games[id]; return `<button class="course" data-id="${id}">
           <span class="num">${LR.num(id)}</span><span class="ic">${g.icon}</span><span class="nm">${g.title}</span>
           <span class="st">${starStr(b[id] || 0)}</span></button>`; }).join('')}
       </div>
+      <button class="btn big map-btn" id="bFree">🛵 Self Practice<small class="btn-sub">Ride past a course marker to play it</small></button>
+      <button class="btn big green" id="bTest">🏁 TP Test<small class="btn-sub">(Full Circuit)</small></button>
+      <p class="tiny">Ride the ${LR.lvl().name} courses in order round the circuit, from START back to START.</p>
       <div class="row">
         <button class="btn small alt" id="bSound">${LR.settings.sound ? '🔊 Sound on' : '🔇 Sound off'}</button>
         <button class="btn small alt" id="bHap">${LR.settings.haptics ? '📳 Buzz on' : '📴 Buzz off'}</button>
@@ -218,7 +218,7 @@
     $('#bKeep').onclick = () => { LR.audio.good(); app.menu(); };
   };
 
-  /* ---------- the circuit: TP Test (Full Circuit) and Free Ride, both open from the start (owner's request) ---------- */
+  /* ---------- the circuit: TP Test (Full Circuit) and Self Practice, both open from the start (owner's request) ---------- */
   const inMap = () => app.mode === 'mapfree' || app.mode === 'maptest';
   app.mapStart = function (mode) {
     LR.circuit.fresh(mode); app.mode = mode === 'test' ? 'maptest' : 'mapfree'; app.results = {};
@@ -235,7 +235,7 @@
   app.intro = function () {
     const id = app.queue[app.idx], g = LR.games[id];
     LR.setScene(null); quitBtn(false);
-    const prog = `<div class="cls-row">${chip()}<div class="pill">${app.mode === 'maptest' ? `TP Test · ${Object.keys(LR.circuit.state.done).length + 1} of ${LR.order.length}` : inMap() ? '🛵 Free Ride' : 'Practice'}</div></div>`;
+    const prog = `<div class="cls-row">${chip()}<div class="pill">${app.mode === 'maptest' ? `TP Test · ${Object.keys(LR.circuit.state.done).length + 1} of ${LR.order.length}` : inMap() ? '🛵 Self Practice' : 'Practice'}</div></div>`;
     const touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     show(`<div class="screen intro-screen">
       <div class="card">
@@ -451,7 +451,7 @@
     };
     app.title();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawTitleBike);
-    // testing: ?mapview[=2B|2A|2] opens the Circuit Map overview straight away (Free Ride)
+    // testing: ?mapview[=2B|2A|2] opens the Circuit Map overview straight away (Self Practice)
     const mv = new URLSearchParams(location.search).get('mapview');
     if (mv !== null) {
       if (LR.levels[mv]) { LR.level = mv; LR.bike.setModel(LR.levels[mv].bike); }   // just for this visit, not saved

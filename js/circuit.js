@@ -1,4 +1,4 @@
-/* Circuit Map: open from the start. Its TP Test (Full Circuit) is the licence test, and Free Ride is the other mode (owner's request).
+/* Circuit Map: open from the start. Its TP Test (Full Circuit) is the licence test, and Self Practice is the other mode (owner's request).
    The layout follows the owner's high-resolution plan of the test circuit, hand-built from clean shapes in
    js/circuit-map.js (plan pixels, MAP.M metres each). Plank, Pylon Slalom, E-brake and Bumpy are placed where the
    owner's first reference map shows them. The yellow-box junction in the middle has a traffic light.
@@ -560,7 +560,7 @@
   CircuitScene.prototype.drawHUD = function (ctx, nxt) {
     const W = LR.W, H = LR.H, s = this.s;
     const kmh = Math.round(Math.abs(s.v) * 3.6);
-    ui.topBar(ctx, '🗺', s.mode === 'test' ? 'TP Test' : 'Free Ride', s.v < -0.05 ? 'R · pushing' : kmh + ' km/h');
+    ui.topBar(ctx, '🗺', s.mode === 'test' ? 'TP Test' : 'Self Practice', s.v < -0.05 ? 'R · pushing' : kmh + ' km/h');
 
     // minimap (the traced map, scaled down)
     const mm = this.mini, ms = mm.w / (MAP.view[2] - MAP.view[0]);
