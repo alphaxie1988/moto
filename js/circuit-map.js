@@ -26,8 +26,8 @@ LR.circuitMap = {
     // S-bend block (two S roads carved below)
     'M434,307 L798,303 Q814,304 814,320 L814,358 Q814,372 798,372 L398,374 Q388,374 388,364 L388,360 L413,327 Z',
     // top-right: hedge bar with tabs
-    { p: [898, 201, 1005, 201, 1005, 216, 898, 216], r: 4 },
-    { p: [1046, 200, 1390, 201, 1403, 212, 1403, 224, 1357, 224, 1357, 209, 1320, 209, 1320, 223, 1278, 223, 1278, 209, 1241, 209, 1241, 222, 1205, 222, 1205, 209, 1164, 208, 1164, 220, 1125, 220, 1125, 206, 1085, 206, 1085, 219, 1049, 219, 1046, 210], r: 3 },
+    { p: [898, 203, 1005, 203, 1005, 216, 898, 216], r: 4 },   // top at 203: the westbound lane above it is 2.1 m wide (owner's request)
+    { p: [1046, 203, 1390, 203, 1403, 212, 1403, 224, 1357, 224, 1357, 212, 1320, 212, 1320, 223, 1278, 223, 1278, 212, 1241, 212, 1241, 222, 1205, 222, 1205, 212, 1164, 211, 1164, 220, 1125, 220, 1125, 209, 1085, 209, 1085, 219, 1049, 219, 1046, 210], r: 3 },   // top at 203 like the bar; the body between the tabs moved down with it
     // zig-zag parking block: L, Y, T, Y, L
     { p: [898, 260, 955, 260, 955, 333, 1028, 333, 1028, 367, 898, 367], r: 8 },
     { p: [975, 262, 1008, 262, 1008, 295, 1024, 295, 1024, 264, 1058, 264, 1058, 333, 1128, 333, 1128, 368, 1049, 368, 1049, 313, 975, 313], r: 6 },
@@ -51,7 +51,7 @@ LR.circuitMap = {
     { p: [904, 546, 911, 546, 911, 605, 904, 605], r: 3 },
     'M1347,117 L1503,117 L1503,165 L1492,165 L1489,140 L1395,140 Z',   // top-right corner: grass wedge along the wall (owner's sketch)
     { p: [1010, 560, 1185, 560, 1080, 665, 1062, 683, 1010, 683], r: 6 },   // grass patch the zebra crossing leads to, between START and the diagonal road (owner's request)
-    'M904,628 L911,628 L911,671 Q911,685 925,685 L1053,685 L1064,681 L1081,663 L1088,666 L1071,685 L1055,693 L925,693 Q904,693 904,673 Z',   // bottom flush with the block west of the road (y 693)
+    'M904,628 L911,628 L911,671 Q911,685 925,685 L1053,685 L1069,676 Q1052,693 1030,693 L925,693 Q904,693 904,673 Z',   // bottom flush with the block west of the road (y 693); its east end sweeps up into the patch's diagonal edge in one smooth curve (owner's request)
     // figure-8 frame + the crank block (rings carved below)
     { p: [1036, 449, 1219, 449, 1219, 483, 1174, 483, 1174, 530, 1036, 530], r: 5 },   // solid bottom: grass below the rings (owner's request)
     { p: [1232, 448, 1276, 448, 1290, 455, 1218, 527, 1186, 529, 1186, 494, 1232, 494], r: 6 },   // corner trimmed to the diagonal road's edge, so its lane keeps its width
@@ -116,13 +116,14 @@ LR.circuitMap = {
   stops: ['M488,689 L589,689', 'M644,689 L693,689',   // slope exits onto the bottom road
     'M1406,372 L1406,412',   // east end of the middle road
     'M1190,592 L1225,627', 'M1146,599 L1165,617',   // diagonal road, either side of the zebra
-    'M808,374 L808,413', 'M904,413 L904,452', 'M822,456 L856,456', 'M856,363 L898,363', 'M857,691 L903,691'],
+    'M808,374 L808,413', 'M904,413 L904,452', 'M822,456 L856,456', 'M856,363 L898,363', 'M857,691 L903,691',
+    'M907.5,523 L907.5,546', 'M907.5,605 L907.5,628'],   // across the START area's two openings onto the north-south road (owner's request)
   box: [812, 367, 900, 452],
   // floor arrows [x, y, heading in degrees (0 = east, 90 = south), type]; all one size (ARROW in js/circuit.js), sized to fit the narrowest lane
   // type: S straight, L / R turn, SL / SR straight + turn, LR fork (left or right), SLR all three
   arrows: [
     // top road: two lanes east, service road west beyond the solid line
-    [745, 152, 0, 'S'], [745, 170, 0, 'SR'], [748, 190, 180, 'S'], [940, 190, 180, 'SL'], [1380, 190, 180, 'S'],
+    [745, 152, 0, 'S'], [745, 170, 0, 'SR'], [748, 198, 180, 'S'], [940, 192.5, 180, 'SL'], [1380, 192.5, 180, 'S'],   // westbound arrows sit mid-lane: 3.2 m wide west of the junction, 2.1 m east of it
     // the sweeping curve
     [532, 199, -20, 'S'], [518, 226, 160, 'SL'], [375, 307, -55, 'S'], [399, 321, 125, 'SL'],
     // inner road and the S bends
@@ -138,7 +139,8 @@ LR.circuitMap = {
     [430, 426, 180, 'SR'], [430, 447, 180, 'L'],   // west leg, westbound lanes at their far end (owner's first map)
     [1298, 465, -45, 'LR'],   // diagonal road, north-east lane beside the Crank block
     [1110, 690, 135, 'S'], [1146, 690, 135, 'S'],   // diagonal road, south-west lanes before the bottom road
-    [1390, 384, 0, 'L'], [1390, 401, 0, 'R'],   // east end of the middle road: left lane left only, right lane right only [888, 662, 90, 'L'], [867, 662, 90, 'R'],
+    [1390, 384, 0, 'L'], [1390, 401, 0, 'R'],   // east end of the middle road: left lane left only, right lane right only
+    [888, 662, 90, 'L'], [867, 662, 90, 'R'],   // southbound road after the START area's openings: left lane left only, right lane right only (owner's request)
     // bottom road between the north-south road and the diagonal (owner's first map): eastbound above the solid line, westbound below it
     [760, 706, 0, 'SLR'], [960, 706, 0, 'SL'], [1035, 706, 0, 'S'],
     [760, 729, 180, 'S'], [960, 729, 180, 'SR'], [1035, 729, 180, 'SR'],
@@ -148,6 +150,7 @@ LR.circuitMap = {
     [1045, 545, 0, 'S'],
     // left road
     [346, 508, -90, 'SR'],
+    [363, 668, 90, 'L'],   // southbound inner lane near Narrow Plank: left turn at the bottom-left corner (owner's request)
     // bottom right
     [1440, 763, 90, 'SL'], [1462, 760, 90, 'L'], [1400, 858, 135, 'S'], [1419, 866, 135, 'S'], [1338, 890, 180, 'R'],
   ],
