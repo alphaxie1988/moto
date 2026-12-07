@@ -33,6 +33,12 @@
     }
   };
 
+  // Player's tilt sensitivity from Settings → Calibrate tilt (1 = default). Their comfy lean maps to FULL_LEAN game degrees.
+  I.FULL_LEAN = 30;
+  I.gain = () => U.clamp(+LR.settings.tiltGain || 1, 0.5, 2.5);
+  I.setComfyLean = (deg) => { LR.settings.tiltGain = deg ? +U.clamp(I.FULL_LEAN / deg, 0.5, 2.5).toFixed(2) : 1; LR.saveSettings(); };
+
+  // zero the tilt at the phone's current angle (every course does this at GO)
   I.calibrate = function () {
     I.offset = I.gamma || 0;
     I.keyTilt = 0;
@@ -41,7 +47,7 @@
 
   I.update = function (dt) {
     let target = 0;
-    if (I.hasGyro && I.gamma != null) target += I.gamma - I.offset;
+    if (I.hasGyro && I.gamma != null) target += (I.gamma - I.offset) * I.gain();
 
     const kd = (I.keys.has('ArrowRight') || I.keys.has('d') ? 1 : 0) - (I.keys.has('ArrowLeft') || I.keys.has('a') ? 1 : 0);
     I.keyTilt = kd ? U.clamp(I.keyTilt + kd * 70 * dt, -40, 40) : U.approach(I.keyTilt, 0, 50 * dt);

@@ -140,7 +140,8 @@
     LR.setScene(null); quitBtn(false);
     const P = LR.progress;
     show(`<div class="screen class-screen">
-      <div class="menu-head">${coach('smile', 70)}<div><h1>Pick your licence</h1><p class="tiny left">Pass the licence test, or get ★★★ on every course, to unlock the next class.</p></div></div>
+      <div class="menu-head">${coach('smile', 70)}<div><h1>Pick your licence</h1><p class="tiny left">Pass the licence test, or get ★★★ on every course, to unlock the next class.</p></div>
+        <button class="gear" id="bGear" aria-label="Settings"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.500 7.500 0 0 0-1.700-1l-.4-2.500h-4l-.4 2.500a7.500 7.500 0 0 0-1.700 1l-2.400-1-2 3.400 2 1.600a7.600 7.600 0 0 0 0 2l-2 1.600 2 3.400 2.400-1a7.500 7.500 0 0 0 1.700 1l.4 2.500h4l.4-2.500a7.500 7.500 0 0 0 1.700-1l2.400 1 2-3.400zM12 15.500a3.500 3.500 0 1 1 0-7 3.500 3.500 0 0 1 0 7z"/></svg></button></div>
       ${P.allPerfect() ? '<button class="btn big green" id="bGrand">🪪 My riding licence</button>' : ''}
       ${LR.levelOrder.map((id, i) => {
         const lv = LR.levels[id], open = P.unlocked(id), prev = LR.levelOrder[i - 1];
@@ -160,6 +161,7 @@
       LR.bike.withModel(c.dataset.bike, () => LR.bike.side(x, 72, 74, 44, { wheelRot: 0.4, shadow: false, rider: null }));
     });
     if ($('#bGrand')) $('#bGrand').onclick = () => { LR.audio.good(); app.grandLicence(); };
+    $('#bGear').onclick = () => { LR.audio.init(); app.settings(); };
     document.querySelectorAll('.lvl').forEach((el) => {
       el.onclick = () => {
         if (!LR.setLevel(el.dataset.lv)) { LR.audio.bonk(); LR.vibrate(40); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); return; }
@@ -183,12 +185,6 @@
       </div>
       <button class="btn big map-btn" id="bFree">🛵 Self Practice<small class="btn-sub">Ride past a course marker to play it</small></button>
       <button class="btn big green" id="bTest">🏁 TP Test<small class="btn-sub">(Full Circuit)</small></button>
-      <p class="tiny">Ride the ${LR.lvl().name} courses in order round the circuit, from START back to START.</p>
-      <div class="row">
-        <button class="btn small alt" id="bSound">${LR.settings.sound ? '🔊 Sound on' : '🔇 Sound off'}</button>
-        <button class="btn small alt" id="bHap">${LR.settings.haptics ? '📳 Buzz on' : '📴 Buzz off'}</button>
-      </div>
-      <button class="btn small alt" id="bReset">🗑️ Reset progress</button>
       ${lastLic ? `<p class="tiny">Last ${LR.lvl().name} test: <b>${lastLic.pass ? 'PASSED' : 'FAILED'}</b> · ${lastLic.demerits} demerit pts</p>` : ''}
     </div>`);
     $('#bTest').onclick = () => { LR.audio.init(); app.mapStart('test'); };
@@ -197,9 +193,86 @@
       el.onclick = () => { app.mode = 'practice'; app.queue = [el.dataset.id]; app.idx = 0; app.results = {}; app.intro(); };
     });
     $('#bClass').onclick = () => app.classes();
-    $('#bSound').onclick = () => { LR.settings.sound = !LR.settings.sound; LR.saveSettings(); app.menu(); };
-    $('#bHap').onclick = () => { LR.settings.haptics = !LR.settings.haptics; LR.saveSettings(); LR.vibrate(40); app.menu(); };
+  };
+
+  /* ---------- settings: opened from the gear on the class picker (owner's request) ---------- */
+  app.settings = function () {
+    LR.setScene(null); quitBtn(false);
+    const I = LR.input, gyro = I.hasGyro;
+    const canAsk = typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
+    const gainTxt = () => (LR.settings.tiltGain && LR.settings.tiltGain !== 1
+      ? `Calibrated: full lean at about ${Math.round(I.FULL_LEAN / I.gain())}° of tilt.` : `Standard: full lean at ${I.FULL_LEAN}° of tilt.`);
+    show(`<div class="screen settings-screen">
+      <div class="menu-head">${coach('smile', 70)}<div><h1>Settings</h1></div></div>
+      <div class="card set-card">
+        <h2>Sound and buzz</h2>
+        <div class="row">
+          <button class="btn small alt" id="bSound">${LR.settings.sound ? '🔊 Sound on' : '🔇 Sound off'}</button>
+          <button class="btn small alt" id="bHap">${LR.settings.haptics ? '📳 Buzz on' : '📴 Buzz off'}</button>
+        </div>
+      </div>
+      <div class="card set-card">
+        <h2>Tilt control</h2>
+        ${gyro ? `
+          <div class="gauge" id="gauge"><i class="g-full l"></i><i class="g-full r"></i><i class="g-mid"></i><b class="g-dot" id="gDot"></b></div>
+          <p class="tiny" id="calMsg">${gainTxt()}</p>
+          <div class="row">
+            <button class="btn small" id="bCal">🎯 Calibrate tilt</button>
+            <button class="btn small alt" id="bCalReset">Standard</button>
+          </div>`
+        : `<div class="pill">${I.permission === 'denied' ? '⚠️ Gyro blocked' : '🖱️ No gyro found'}</div>
+          <p class="tiny">${I.permission === 'denied' ? 'Allow Motion & Orientation access for this site, then reload.' : 'Nothing to calibrate on this device.'} You can still steer by dragging left and right, or with the ← → keys.</p>
+          ${canAsk ? '<button class="btn small alt" id="bAsk">Turn on gyro</button>' : ''}`}
+      </div>
+      <button class="btn small alt" id="bReset">🗑️ Reset progress</button>
+      <button class="btn big" id="bBack">Done</button>
+    </div>`);
+    $('#bSound').onclick = () => { LR.settings.sound = !LR.settings.sound; LR.saveSettings(); app.settings(); };
+    $('#bHap').onclick = () => { LR.settings.haptics = !LR.settings.haptics; LR.saveSettings(); LR.vibrate(40); app.settings(); };
     $('#bReset').onclick = () => { LR.audio.bonk(); app.resetConfirm(); };
+    $('#bBack').onclick = () => { LR.audio.good(); app.classes(); };
+    if ($('#bAsk')) $('#bAsk').onclick = async () => { await I.requestPermission(); setTimeout(app.settings, 400); };
+
+    // live gauge + 3-step calibration: hold steady, lean left, lean right
+    const gauge = $('#gauge');
+    let centre = I.gamma || 0, step = 0, left = 0;
+    const tick = () => {
+      if (gauge ? !gauge.isConnected : !document.querySelector('.settings-screen')) return;   // left the screen
+      if (I.hasGyro !== gyro) return app.settings();                                           // gyro woke up: show the gauge
+      if (gauge) {
+        const raw = (I.gamma || 0) - centre, v = step ? raw : raw * I.gain();                   // while calibrating show the raw angle
+        $('#gDot').style.left = 50 + U.clamp(v / 45, -1, 1) * 46 + '%';
+        $('#gDot').classList.toggle('full', Math.abs(v) >= I.FULL_LEAN);
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    if (!gauge) return;
+    const say = (t) => { $('#calMsg').innerHTML = t; };
+    const setStep = (n) => {
+      step = n; gauge.classList.toggle('cal', n > 0);
+      $('#bCal').textContent = n ? 'Next ▶' : '🎯 Calibrate tilt';
+      $('#bCalReset').textContent = n ? 'Cancel' : 'Standard';
+      if (n === 1) say('<b>1 of 3.</b> Hold your phone the way you play, then tap Next.');
+      if (n === 2) say('<b>2 of 3.</b> Lean it <b>LEFT</b> as far as feels comfy, then tap Next.');
+      if (n === 3) say('<b>3 of 3.</b> Now lean it <b>RIGHT</b> as far as feels comfy, then tap Next.');
+    };
+    $('#bCal').onclick = () => {
+      const g = I.gamma || 0;
+      if (step === 0) { LR.audio.blip && LR.audio.blip(); return setStep(1); }
+      if (step === 1) { centre = g; return setStep(2); }
+      if (step === 2) {
+        if (centre - g < 8) { LR.audio.bonk(); return say('<b>2 of 3.</b> A bit further! Lean the phone to the <b>LEFT</b>, then tap Next.'); }
+        left = centre - g; return setStep(3);
+      }
+      if (g - centre < 8) { LR.audio.bonk(); return say('<b>3 of 3.</b> A bit further! Lean the phone to the <b>RIGHT</b>, then tap Next.'); }
+      I.setComfyLean((left + (g - centre)) / 2);
+      LR.audio.good(); LR.vibrate(40); setStep(0); say('Saved! ' + gainTxt());
+    };
+    $('#bCalReset').onclick = () => {
+      if (step) { setStep(0); return say(gainTxt()); }
+      I.setComfyLean(0); centre = I.gamma || 0; say(gainTxt());
+    };
   };
 
   // "Reset progress", played as a licence revoked for too many demerit points
@@ -209,13 +282,13 @@
       <div class="card">
         <div class="intro-title"><span class="ic">🚫</span><h1>Licence Revoked!</h1></div>
         <div class="bubble-row">${coach('sad', 80)}<div class="bubble">Too many demerit points! Your licence is suspended. Back to riding school to earn it all over again!</div></div>
-        <p class="tiny">This wipes every star, passed test and unlocked class. Sound and buzz settings stay.</p>
+        <p class="tiny">This wipes every star, passed test and unlocked class. Sound, buzz and tilt settings stay.</p>
         <button class="btn big" id="bRevoke">🔁 Start over</button>
         <button class="btn small alt" id="bKeep">Keep my licence</button>
       </div>
     </div>`);
     $('#bRevoke').onclick = () => { LR.progress.reset(); LR.audio.sad(); LR.vibrate([60, 40, 120]); app.classes(); };
-    $('#bKeep').onclick = () => { LR.audio.good(); app.menu(); };
+    $('#bKeep').onclick = () => { LR.audio.good(); app.settings(); };
   };
 
   /* ---------- the circuit: TP Test (Full Circuit) and Self Practice, both open from the start (owner's request) ---------- */

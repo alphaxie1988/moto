@@ -135,7 +135,7 @@
     handling: [1100, 545, 180],      // Bike Handling ends where it started, facing west (owner's request)
     slope: [668, 672, 90],           // 6pm: at the bottom of the ramp, heading down it
     figure8: [1137, 548, 0],         // out of the exit lane below the right ring, facing east
-    crank: [1250, 441, 180],         // 1pm: the road above the Crank block, heading west
+    crank: [1220, 441, 180],         // 1pm: the road above the Crank block, heading west; 3 m west of its first spot (owner's request)
     plank: [300, 540, -90],          // 12pm, 10 m ahead
     slalom: [348, 270, -53],         // 12pm, 20 m ahead: middle of the outer lane, facing along the curve
     ebrake: [1185, 129, 0],          // 3pm, 50 m east along the outer lane, heading east

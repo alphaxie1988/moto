@@ -29,7 +29,7 @@
     get(k, d) { try { const v = localStorage.getItem('lr_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('lr_' + k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } },
   };
-  LR.settings = Object.assign({ sound: true, haptics: true }, LR.store.get('settings', {}));
+  LR.settings = Object.assign({ sound: true, haptics: true, tiltGain: 1 }, LR.store.get('settings', {}));
   LR.saveSettings = () => LR.store.set('settings', LR.settings);
 
   LR.vibrate = (p) => { try { if (LR.settings.haptics && navigator.vibrate) navigator.vibrate(p); } catch (e) { /* unsupported */ } };
