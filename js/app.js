@@ -172,12 +172,13 @@
     });
   };
 
-  app.menu = function () {
+  app.menu = function (opts = {}) {
     LR.setScene(null); quitBtn(false);
     const b = best(), lastLic = LR.store.get('lastLicence_' + LR.level, null);
     const gyro = LR.input.hasGyro ? '📱 Gyro ready' : LR.input.permission === 'denied' ? '⚠️ Gyro blocked: drag to tilt' : '🖱️ No gyro: drag or ← → keys';
     show(`<div class="screen menu-screen">
       <div class="menu-head">${coach('smile', 70)}<div><h1>Choose your test</h1><div class="pill">${gyro}</div></div></div>
+      ${opts.warn ? `<div class="warn-box">⚠️ ${opts.warn}</div>` : ''}
       <div class="cls-row">${chip()}<button class="btn small alt" id="bClass">Change class</button></div>
       <h2>Practice courses</h2>
       <div class="courses">

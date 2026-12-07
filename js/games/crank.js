@@ -2,7 +2,8 @@
    Bicycle-model physics: the rear tyre cuts inside the front. Dotted lines preview where
    each tyre will go. Layout follows the real test-centre crank (aerial photo from the owner):
    start on the bottom road heading east → LEFT up channel 1 → RIGHT along the middle channel →
-   LEFT up channel 2 → LEFT onto the top road → finish (heading west). */
+   LEFT up channel 2 → LEFT onto the top road → finish (heading west). The start road is a wide paved apron closed
+   off by cones on its south side and east end (owner's request): hitting a cone ends the run. */
 (function () {
   const U = LR.util, ui = LR.ui;
   const MAX_STEER = U.deg(38), FOOT = 46;
@@ -10,7 +11,11 @@
   // centreline in metres (x east, y south); straights ~0.28x of the photo (owner asked for half of the first version)
   const X1 = 2.5, X2 = 8, YM = -5.25, YT = -11, FINISH_X = 5.8, LIMIT = 6;
   const PATH = [[-2.5, 0], [X1, 0], [X1, YM], [X2, YM], [X2, YT], [3.5, YT]];
-  const SPURS = [[[X1, 0], [X1 + 2.2, 0]], [[X2, YT], [X2 + 2.2, YT]]]; // open road continuing past the turns
+  // the start road and the top road are wide paved aprons (owner's request), closed off by cones: the start one along
+  // its south side and east end, the top one along the old top road's north edge. Hitting a cone ends the run.
+  // A stop line (paint only) crosses channel 2 just before the top road.
+  const EDGE = 0.15;   // painted white edge line (m), as in the Figure 8; a tyre on it is a line touch
+  const CONE_Y = 3, CONE_X = 5.7, CONE_GAP = 0.7, CONE_HIT = 0.32;
 
   LR.games.crank = {
     id: 'crank', num: 3, title: 'Crank Course', icon: '⤴️', controls: 'tilt',
@@ -22,8 +27,14 @@
   function Crank() {
     this.rects = [];
     const segs = [];
-    for (let i = 0; i < PATH.length - 1; i++) segs.push([PATH[i], PATH[i + 1]]);
-    for (const [[ax, ay], [bx, by]] of segs.concat(SPURS)) {
+    for (let i = 1; i < PATH.length - 2; i++) segs.push([PATH[i], PATH[i + 1]]);   // the first and last legs are part of the aprons
+    this.rects.push({ x0: -20, y0: -LANE / 2, x1: 20, y1: 12 });         // start apron: edge line only along its north edge (the rest is off screen)
+    this.rects.push({ x0: -20, y0: YT - 30, x1: 20, y1: YT + LANE / 2 }); // top apron: edge line only along its south edge
+    const topY = YT - LANE / 2 - 0.1;
+    this.coneSegs = [[-14, CONE_Y, CONE_X, CONE_Y], [CONE_X, -LANE / 2 + 0.35, CONE_X, CONE_Y],
+      [3.5 - LANE / 2, topY, X2 + 8, topY]];
+    this.cones = ui.coneLine(this.coneSegs, CONE_GAP);
+    for (const [[ax, ay], [bx, by]] of segs) {
       this.rects.push({ x0: Math.min(ax, bx) - LANE / 2, y0: Math.min(ay, by) - LANE / 2, x1: Math.max(ax, bx) + LANE / 2, y1: Math.max(ay, by) + LANE / 2 });
     }
     // "slow motion" test clock: a clean run reads ~LIMIT/SLACK seconds
@@ -51,6 +62,9 @@
     return best;
   };
 
+  // touching a cone line?
+  Crank.prototype.coned = function (x, y) { return this.coneSegs.some(([ax, ay, bx, by]) => U.segDist(x, y, ax, ay, bx, by) < CONE_HIT); };
+
   Crank.prototype.front = function () { return [this.rx + Math.cos(this.th) * L, this.ry + Math.sin(this.th) * L]; };
 
   Crank.prototype.start = function () { LR.audio.engineStart(); };
@@ -73,7 +87,7 @@
     this.camY += ((this.ry + cfy) / 2 + Math.sin(this.th) * 2 - this.camY) * k;
     if (this.done) return;
 
-    // kerb checks
+    // edge line checks
     const [fx, fy] = this.front();
     const dF = this.depth(fx, fy), dR = this.depth(this.rx, this.ry);
     this.cool -= dt;
@@ -81,12 +95,13 @@
     if ((hitF && !this.hitF) || (hitR && !this.hitR)) {
       if (this.cool <= 0) {
         this.touches++; this.cool = 0.9;
-        LR.fx.pop(hitR && !hitF ? 'Rear tyre hit kerb!' : 'Kerb!', LR.W / 2, LR.H * 0.3, '#ff5a3c', 26);
+        LR.fx.pop(hitR && !hitF ? 'Rear tyre on the line!' : 'On the line!', LR.W / 2, LR.H * 0.3, '#ff5a3c', 26);
         LR.audio.bonk(); LR.vibrate(70);
       }
     }
     this.hitF = hitF; this.hitR = hitR;
     if (Math.max(dF, dR) > 0.8) return this.finish('out');
+    if (this.coned(fx, fy) || this.coned(this.rx, this.ry) || this.coned((fx + this.rx) / 2, (fy + this.ry) / 2)) return this.finish('cone');
     if (this.touches >= 3) return this.finish('touches');
     if ((this.rx + fx) / 2 < FINISH_X && (this.ry + fy) / 2 < YT + LANE) return this.finish('success');
 
@@ -127,11 +142,11 @@
       LR.fx.show(['OOPS!', 'OK!', 'GREAT!', 'PERFECT!'][stars], '#ffd84d'); LR.audio.good();
     } else {
       fail = true; dem = 20; LR.audio.engineStop();
-      reason = { out: 'Rode over the kerb', touches: 'Touched the kerb 3 times', foot: 'Foot down', timeout: 'Over the ' + LIMIT + ' s time limit' }[kind];
-      LR.fx.show({ out: 'OFF COURSE!', touches: 'KERB x3!', foot: 'FOOT DOWN!', timeout: 'TIME UP!' }[kind], '#ff5a3c');
+      reason = { out: 'Rode off the course', touches: 'Touched the line 3 times', foot: 'Foot down', timeout: 'Over the ' + LIMIT + ' s time limit', cone: 'Hit the cones' }[kind];
+      LR.fx.show({ out: 'OFF COURSE!', cone: 'CONES!', touches: 'LINE x3!', foot: 'FOOT DOWN!', timeout: 'TIME UP!' }[kind], '#ff5a3c');
       LR.audio.bad(); LR.vibrate([100, 50, 100]);
     }
-    this.result = { stars, demerits: dem, fail, reason, stats: [['Kerb touches', String(this.touches)], ['Time', Math.min(LIMIT, this.time * this.k).toFixed(1) + ' s (limit ' + LIMIT + ' s)']] };
+    this.result = { stars, demerits: dem, fail, reason, stats: [['Line touches', String(this.touches)], ['Time', Math.min(LIMIT, this.time * this.k).toFixed(1) + ' s (limit ' + LIMIT + ' s)']] };
   };
 
   // mini-map of the whole course (top-right): route, your trail, where you are
@@ -157,25 +172,22 @@
     ctx.fillStyle = '#7cc458';
     for (let i = -((this.camY * sc) % 60) - 60; i < H; i += 60) ctx.fillRect(0, i, W, 30);
 
-    // kerbs: stroke every rect (red/white), then fill lane over the inner halves
-    ctx.lineJoin = 'miter';
-    for (const pass of [0, 1]) {
-      for (const r of this.rects) {
-        ctx.beginPath(); ctx.rect(X(r.x0), Y(r.y0), (r.x1 - r.x0) * sc, (r.y1 - r.y0) * sc);
-        ctx.lineWidth = 0.5 * sc;
-        if (pass === 0) { ctx.setLineDash([]); ctx.strokeStyle = '#e8473f'; }
-        else { ctx.setLineDash([0.3 * sc, 0.3 * sc]); ctx.strokeStyle = '#ffffff'; }
-        ctx.stroke();
-      }
+    // painted white edge line just outside every rect, then asphalt on top, as in the Figure 8 (owner's request)
+    for (const [e, color] of [[EDGE, '#e9ecef'], [0, '#9aa0a8']]) {
+      ctx.fillStyle = color;
+      for (const r of this.rects) ctx.fillRect(X(r.x0 - e), Y(r.y0 - e), (r.x1 - r.x0 + 2 * e) * sc, (r.y1 - r.y0 + 2 * e) * sc);
     }
-    ctx.setLineDash([]);
-    for (const r of this.rects) { ctx.fillStyle = '#666d79'; ctx.fillRect(X(r.x0), Y(r.y0), (r.x1 - r.x0) * sc, (r.y1 - r.y0) * sc); }
+    // stop line across channel 2 (paint only, no rule)
+    ctx.fillStyle = '#fff'; ctx.fillRect(X(X2 - LANE / 2), Y(YT + LANE / 2 + 1.2) - 1.5, LANE * sc, 3);
+    // cones closing off the apron (top-down: orange base, white band, orange tip)
+    const cr = Math.max(7, 0.2 * sc);
+    for (const [cx, cy] of this.cones) { const a = X(cx), b = Y(cy); if (a > -cr && a < W + cr && b > -cr && b < H + cr) ui.cone(ctx, a, b, cr); }
     // start & finish lines
     // start line (bottom road) and chequered finish across the top road
     ctx.fillStyle = '#fff'; ctx.fillRect(X(-0.4) - 2.5, Y(-LANE / 2), 5, LANE * sc);
     ui.text(ctx, 'START', X(-0.4), Y(LANE / 2) + 16, 16, '#fff');
     for (let k = 0; k < 8; k++) { ctx.fillStyle = k % 2 ? '#222' : '#fff'; ctx.fillRect(X(FINISH_X) - 6, Y(YT - LANE / 2) + (k * LANE * sc) / 8, 12, (LANE * sc) / 8); }
-    ui.text(ctx, 'FINISH', X(FINISH_X), Y(YT - LANE / 2) - 16, 18, '#fff');
+    ui.text(ctx, 'FINISH', X(FINISH_X), Y(YT + LANE / 2) + 18, 18, '#fff');   // below the road: the cones line its top
 
     // trails
     const line = (pts, color, w) => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.lineWidth = w; ctx.strokeStyle = color; ctx.stroke(); };
@@ -188,7 +200,7 @@
       pr.F.forEach(([x, y], i) => { ctx.globalAlpha = 1 - i / 13; ctx.beginPath(); ctx.arc(X(x), Y(y), 4, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); });
       pr.R.forEach(([x, y], i) => {
         ctx.globalAlpha = 1 - i / 13; ctx.beginPath(); ctx.arc(X(x), Y(y), 4.5, 0, 7);
-        ctx.fillStyle = this.inside(x, y) ? '#ff9628' : '#ff2d3d'; ctx.fill();
+        ctx.fillStyle = this.inside(x, y) && !this.coned(x, y) ? '#ff9628' : '#ff2d3d'; ctx.fill();
       });
       ctx.globalAlpha = 1;
     }
@@ -211,7 +223,7 @@
       ctx.fillStyle = i < this.touches ? '#ff5a3c' : 'rgba(255,255,255,0.7)'; ctx.fill();
       ctx.lineWidth = 2.5; ctx.strokeStyle = ui.INK; ctx.stroke();
     }
-    ui.plain(ctx, 'KERB', W - 48, H - 26, 11, ui.INK, 'center', 800);
+    ui.plain(ctx, 'TOUCHES', W - 48, H - 26, 11, ui.INK, 'center', 800);
     // legend
     ctx.save(); ui.rr(ctx, 10, H - 82, 112, 60, 12); ctx.fillStyle = 'rgba(255,248,231,0.9)'; ctx.fill(); ctx.restore();
     ctx.beginPath(); ctx.arc(24, H - 64, 5, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = ui.INK; ctx.stroke();

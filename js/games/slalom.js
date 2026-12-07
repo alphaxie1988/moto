@@ -129,15 +129,17 @@
 
   Slalom.prototype.draw = function (ctx) {
     const W = LR.W, H = LR.H, sc = this.sc, X = (x) => W / 2 + x * sc, Y = (y) => H * 0.55 + (y - this.camY) * sc;
+    // grass with mowing stripes, road and white edge lines, as in the Figure 8 and Crank (owner's request)
     ctx.fillStyle = '#86cf62'; ctx.fillRect(0, 0, W, H);
-    // road with white edge lines
-    const rw = 2 * ROAD_HALF * sc;
-    ctx.fillStyle = '#666d79'; ctx.fillRect(W / 2 - rw / 2, 0, rw, H);
-    ctx.fillStyle = '#fff'; ctx.fillRect(W / 2 - rw / 2, 0, 4, H); ctx.fillRect(W / 2 + rw / 2 - 4, 0, 4, H);
-    // start box and chequered finish
-    ui.rr(ctx, W / 2 - rw / 2 + 10, Y(this.startY - 1.6), rw - 20, 2.5 * sc, 12);
-    ctx.fillStyle = 'rgba(63,191,95,0.55)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#2f8f47'; ctx.stroke();
-    ui.text(ctx, 'START', W / 2, Y(this.startY + 0.6), 20, '#fff');
+    ctx.fillStyle = '#7cc458';
+    for (let i = -((this.camY * sc) % 60) - 60; i < H; i += 60) ctx.fillRect(0, i, W, 30);
+    const rw = 2 * ROAD_HALF * sc, ew = 0.15 * sc;   // edge line sits just inside the road's edge, so the grass rule is unchanged
+    ctx.fillStyle = '#e9ecef'; ctx.fillRect(W / 2 - rw / 2, 0, rw, H);
+    ctx.fillStyle = '#9aa0a8'; ctx.fillRect(W / 2 - rw / 2 + ew, 0, rw - 2 * ew, H);
+    // start line just under the front of the bike, as in the Crank (owner's request), and chequered finish
+    const sy = Y(this.startY - 0.55);
+    ctx.fillStyle = '#fff'; ctx.fillRect(W / 2 - rw / 2 + ew, sy - 2.5, rw - 2 * ew, 5);
+    ui.text(ctx, 'START', X(-1.8), sy + 16, 16, '#fff');
     for (let k = 0; k < 10; k++) { ctx.fillStyle = k % 2 ? '#222' : '#fff'; ctx.fillRect(W / 2 - rw / 2 + (k * rw) / 10, Y(this.finishY) - 5, rw / 10, 10); }
     ui.text(ctx, 'FINISH', W / 2, Y(this.finishY) - 22, 20, '#fff');
 

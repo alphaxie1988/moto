@@ -4,17 +4,21 @@
    Route: start in the box on the top road facing LEFT → turn LEFT down the entry lane → turn RIGHT onto the left ring → anticlockwise ¾ (left, bottom) →
    cross the middle onto the right ring → clockwise ¾ (top, right, bottom) → exit down → LEFT to finish.
    Dotted lines preview where the front (white) and rear (orange) tyres will go, as in the Crank Course.
+   The top road is a wide paved apron (owner's request) closed off by cones along the old road's north edge and west
+   end: hitting a cone ends the run. Below the exit road is another apron (owner's request), with a cone row along
+   the exit road's south edge. Grass matches the Crank Course.
    Over-tilting = foot down. */
 (function () {
   const U = LR.util, ui = LR.ui;
   const R = 3.2, MAX_TURN = 1.6, FOOT = 46, AXLE = 0.69;   // AXLE = tyre contact points, metres ahead of/behind the bike's centre
   const C1 = [-R, 0], C2 = [R, 0];                       // ring centres (x east, y south, metres)
-  const TOPY = -R - 4.1, START_X = -R + 3.2;             // top road + start box (right of the entry lane)
+  const TOPY = -R - 4.1, START_X = -R + 3.2;             // top road + start spot (right of the entry lane)
   const TOP = [[-R - 3, TOPY], [-R + 5.5, TOPY]];          // top road (open both ways, as in the photo)
   const ENTRY = [[-R, TOPY], [-R, -R]];                    // entry lane down into the left ring
   const EXIT = [[R, R], [R, R + 3.5], [R + 5, R + 3.5]];  // bottom lane out of the right ring, then east
   const FINISH_X = R + 3.2, LIMIT = 11;   // test time limit (seconds on the scaled "test clock")
   const EDGE = 0.15;      // painted white edge line width (m) each side of the lane; beyond it is grass
+  const CONE_GAP = 0.7, CONE_HIT = 0.32;
   let LANE, SPEED, SLACK; // set per licence class in create()
 
   LR.games.figure8 = {
@@ -40,6 +44,10 @@
     Object.assign(this, { x: START_X, y: TOPY, h: Math.PI, v: 0, idx: 0, faults: 0, onLine: false, cool: 0,
       footT: 0, time: 0, trailF: [], trailR: [], trailT: 0, hitF: false, hitR: false, finished: false, done: null, lean: 0 });
     this.camX = this.x - 2; this.camY = this.y + 1;
+    const cy = TOPY - LANE / 2 - 0.1, cx = TOP[0][0] - 0.1;
+    const by = EXIT[1][1] + LANE / 2 + 0.3;   // under the exit road
+    this.coneSegs = [[cx, cy, TOP[1][0], cy], [cx, cy, cx, TOPY + LANE / 2], [R - 4.3, by, R + 6, by]];
+    this.cones = ui.coneLine(this.coneSegs, CONE_GAP);
     this.layout();
   }
   function onC(c, aDeg) { const a = U.deg(aDeg); return { x: c[0] + R * Math.cos(a), y: c[1] + R * Math.sin(a) }; }
@@ -51,7 +59,8 @@
   // distance from the painted lane's centreline (rings + entry + exit)
   function laneDist(x, y) {
     let d = Math.min(Math.abs(Math.hypot(x - C1[0], y - C1[1]) - R), Math.abs(Math.hypot(x - C2[0], y - C2[1]) - R));
-    d = Math.min(d, U.segDist(x, y, TOP[0][0], TOP[0][1], TOP[1][0], TOP[1][1]));
+    d = Math.min(d, Math.max(0, y - TOPY));   // top apron: everything north of the top road's south edge is road
+    d = Math.min(d, Math.max(0, EXIT[1][1] - y));   // bottom apron: everything south of the exit road's north edge is road
     d = Math.min(d, U.segDist(x, y, ENTRY[0][0], ENTRY[0][1], ENTRY[1][0], ENTRY[1][1]));
     d = Math.min(d, U.segDist(x, y, EXIT[0][0], EXIT[0][1], EXIT[1][0], EXIT[1][1]));
     d = Math.min(d, U.segDist(x, y, EXIT[1][0], EXIT[1][1], EXIT[2][0] + 3, EXIT[2][1]));
@@ -68,6 +77,8 @@
     }
     return { i: bi, d: Math.sqrt(best) };
   };
+
+  Fig8.prototype.coned = function (x, y) { return this.coneSegs.some(([ax, ay, bx, by]) => U.segDist(x, y, ax, ay, bx, by) < CONE_HIT); };
 
   Fig8.prototype.start = function () { LR.audio.engineStart(); };
   Fig8.prototype.stop = function () { LR.audio.engineStop(); };
@@ -94,6 +105,7 @@
       LR.fx.pop('On the line!', LR.W / 2, LR.H * 0.3, '#ff5a3c', 28); LR.audio.bonk(); LR.vibrate(60);
     }
     this.onLine = off;
+    if (this.coned(fx, fy) || this.coned(rx, ry) || this.coned(this.x, this.y)) return this.finish('cone');
     if (d > LANE / 2 + EDGE) return this.finish('grass');   // a tyre past the white edge line = on the grass: immediate fail (owner's request)
     if (this.faults >= 4) return this.finish('faults');
 
@@ -147,8 +159,8 @@
       LR.audio.good();
     } else {
       fail = true; dem = 20; LR.audio.engineStop();
-      reason = { foot: 'Foot down', grass: 'Touched the grass', faults: 'Touched the lines too many times', timeout: 'Over the ' + LIMIT + ' s time limit' }[kind];
-      LR.fx.show({ foot: 'FOOT DOWN!', grass: 'ON THE GRASS!', faults: 'TOO MANY!', timeout: 'TIME UP!' }[kind], '#ff5a3c');
+      reason = { foot: 'Foot down', grass: 'Touched the grass', faults: 'Touched the lines too many times', timeout: 'Over the ' + LIMIT + ' s time limit', cone: 'Hit the cones' }[kind];
+      LR.fx.show({ cone: 'CONES!', foot: 'FOOT DOWN!', grass: 'ON THE GRASS!', faults: 'TOO MANY!', timeout: 'TIME UP!' }[kind], '#ff5a3c');
       LR.audio.bad(); LR.vibrate([100, 50, 100]);
     }
     this.result = { stars, demerits: dem, fail, reason,
@@ -158,21 +170,29 @@
   Fig8.prototype.draw = function (ctx) {
     const W = LR.W, H = LR.H, sc = this.sc;
     const X = (x) => W / 2 + (x - this.camX) * sc, Y = (y) => H * 0.52 + (y - this.camY) * sc;
-    // grass with mowing stripes (the islands)
-    ctx.fillStyle = '#2f9e4f'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#2a944a';
-    for (let i = -((this.camX * sc) % 60) - 60; i < W; i += 60) ctx.fillRect(i, 0, 30, H);
+    // grass with mowing stripes, as in the Crank Course
+    ctx.fillStyle = '#86cf62'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#7cc458';
+    for (let i = -((this.camY * sc) % 60) - 60; i < H; i += 60) ctx.fillRect(0, i, W, 30);
 
     // lanes: white edge strokes first, then asphalt on top, so junctions merge cleanly
     const lanes = (w, color) => {
       ctx.lineWidth = w; ctx.strokeStyle = color; ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
       for (const c of [C1, C2]) { ctx.beginPath(); ctx.arc(X(c[0]), Y(c[1]), R * sc, 0, Math.PI * 2); ctx.stroke(); }
-      ctx.beginPath(); ctx.moveTo(X(TOP[0][0]), Y(TOP[0][1])); ctx.lineTo(X(TOP[1][0]), Y(TOP[1][1])); ctx.stroke();
+      // top apron: road from the top road's south edge (plus its white line) northwards
+      const ey = Y(TOPY + LANE / 2) + (color === '#e9ecef' ? EDGE * sc : 0);
+      if (ey > 0) { ctx.fillStyle = color; ctx.fillRect(0, 0, W, ey); }
+      // bottom apron: road from the exit road's north edge (plus its white line) southwards
+      const by = Y(EXIT[1][1] - LANE / 2) - (color === '#e9ecef' ? EDGE * sc : 0);
+      if (by < H) { ctx.fillStyle = color; ctx.fillRect(0, by, W, H - by); }
       ctx.beginPath(); ctx.moveTo(X(ENTRY[0][0]), Y(ENTRY[0][1])); ctx.lineTo(X(ENTRY[1][0]), Y(ENTRY[1][1] + 0.3)); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(X(EXIT[0][0]), Y(EXIT[0][1] - 0.3)); ctx.lineTo(X(EXIT[1][0]), Y(EXIT[1][1])); ctx.lineTo(X(EXIT[2][0] + 6), Y(EXIT[2][1])); ctx.stroke();
     };
     lanes((LANE + 2 * EDGE) * sc, '#e9ecef');
     lanes(LANE * sc, '#9aa0a8');
+
+    const cr = Math.max(7, 0.2 * sc);
+    for (const [cx, cy] of this.cones) { const a = X(cx), b = Y(cy); if (a > -cr && a < W + cr && b > -cr && b < H + cr) ui.cone(ctx, a, b, cr); }
 
     // direction chevrons along the route
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
@@ -182,12 +202,12 @@
       ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-6, -8); ctx.lineTo(-2, 0); ctx.lineTo(-6, 8); ctx.closePath(); ctx.fill();
       ctx.restore();
     }
-    // start (top) and chequered finish (bottom right)
-    ctx.lineWidth = 4; ctx.strokeStyle = '#ff8fb1';
-    ctx.strokeRect(X(START_X - 1.1), Y(TOPY - LANE / 2 + 0.15), 2.2 * sc, (LANE - 0.3) * sc);
-    ui.text(ctx, 'START', X(START_X), Y(TOPY - LANE / 2) - 14, 16, '#fff');
+    // start line just under the front of the bike, as in the Crank (owner's request), and chequered finish (bottom right)
+    const sx = X(START_X - 0.55);
+    ctx.fillStyle = '#fff'; ctx.fillRect(sx - 2.5, Y(TOPY - LANE / 2), 5, LANE * sc);
+    ui.text(ctx, 'START', sx, Y(TOPY + LANE / 2) + 16, 16, '#fff');   // below the road: the cones line its top
     for (let k = 0; k < 8; k++) { ctx.fillStyle = k % 2 ? '#222' : '#fff'; ctx.fillRect(X(FINISH_X) - 6, Y(EXIT[2][1] - LANE / 2) + (k * LANE * sc) / 8, 12, (LANE * sc) / 8); }
-    ui.text(ctx, 'FINISH', X(FINISH_X), Y(EXIT[2][1] + LANE / 2) + 16, 16, '#fff');
+    ui.text(ctx, 'FINISH', X(FINISH_X), Y(EXIT[2][1] - LANE / 2) - 16, 16, '#fff');   // above the road: the cones line its bottom
     // completed route highlight
     ctx.beginPath();
     for (let i = 0; i <= this.idx; i++) { const p = this.pts[i]; i ? ctx.lineTo(X(p.x), Y(p.y)) : ctx.moveTo(X(p.x), Y(p.y)); }
@@ -202,7 +222,7 @@
       const pr = this.predict(), n = pr.F.length + 1;
       const dots = (pts, r, color) => pts.forEach(([x, y], i) => {
         ctx.globalAlpha = 1 - i / n; ctx.beginPath(); ctx.arc(X(x), Y(y), r, 0, 7);
-        ctx.fillStyle = laneDist(x, y) > LANE / 2 ? '#ff2d3d' : color; ctx.fill();
+        ctx.fillStyle = laneDist(x, y) > LANE / 2 || this.coned(x, y) ? '#ff2d3d' : color; ctx.fill();
       });
       dots(pr.F, 4, '#fff'); dots(pr.R, 4.5, '#ff9628');
       ctx.globalAlpha = 1;

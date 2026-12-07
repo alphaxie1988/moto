@@ -49,13 +49,16 @@ LR.circuitMap = {
     'M708,583 L814,583 Q820,583 820,589 L820,622 Q820,628 814,628 L778,628 L778,596 L756,596 L756,628 L708,628 Q702,628 702,622 L702,589 Q702,583 708,583 Z',
     'M708,648 L814,648 Q820,648 820,654 L820,687 Q820,693 814,693 L708,693 Q702,693 702,687 L702,654 Q702,648 708,648 Z',
     // big pad (START): its frame, open to the diagonal road on the east
-    'M904,523 L904,477 Q904,449 932,449 L1036,449 L1036,457 L938,457 Q911,457 911,484 L911,523 Z',   // west edge at x 904 like the strips below; ends at 523 so both exits are 2.3 m wide
+    // (the frame's top bar joins the Figure 8 block below, as one shape)
     { p: [904, 546, 911, 546, 911, 605, 904, 605], r: 3 },
     'M1347,117 L1503,117 L1503,165 L1492,165 L1489,140 L1395,140 Z',   // top-right corner: grass wedge along the wall (owner's sketch)
-    { p: [1010, 560, 1185, 560, 1080, 665, 1062, 683, 1010, 683], r: 6 },   // grass patch the zebra crossing leads to, between START and the diagonal road (owner's request)
-    'M904,628 L911,628 L911,671 Q911,685 925,685 L1053,685 L1069,676 Q1052,693 1030,693 L925,693 Q904,693 904,673 Z',   // bottom flush with the block west of the road (y 693); its east end sweeps up into the patch's diagonal edge in one smooth curve (owner's request)
+    // grass patch the zebra crossing leads to, between START and the diagonal road, joined to the strip under START as one shape (owner's request):
+    // the strip's bottom is flush with the block west of the road (y 693) and its east end sweeps up into the patch's diagonal edge in one smooth curve
+    'M904,628 L911,628 L911,671 Q911,685 925,685 L1010,685 L1010,566 Q1010,560 1016,560 L1179,560 Q1185,560 1181,564 L1067,678 Q1052,693 1030,693 L925,693 Q904,693 904,673 Z',
     // figure-8 frame + the crank block (rings carved below)
-    { p: [1036, 449, 1219, 449, 1219, 483, 1174, 483, 1174, 530, 1036, 530], r: 5 },   // solid bottom: grass below the rings (owner's request)
+    // START frame (west edge at x 904 like the strips below; ends at 523 so both exits are 2.3 m wide) and the figure-8 block, joined
+    // into one shape so no seam shows where the frame's top bar meets the block (owner's request); solid bottom: grass below the rings
+    'M904,523 L904,477 Q904,449 932,449 L1214,449 Q1219,449 1219,454 L1219,478 Q1219,483 1214,483 L1179,483 Q1174,483 1174,488 L1174,525 Q1174,530 1169,530 L1041,530 Q1036,530 1036,525 L1036,457 L938,457 Q911,457 911,484 L911,523 Z',
     { p: [1232, 448, 1276, 448, 1290, 455, 1218, 527, 1186, 529, 1186, 494, 1232, 494], r: 6 },   // corner trimmed to the diagonal road's edge, so its lane keeps its width
     // right side: little triangles by the right road, verge and blocks at the bottom right
     { p: [1422, 439, 1427, 443, 1427, 495, 1397, 466], r: 3 },
@@ -69,13 +72,14 @@ LR.circuitMap = {
     { p: [1476, 964, 1501, 978, 1501, 988, 1493, 1004, 1464, 994], r: 6 },
   ],
 
-  // roads cut back into the islands: { d, w } = stroked centre line of width w, { d } = filled shape
+  // roads cut back into the islands: { d, w } = stroked centre line of width w, { d } = filled shape;
+  // optional edge = a shorter centre line for the green border, so it stops at the grass edge instead of running onto the road
   carve: [
     { d: 'M448,382 L448,348 Q448,330 466,329 Q484,328 500,342 Q520,355 545,354 Q568,353 574,336 L576,296', w: 22 },
     { d: 'M626,382 L626,348 Q626,329 644,328 Q662,327 678,338 Q700,353 725,351 Q747,350 750,332 L750,296', w: 22 },
     { d: 'M1109,489 A31,31 0 1 1 1109,488.99 Z M1161,491 A31,31 0 1 1 1161,490.99 Z' },
-    { d: 'M1078,446 L1078,468', w: 13 },
-    { d: 'M1130,514 L1130,534', w: 13 },   // Figure 8 exit lane down from the right ring (as in the game)   // Figure 8 entry lane from the road above into the left ring (as in the game); the exit is the open gap at the bottom
+    { d: 'M1078,446 L1078,468', w: 13, edge: 'M1078,449 L1078,458.7' },   // Figure 8 entry lane from the road above into the left ring (as in the game); border from the grass edge to the ring's outer edge
+    { d: 'M1130,514 L1130,534', w: 13, edge: 'M1130,521.3 L1130,530' },   // Figure 8 exit lane down from the right ring (as in the game); border from the ring's outer edge to the grass edge
   ],
   islands: [
     'M1096.5,489 A18.5,18.5 0 1 1 1096.5,488.99 Z',

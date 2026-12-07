@@ -111,6 +111,24 @@
   ui.shade = shade;
 
   // Tilt meter: little rear-view bike rotated by tilt, with danger zone
+  // a traffic cone seen from above (orange base, white band, orange tip), r = base radius in px
+  ui.cone = function (ctx, x, y, r) {
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.arc(x + 2, y + 2, r, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, r * 0.6, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.arc(x, y, r * 0.32, 0, 7); ctx.fill();
+  };
+  // cones every `gap` metres along segments [ax, ay, bx, by] (metres) → [[x, y], …]
+  ui.coneLine = function (segs, gap) {
+    const out = [];
+    for (const [ax, ay, bx, by] of segs) {
+      const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / gap));
+      for (let i = 0; i <= n; i++) out.push([ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n]);
+    }
+    return out;
+  };
+
   ui.tiltMeter = function (ctx, x, y, tilt, danger = 46, label = 'LEAN') {
     ctx.save();
     const r = 46;

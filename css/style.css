@@ -142,6 +142,7 @@ h2 { margin: 6px 0 0; font-size: 20px; }
 
 /* licence classes */
 .tiny.left { text-align: left; }
+.warn-box { width: 100%; box-sizing: border-box; background: #ffe1dc; border: 3px solid #e0342b; border-radius: 16px; padding: 8px 12px; font-weight: 800; font-size: 15px; color: #8a1c14; text-align: center; }
 .cls-row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .cls-chip { display: inline-block; color: #fff; font-weight: 800; font-size: 15px; padding: 2px 12px; border: 3px solid var(--ink); border-radius: 999px;
   text-shadow: 0 1px 0 rgba(0,0,0,.25); white-space: nowrap; }

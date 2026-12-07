@@ -6,8 +6,8 @@
       order: ['figure8', 'crank', 'slope', 'plank', 'slalom', 'ebrake'],   // owner's order for 2B; no Bumpy Road in this class
       p: {
         slope: { theta: 11, stall: 3.4 },
-        figure8: { lane: 2.0, speed: 2.3, slack: 1.3 },
-        crank: { L: 1.335, lane: 2.5, speed: 1.5, slack: 1.3 },
+        figure8: { lane: 2.0, speed: 2.3, slack: 1.0 },   // was 1.3: test clock 1.3x faster (owner's request)
+        crank: { L: 1.335, lane: 2.5, speed: 1.5, slack: 1.0 },   // was 1.3: the test clock runs 1.3x faster (owner's request)
         plank: { fall: 2.5, dizzy: 0.7, speed: 1.3 },
         slalom: { gap: 3.4, half: 0.3, speed: 2.0 },
         ebrake: { vmin: 33, vmax: 38, yellow: 13, red: 16.5 },
@@ -18,8 +18,8 @@
       id: '2A', short: '2A', name: 'Class 2A', diff: 'Medium', bike: 'MT-03', cc: '321 cc', color: '#ff9f1a',
       p: {
         slope: { theta: 13, stall: 3.4 },
-        figure8: { lane: 1.8, speed: 2.6, slack: 1.2 },
-        crank: { L: 1.38, lane: 2.3, speed: 1.6, slack: 1.2 },
+        figure8: { lane: 1.8, speed: 2.6, slack: 1.0 },   // was 1.2: test clock 1.2x faster (1.3x would time out a clean line)
+        crank: { L: 1.38, lane: 2.3, speed: 1.6, slack: 0.95 },   // was 1.2: faster test clock, a clean line reads ~5.2 s (owner's request)
         plank: { fall: 2.8, dizzy: 0.8, speed: 1.5 },
         slalom: { gap: 3.0, half: 0.32, speed: 2.45 },
         ebrake: { vmin: 38, vmax: 44, yellow: 16, red: 19 },
@@ -33,8 +33,8 @@
       p: {
         handling: { grip: 8.6, safe: 1.3, lane: 0.75, zone: 0.14 },
         slope: { theta: 15, stall: 4.0 },
-        figure8: { lane: 1.6, speed: 2.9, slack: 1.12 },
-        crank: { L: 1.4, lane: 2.1, speed: 1.8, slack: 1.12 },
+        figure8: { lane: 1.6, speed: 2.9, slack: 0.98 },   // was 1.12: test clock ~1.14x faster (1.3x would time out a clean line)
+        crank: { L: 1.4, lane: 2.1, speed: 1.8, slack: 0.93 },   // was 1.12: faster test clock, a clean line reads ~5.4 s (owner's request)
         plank: { fall: 3.2, dizzy: 1.0, speed: 1.65 },
         slalom: { gap: 2.7, half: 0.36, speed: 2.3 },
         ebrake: { vmin: 45, vmax: 50, yellow: 20, red: 22.5 },

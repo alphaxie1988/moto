@@ -13,6 +13,7 @@
   const U = LR.util, ui = LR.ui;
   const MAP = LR.circuitMap, M = MAP.M;                      // metres per map pixel
   const MW = MAP.w, MH = MAP.h;
+  const CRASH_KMH = 25;   // hitting the grass faster than this is a crash: black-and-white WASTED screen, then back to the menu (owner's request)
   const VMAX = 10,   // fallback top speed (m/s) if a class has no circuit.vmax
     ACC = 3.2, BRAKE = 7.5, DRAG = 0.7, RMIN = 2.6, MAX_YAW = 1.5;
   const THROTTLE_RETURN = 0.7;                                 // released throttle eases back to zero: fraction of full per second
@@ -45,7 +46,7 @@
   }
   const P = {
     bounds: P2(MAP.bounds), grass: MAP.grass.map(P2), islands: MAP.islands.map(P2), buildings: MAP.buildings.map(P2),
-    carve: MAP.carve.map((c) => ({ p: P2(c.d), w: c.w })), dashes: MAP.dashes.map(P2), stops: MAP.stops.map(P2), hatch: [].concat(MAP.hatch).map(P2),
+    carve: MAP.carve.map((c) => ({ p: P2(c.d), w: c.w, e: c.edge ? P2(c.edge) : null })), dashes: MAP.dashes.map(P2), stops: MAP.stops.map(P2), hatch: [].concat(MAP.hatch).map(P2),
     bold: (MAP.bold || []).map(P2), solids: (MAP.solids || []).map(P2),
     bLines: (MAP.buildingLines || []).map(P2), rampLine: MAP.rampLine ? P2(MAP.rampLine) : null,
   };
@@ -61,7 +62,7 @@
     for (const p of P.grass) { x.fillStyle = g; x.fill(p); if (!mask) { x.lineWidth = ol; x.strokeStyle = e; x.stroke(p); } }
     for (const c of P.carve) {
       if (c.w) {
-        if (!mask) { x.lineWidth = c.w + ol * 2; x.strokeStyle = e; x.stroke(c.p); }
+        if (!mask) { x.lineWidth = c.w + ol * 2; x.strokeStyle = e; x.stroke(c.e || c.p); }
         x.lineWidth = c.w; x.strokeStyle = r; x.lineJoin = 'miter'; x.stroke(c.p); x.lineJoin = 'round';
       } else {
         if (!mask) { x.lineWidth = ol * 2; x.strokeStyle = e; x.stroke(c.p); }
@@ -285,6 +286,7 @@
       return;
     }
     if (this.overview) { LR.audio.engineSet(1100, 0.03); return; }
+    if (this.crash) return this.updateCrash(dt);
     s.time += dt;
 
     // controls
@@ -327,10 +329,16 @@
 
     // grass: a hard stop at the edge, like the barriers (owner's request; it used to jump the bike back). +2 in the test, once per touch
     if (!onRoad(s.x, s.y)) {
+      const hitKmh = s.v * 3.6;   // speed as it reached the grass
       if (onRoad(x0, y0)) { s.x = x0; s.y = y0; s.v = 0; s.c = 0; }
       else {   // somehow off the road already: back to where the bike last was on it
         const back = s.safe[0] || { x: START.x, y: START.y, h: START.h };
         s.x = back.x; s.y = back.y; s.h = back.h; s.v = 0; s.c = 0; s.safe = [back];
+      }
+      if (hitKmh > CRASH_KMH) {   // too fast: crash
+        this.crash = { t: 0, kmh: Math.round(hitKmh), spin: (Math.random() < 0.5 ? -1 : 1) * 5 };
+        LR.fx.clear(); LR.audio.engineStop(); LR.audio.bonk(); LR.audio.bad(); LR.vibrate([200, 80, 300]);
+        return;
       }
       if (!this.grassT || s.time - this.grassT > 2) {
         s.grass++; if (s.mode === 'test') s.dem += 2;
@@ -365,6 +373,32 @@
     if (nxt === 'end' && s.left && U.dist(s.x, s.y, START.x, START.y) < 4.5 && Math.abs(s.v) < 1.5) {
       s.finished = true; this.endT = 0; LR.audio.good(); LR.fx.show('FINISHED!', '#ffd84d', 'Back at START');
     }
+  };
+
+  // crash: the bike skids round and falls over, the screen drains to black and white, WASTED, then back to the menu with a warning
+  CircuitScene.prototype.updateCrash = function (dt) {
+    const c = this.crash, s = this.s;
+    c.t += dt;
+    if (c.t < 0.7) { s.h += c.spin * (1 - c.t / 0.7) * dt; this.lean = U.clamp((this.lean || 0) + Math.sign(c.spin) * 3 * dt, -1, 1); }
+    if (c.t > 3.6 && !c.gone) {
+      c.gone = true; this.leave(); LR.fx.clear();
+      LR.app.menu({ warn: `You hit the grass at ${c.kmh} km/h and crashed! Don't ride so fast: slow down below ${CRASH_KMH} km/h.` });
+    }
+  };
+  CircuitScene.prototype.drawCrash = function (ctx) {
+    const W = LR.W, H = LR.H, t = this.crash.t;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, t / 0.8);
+    ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, W, H);   // drain the colour
+    ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+    if (t < 0.9) return;
+    const a = Math.min(1, (t - 0.9) / 0.35), y = H * 0.45, k = 1 + 0.25 * (1 - a);
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, y - 52, W, 112);
+    ctx.save(); ctx.translate(W / 2, y); ctx.scale(k, k); ui.text(ctx, 'WASTED', 0, 0, 58, '#e0342b'); ctx.restore();   // lands with a little zoom
+    ui.plain(ctx, `Too fast! Hit the grass at ${this.crash.kmh} km/h`, W / 2, y + 42, 15, '#fff', 'center', 800);
+    ctx.restore();
   };
 
   CircuitScene.prototype.move = function (dt, lean) {
@@ -406,6 +440,7 @@
     LR.bike.top(ctx, X(s.x), Y(s.y), s.h, sc, { lean: this.lean || 0, steer: U.clamp((this.lean || 0) * 0.5, -0.4, 0.4) });
 
     this.drawHUD(ctx, nxt);
+    if (this.crash) this.drawCrash(ctx);
   };
 
   // whole map fitted to the screen, markers labelled; tap one to jump there
