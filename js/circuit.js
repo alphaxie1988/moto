@@ -143,7 +143,7 @@
   };
   const START_PX = [975, 640];
   let STATIONS = null, START = null, EXITS = null;
-  const NEAR = 3.5;
+  const NEAR = 2.1;   // course hot spot radius, metres (60% of the first 3.5 m; owner's request)
   function init() {
     if (STATIONS) return;
     build();
@@ -339,7 +339,7 @@
     // riding onto a course marker starts it (test: only the next one), after a short moment on it
     this.arrive = atNext && s.v > -0.2 ? this.arrive + dt : 0;
     if (this.arrive > 0.4) return this.launch(atNext);
-    if (nxt === 'end' && s.left && U.dist(s.x, s.y, START.x, START.y) < NEAR + 1 && Math.abs(s.v) < 1.5) {
+    if (nxt === 'end' && s.left && U.dist(s.x, s.y, START.x, START.y) < 4.5 && Math.abs(s.v) < 1.5) {
       s.finished = true; this.endT = 0; LR.audio.good(); LR.fx.show('FINISHED!', '#ffd84d', 'Back at START');
     }
   };
