@@ -46,7 +46,7 @@
     this.camX = this.x - 2; this.camY = this.y + 1;
     const cy = TOPY - LANE / 2 - 0.1, cx = TOP[0][0] - 0.1;
     const by = EXIT[1][1] + LANE / 2 + 0.3;   // under the exit road
-    this.coneSegs = [[cx, cy, TOP[1][0], cy], [cx, cy, cx, TOPY + LANE / 2], [R - 4.3, by, R + 6, by]];
+    this.coneSegs = [[cx, cy, TOP[1][0], cy], [cx, cy, cx, TOPY + LANE / 2], [R - 4.3, by, FINISH_X, by]];   // the exit row stops at the finish line (owner: no cones past it)
     this.cones = ui.coneLine(this.coneSegs, CONE_GAP);
     this.layout();
   }

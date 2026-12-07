@@ -95,7 +95,10 @@
     show(`<div class="screen title-screen">
       <div class="logo"><span>Licence</span><span>Rider!</span></div>
       <div class="sub">Motorcycle Circuit Test</div>
-      <canvas id="titleBike" width="300" height="215"></canvas>
+      <div class="bike-wrap"><canvas id="titleBike" width="300" height="215" title="Tap the rider to pick a helmet colour"></canvas>
+        ${LR.store.get('helmetPicked', false) ? '' : '<button class="paint-bubble" id="paintBubble" aria-label="Pick a helmet colour">🎨</button>'}</div>
+      <div class="helmet-row hidden" id="helmetRow">${LR.bike.HELMETS.map((c) => `<button class="swatch${c === ((LR.settings.helmet === '#2c2f36' ? '#5a606b' : LR.settings.helmet) || '#ffffff') ? ' on' : ''}" data-c="${c}" style="background:${c}" aria-label="Helmet colour"></button>`).join('')}</div>
+      <p class="tiny" id="helmetTip">👆 Tap the rider to pick your helmet colour</p>
       <div class="bubble-row">${coach('happy', 90)}<div class="bubble">Ready for your riding test? Let's go!</div></div>
       <button class="btn big" id="bStart">Start!</button>
       <p class="tiny">Best in portrait. Tilt games use your phone's gyroscope.</p>
@@ -103,6 +106,17 @@
       <p class="tiny disclaimer">The circuit map is modelled on the ComfortDelGro Driving Centre circuit. This app is not affiliated with or endorsed by ComfortDelGro Driving Centre.</p>
     </div>`);
     drawTitleBike(); renderInstall();
+    // tap the rider to open the helmet colours (owner's request)
+    if ($('#paintBubble')) $('#paintBubble').onclick = () => $('#titleBike').onclick();   // the 🎨 bubble by the helmet opens them too
+    $('#titleBike').onclick = () => { LR.audio.init(); LR.audio.tick(); $('#helmetRow').classList.toggle('hidden'); $('#helmetTip').classList.add('hidden'); };
+    document.querySelectorAll('.swatch').forEach((el) => {
+      el.onclick = () => {
+        LR.settings.helmet = el.dataset.c; LR.saveSettings();
+        LR.store.set('helmetPicked', true); if ($('#paintBubble')) $('#paintBubble').remove();   // found it: no more 🎨 bubble LR.audio.tick(); LR.vibrate(20);
+        document.querySelectorAll('.swatch').forEach((s) => s.classList.toggle('on', s === el));
+        drawTitleBike();
+      };
+    });
     $('#bStart').onclick = async () => {
       LR.audio.init(); LR.audio.go();
       await LR.input.requestPermission();
@@ -177,9 +191,9 @@
     const b = best(), lastLic = LR.store.get('lastLicence_' + LR.level, null);
     const gyro = LR.input.hasGyro ? '📱 Gyro ready' : LR.input.permission === 'denied' ? '⚠️ Gyro blocked: drag to tilt' : '🖱️ No gyro: drag or ← → keys';
     show(`<div class="screen menu-screen">
-      <div class="menu-head">${coach('smile', 70)}<div><h1>Choose your test</h1><div class="pill">${gyro}</div></div></div>
+      <div class="pill gyro-pill">${gyro}</div>
       ${opts.warn ? `<div class="warn-box">⚠️ ${opts.warn}</div>` : ''}
-      <div class="cls-row">${chip()}<button class="btn small alt" id="bClass">Change class</button></div>
+      <div class="cls-row"><button class="btn small alt" id="bClass">🔙 Change class</button>${chip()}</div>
       <h2>Practice courses</h2>
       <div class="courses">
         ${LR.order.map((id) => { const g = LR.games[id]; return `<button class="course" data-id="${id}">
@@ -262,7 +276,7 @@
     };
     $('#bCal').onclick = () => {
       const g = I.gamma || 0;
-      if (step === 0) { LR.audio.blip && LR.audio.blip(); return setStep(1); }
+      if (step === 0) { LR.audio.tick(); return setStep(1); }
       if (step === 1) { centre = g; return setStep(2); }
       if (step === 2) {
         if (centre - g < 8) { LR.audio.bonk(); return say('<b>2 of 3.</b> A bit further! Lean the phone to the <b>LEFT</b>, then tap Next.'); }

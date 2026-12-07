@@ -17,6 +17,10 @@
   const BLACK = '#17181c', DARK = '#2c2f36', GREY = '#5b606b', SILVER = '#c3c8d1', GOLD = '#e0a91c';
   const JACKET = '#e8473f', VEST = '#ffe03a', JEANS = '#2b3a63', SKIN = '#ffd2ac';
   const b = (LR.bike = { MODELS });
+  // helmet colours the player picks by tapping the rider on the title screen (owner's request); white is the default
+  b.HELMETS = ['#ffffff', '#ff8fc7', '#ff4d4d', '#ff9a2e', '#ffd84d', '#4fcf6b', '#3a8bff', '#9b6bff', '#5a606b'];   // the last one is dark grey: black hid the outline and visor (owner's request)
+  const helmet = () => { const c = (LR.settings && LR.settings.helmet) || '#ffffff'; return c === '#2c2f36' ? '#5a606b' : c; };   // old black picks show dark grey
+  const stripe = () => (helmet() === '#ffffff' ? BLUE : '#ffffff');   // the stripe stays visible on any shell colour
   b.setModel = function (name) {
     const m = MODELS[name] || MODELS['MT-03'];
     BLUE = m.body; BLUE_D = m.dark; BLUE_L = m.light; KX = m.kx; KY = m.ky; BULK = m.bulk; TYRE = m.tyre; b.model = name; b.BLUE = BLUE;
@@ -149,10 +153,10 @@
     limb(ctx, elbow[0], elbow[1], grip[0], grip[1], 0.1, JACKET);
     circ(ctx, grip[0], grip[1], 0.06, BLACK);
     // helmet
-    circ(ctx, head[0], head[1], 0.17, '#ffffff', BLACK, 0.025);
+    circ(ctx, head[0], head[1], 0.17, helmet(), BLACK, 0.025);
     ctx.beginPath(); ctx.arc(head[0], head[1], 0.17, -0.5, 0.6); ctx.lineTo(head[0] + 0.02, head[1] + 0.02); ctx.closePath();
     ctx.fillStyle = '#28334f'; ctx.fill();
-    limb(ctx, head[0] - 0.16, head[1] - 0.04, head[0] + 0.05, head[1] - 0.15, 0.035, BLUE);
+    limb(ctx, head[0] - 0.16, head[1] - 0.04, head[0] + 0.05, head[1] - 0.15, 0.035, stripe());
   }
 
   /* Top-down view. (x,y) = midpoint between axles, heading = radians (0 = east, y down). */
@@ -188,8 +192,8 @@
       limb(ctx, -0.05, 0.22 + ly, bx, 0.33, 0.09, JACKET);
       ctx.beginPath(); ctx.ellipse(-0.08, ly, 0.17, 0.27, 0, 0, Math.PI * 2); ctx.fillStyle = VEST; ctx.fill();
       ctx.lineWidth = 0.02; ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.stroke();
-      circ(ctx, 0.04, lean * 0.2, 0.15, '#ffffff', BLACK, 0.025);
-      limb(ctx, -0.1, lean * 0.2, 0.18, lean * 0.2, 0.04, BLUE);
+      circ(ctx, 0.04, lean * 0.2, 0.15, helmet(), BLACK, 0.025);
+      limb(ctx, -0.1, lean * 0.2, 0.18, lean * 0.2, 0.04, stripe());
     }
     ctx.restore();
   };
@@ -202,7 +206,7 @@
       LR.ui.rr(ctx, -0.07, -0.6, 0.14, 0.6, 0.06); ctx.fillStyle = BLACK; ctx.fill();
       poly(ctx, [-0.2, -0.95, 0.2, -0.95, 0.12, -0.75, -0.12, -0.75], BLUE);
       LR.ui.rr(ctx, -0.22, -1.45, 0.44, 0.52, 0.16); ctx.fillStyle = VEST; ctx.fill();
-      circ(ctx, 0, -1.6, 0.16, '#fff', BLACK, 0.04);
+      circ(ctx, 0, -1.6, 0.16, helmet(), BLACK, 0.04);
       ctx.restore();
       return;
     }
@@ -253,8 +257,8 @@
     ctx.font = `800 0.16px ${LR.ui.FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#e8222f';
     ctx.fillText('L', 0, -1.325);
     // helmet
-    circ(ctx, 0, -1.72, 0.18, '#ffffff', BLACK, 0.025);
-    limb(ctx, 0, -1.89, 0, -1.56, 0.06, BLUE);
+    circ(ctx, 0, -1.72, 0.18, helmet(), BLACK, 0.025);
+    limb(ctx, 0, -1.89, 0, -1.56, 0.06, stripe());
     ctx.restore();
   };
 })();

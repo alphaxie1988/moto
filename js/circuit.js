@@ -175,6 +175,150 @@
   }
   const inBoxAt = (x, y) => Math.abs(x - J[0]) < BHX && Math.abs(y - J[1]) < BHY;
 
+  /* ---------- tiny life on the map, purely for looks (owner's request): birds on the grass that scatter when you ride
+     close, the instructor waving by the START box, a cat napping in the car park ---------- */
+  const LIFE = { cat: [405, 512], coach: [1024, 586] };   // map px: car park block west of the slopes; on the grass patch east of the START box (owner's request)
+  const BIRD_COLS = ['#8a6a4f', '#6f7b8a', '#a57d5c', '#5d6b52'];
+  let LIFE_CTX = null;
+  function grassSpot(px, py) {   // map px: on the grass inside the wall, clear of the road, buildings and the closed-off area
+    if (!LIFE_CTX) LIFE_CTX = document.createElement('canvas').getContext('2d');
+    if (!LIFE_CTX.isPointInPath(P.bounds, px, py) || inClosed(m(px), m(py))) return false;
+    for (const b of P.buildings) if (LIFE_CTX.isPointInPath(b, px, py)) return false;
+    for (const [dx, dy] of [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]]) if (maskAt(px + dx, py + dy)) return false;
+    return true;
+  }
+  function Life() {
+    this.t = 0; this.birds = []; this.cat = { wake: 0 }; this.wave = 0;
+    for (let i = 0; i < 9; i++) this.flock(null);
+  }
+  // a small flock lands somewhere on the grass (away from the bike, if given)
+  Life.prototype.flock = function (bike) {
+    const [vx0, vy0, vx1, vy1] = MAP.view;
+    for (let k = 0; k < 200; k++) {
+      const px = U.rand(vx0, vx1), py = U.rand(vy0, vy1);
+      if (!grassSpot(px, py) || (bike && U.dist(m(px), m(py), bike.x, bike.y) < 20)) continue;
+      const n = 2 + Math.floor(Math.random() * 3), col = U.pick(BIRD_COLS);
+      for (let i = 0; i < n; i++) {
+        const bx = px + U.rand(-14, 14), by = py + U.rand(-14, 14);
+        if (grassSpot(bx, by)) this.birds.push({ x: m(bx), y: m(by), h: Math.random() * 7, peck: Math.random() * 2, pk: 0, hop: 0, fly: 0, vx: 0, vy: 0, col });
+      }
+      return;
+    }
+  };
+  Life.prototype.update = function (dt, s) {
+    this.t += dt;
+    const moving = Math.abs(s.v) > 1.2;
+    for (const b of this.birds) {
+      if (b.fly > 0) { b.fly += dt; b.x += b.vx * dt; b.y += b.vy * dt; continue; }
+      const d = U.dist(b.x, b.y, s.x, s.y);
+      if ((moving && d < 6) || d < 2.5) {   // too close: take off, away from the bike
+        const a = Math.atan2(b.y - s.y, b.x - s.x) + U.rand(-0.7, 0.7), v = U.rand(4.5, 7);
+        b.fly = 0.001; b.h = a; b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v;
+        continue;
+      }
+      b.pk = Math.max(0, b.pk - dt); b.peck -= dt;
+      if (b.peck < 0) {   // peck at the grass, or hop a little way
+        b.peck = U.rand(0.5, 2.2);
+        if (Math.random() < 0.45) { b.hop = 0.22; b.h += U.rand(-1.3, 1.3); } else b.pk = 0.35;
+      }
+      if (b.hop > 0) {
+        b.hop -= dt;
+        const nx = b.x + Math.cos(b.h) * 1.4 * dt, ny = b.y + Math.sin(b.h) * 1.4 * dt;
+        if (grassSpot(nx / M, ny / M)) { b.x = nx; b.y = ny; } else b.h += Math.PI;
+      }
+    }
+    this.birds = this.birds.filter((b) => b.fly < 2.6);
+    if (this.birds.length < 22 && Math.random() < dt * 0.4) this.flock(s);   // new birds land elsewhere
+    // the cat wakes up when a bike rides close, then dozes off again
+    if (moving && U.dist(s.x, s.y, m(LIFE.cat[0]), m(LIFE.cat[1])) < 6) this.cat.wake = 4;
+    this.cat.wake = Math.max(0, this.cat.wake - dt);
+    this.wave = U.dist(s.x, s.y, m(LIFE.coach[0]), m(LIFE.coach[1])) < 14 ? Math.min(1, this.wave + dt * 3) : Math.max(0, this.wave - dt * 2);
+  };
+  // screen space: X/Y map metres to screen px, sc = px per metre
+  Life.prototype.draw = function (ctx, X, Y, sc, W, H) {
+    const t = this.t, INK = ui.INK, on = (x, y, pad = 60) => x > -pad && x < W + pad && y > -pad && y < H + pad;
+    // birds (seen from above): pecking, hopping, and flapping away
+    for (const b of this.birds) {
+      const gx = X(b.x), gy = Y(b.y);
+      if (!on(gx, gy)) continue;
+      const r = Math.max(5, 0.32 * sc), up = b.fly > 0 ? Math.min(1, b.fly * 1.2) : 0, hop = b.hop > 0 ? Math.sin((b.hop / 0.22) * Math.PI) * 0.35 : 0;
+      ctx.save();
+      ctx.globalAlpha = b.fly > 1.7 ? Math.max(0, 1 - (b.fly - 1.7) / 0.9) : 1;
+      ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(gx, gy, r * (1 - up * 0.4), r * 0.6 * (1 - up * 0.4), 0, 0, 7); ctx.fill();   // shadow stays on the ground
+      ctx.translate(gx - up * r * 2, gy - up * r * 4 - hop * r); ctx.rotate(b.h); const k = 1 + up * 0.7; ctx.scale(k, k);
+      if (b.fly > 0) {   // wings
+        const f = Math.abs(Math.sin(t * 26 + b.x));
+        ctx.fillStyle = b.col; ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
+        for (const sd of [-1, 1]) { ctx.beginPath(); ctx.ellipse(-r * 0.1, sd * r * (0.55 + f * 0.6), r * 0.75, r * (0.2 + f * 0.25), 0, 0, 7); ctx.fill(); ctx.stroke(); }
+      }
+      ctx.fillStyle = b.col; ctx.strokeStyle = INK; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(-r * 0.8, 0); ctx.lineTo(-r * 1.45, -r * 0.35); ctx.lineTo(-r * 1.45, r * 0.35); ctx.closePath(); ctx.fill(); ctx.stroke();   // tail
+      ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.72, 0, 0, 7); ctx.fill(); ctx.stroke();   // body
+      const hx = r * 0.85 + (b.pk > 0 ? Math.sin((b.pk / 0.35) * Math.PI) * r * 0.3 : 0);
+      ctx.beginPath(); ctx.arc(hx, 0, r * 0.5, 0, 7); ctx.fill(); ctx.stroke();   // head
+      ctx.fillStyle = '#ffb02e'; ctx.beginPath(); ctx.moveTo(hx + r * 0.45, -r * 0.16); ctx.lineTo(hx + r * 0.85, 0); ctx.lineTo(hx + r * 0.45, r * 0.16); ctx.closePath(); ctx.fill();   // beak
+      ctx.fillStyle = INK; for (const sd of [-1, 1]) { ctx.beginPath(); ctx.arc(hx + r * 0.15, sd * r * 0.24, Math.max(0.9, r * 0.1), 0, 7); ctx.fill(); }   // eyes
+      ctx.restore();
+    }
+    // the cat, curled up asleep (or awake with a "!" when a bike rides by)
+    const cx = X(m(LIFE.cat[0])), cy = Y(m(LIFE.cat[1]));
+    if (on(cx, cy)) {
+      const r = Math.max(10, 0.55 * sc), awake = this.cat.wake > 0, br = awake ? 1 : 1 + Math.sin(t * 2.2) * 0.04;
+      ctx.save(); ctx.translate(cx, cy);
+      ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(2, 3, r * 1.15, r * 0.95, 0, 0, 7); ctx.fill();
+      ctx.lineWidth = 1.6; ctx.strokeStyle = INK; ctx.fillStyle = '#f4a24a';
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.18, 0.2 * Math.PI, 0.95 * Math.PI); ctx.lineWidth = r * 0.34; ctx.strokeStyle = '#e08a2e'; ctx.stroke();   // tail curled round
+      ctx.lineWidth = 1.6; ctx.strokeStyle = INK;
+      ctx.beginPath(); ctx.ellipse(0, 0, r * br, r * 0.85 * br, 0, 0, 7); ctx.fill(); ctx.stroke();   // body, breathing
+      ctx.strokeStyle = '#d97a22'; ctx.lineWidth = 1.5; for (const a of [-0.5, 0, 0.5]) { ctx.beginPath(); ctx.arc(0, 0, r * 0.62, a - 0.25 - Math.PI / 2, a + 0.25 - Math.PI / 2); ctx.stroke(); }   // stripes
+      const hx = -r * 0.62, hy = r * 0.35, hr = r * 0.52;
+      ctx.fillStyle = '#f4a24a'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+      for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(hx + sd * hr * 0.75, hy - hr * 0.35); ctx.lineTo(hx + sd * hr * 0.55, hy - hr * (awake ? 1.35 : 1.15)); ctx.lineTo(hx + sd * hr * 0.1, hy - hr * 0.75); ctx.closePath(); ctx.fill(); ctx.stroke(); }   // ears
+      ctx.beginPath(); ctx.arc(hx, hy, hr, 0, 7); ctx.fill(); ctx.stroke();   // head
+      ctx.strokeStyle = INK; ctx.fillStyle = INK; ctx.lineWidth = 1.3;
+      for (const sd of [-1, 1]) {
+        if (awake) { ctx.beginPath(); ctx.arc(hx + sd * hr * 0.38, hy - hr * 0.05, Math.max(1.3, hr * 0.13), 0, 7); ctx.fill(); }
+        else { ctx.beginPath(); ctx.arc(hx + sd * hr * 0.38, hy - hr * 0.1, hr * 0.17, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }   // sleepy eyes
+      }
+      ctx.fillStyle = '#ff8fa3'; ctx.beginPath(); ctx.arc(hx, hy + hr * 0.25, Math.max(1.2, hr * 0.11), 0, 7); ctx.fill();   // nose
+      ctx.restore();
+      if (awake) ui.text(ctx, '!', cx - r * 0.6, cy - r * 1.6 - Math.min(1, (4 - this.cat.wake) * 4) * 4, 18, '#ffd84d');
+      else for (let i = 0; i < 3; i++) {   // z z z drifting up
+        const p = (t * 0.45 + i / 3) % 1;
+        ctx.save(); ctx.globalAlpha = Math.sin(p * Math.PI);
+        ui.text(ctx, 'z', cx + r * 0.4 + p * r * 1.2, cy - r * 0.8 - p * r * 2.4, 11 + p * 6, '#fff');
+        ctx.restore();
+      }
+    }
+    // the instructor by the START box (front view, like the coach), waving when you ride near
+    const ix = X(m(LIFE.coach[0])), iy = Y(m(LIFE.coach[1]));
+    if (on(ix, iy)) {
+      const u = Math.max(0.7, sc / 22), w = this.wave, swing = Math.sin(t * 9) * 0.5;
+      ctx.save(); ctx.translate(ix, iy); ctx.scale(u, u);
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(0, 2, 11, 4, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#2a3550'; ctx.fillRect(-6, -9, 5, 10); ctx.fillRect(1, -9, 5, 10); ctx.strokeRect(-6, -9, 5, 10); ctx.strokeRect(1, -9, 5, 10);   // legs
+      const arm = (sx, ang) => { ctx.save(); ctx.translate(sx, -20); ctx.rotate(ang); ctx.fillStyle = '#2f6fe0'; ctx.beginPath(); ctx.moveTo(-2.5, 0); ctx.lineTo(2.5, 0); ctx.lineTo(2.5, 11); ctx.lineTo(-2.5, 11); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#f2c79b'; ctx.beginPath(); ctx.arc(0, 12.5, 3, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); };
+      arm(-8, 0.25);                                                   // left arm at the side
+      arm(8, -0.25 - w * (2.2 + swing));                               // right arm: up and waving when you're near
+      ui.rr(ctx, -9, -25, 18, 17, 5); ctx.fillStyle = '#2f6fe0'; ctx.fill(); ctx.stroke();   // shirt
+      ctx.fillStyle = '#f2c79b'; ctx.beginPath(); ctx.arc(0, -33, 9, 0, 7); ctx.fill(); ctx.stroke();   // head
+      ctx.fillStyle = '#e8473f'; ctx.beginPath(); ctx.arc(0, -35, 9.4, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();   // red cap, like the coach
+      ctx.beginPath(); ctx.ellipse(6, -35, 6, 2.2, 0, 0, 7); ctx.fill(); ctx.stroke();   // peak
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(-3, -31, 1.3, 0, 7); ctx.arc(3, -31, 1.3, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -28.5, 2.4, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();   // smile
+      ctx.restore();
+      if (w > 0.6) {   // speech bubble
+        ctx.save(); ctx.globalAlpha = (w - 0.6) / 0.4;
+        let bx = ix + 16 * u; const by = iy - 62 * u;
+        if (bx + 84 > W - 6) bx = ix - 16 * u - 80;   // no room on the right: put it on the left
+        ui.rr(ctx, bx - 4, by - 13, 84, 24, 10); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke();
+        ui.plain(ctx, 'Ride safe!', bx + 38, by - 1, 13, INK, 'center', 800);
+        ctx.restore();
+      }
+    }
+  };
+
   /* ---------- state that survives trips into the courses ---------- */
   const C = (LR.circuit = {
     state: null,
@@ -205,6 +349,7 @@
       overview: !!C.preview && this.s.mode === 'free' });
     this.s.safe = [{ x: this.s.x, y: this.s.y, h: this.s.h }];
     this.hold = this.markerAt();   // back from a course on its marker: no auto start until you ride off it
+    this.life = new Life();
     this.resize();
     LR.input.tiltMode = true; LR.input.calibrate();
     LR.input.dragIgnore = (p) => this.onControl(p.sx, p.sy);
@@ -242,7 +387,7 @@
 
   CircuitScene.prototype.pointer = function (type, p) {
     const t = this.track, s = this.s;
-    if (type === 'down' && s.mode === 'free' && inRect(this.mapBtn, p.x, p.y, 6)) { this.overview = !this.overview; LR.audio.blip && LR.audio.blip(); return; }
+    if (type === 'down' && s.mode === 'free' && inRect(this.mapBtn, p.x, p.y, 6)) { this.overview = !this.overview; LR.audio.tick(); return; }
     if (this.overview) { if (type === 'down') this.overviewTap(p.x, p.y); return; }
     if (type === 'down' && p.x > t.x - 50 && p.y > t.y1 - 40 && p.y < t.y0 + 30) this.ptrT = p.id;
     if ((type === 'up' || type === 'cancel') && p.id === this.ptrT) this.ptrT = null;
@@ -278,6 +423,7 @@
   CircuitScene.prototype.update = function (dt) {
     const s = this.s, I = LR.input;
     LR.fx.update(dt);
+    this.life.update(dt, this.s);
     this.msgT -= dt;
     s.lightT += dt;
     if (s.finished) {
@@ -419,6 +565,7 @@
     ctx.save(); ctx.translate(W / 2 - camX * sc, H * 0.52 - camY * sc); ctx.scale(sc * M, sc * M);
     drawWorld(ctx, s, 1 / (sc * M));
     ctx.restore();
+    this.life.draw(ctx, X, Y, sc, W, H);
 
     // markers + labels (screen space so text stays readable)
     const nxt = C.next();

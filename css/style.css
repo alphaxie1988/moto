@@ -42,7 +42,14 @@ h2 { margin: 6px 0 0; font-size: 20px; }
   -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; text-shadow: 0 6px 0 var(--ink); letter-spacing: 1px; }
 .logo span + span { color: #fff; }
 .sub { background: var(--blue); color: #fff; border: 3px solid var(--ink); border-radius: 12px; padding: 2px 14px; font-weight: 800; transform: rotate(2deg); }
-#titleBike { width: 300px; height: 215px; margin-top: -6px; animation: bob 1.2s ease-in-out infinite; }
+#titleBike { width: 300px; height: 215px; display: block; }
+.bike-wrap { position: relative; width: 300px; height: 215px; margin-top: -6px; animation: bob 1.2s ease-in-out infinite; }
+/* 🎨 speech bubble pointing at the helmet, until the player picks a colour once (owner's request) */
+.paint-bubble { position: absolute; left: 176px; top: -8px; width: 46px; height: 40px; padding: 0; font-size: 22px; line-height: 1;
+  background: #fff; border: 3px solid var(--ink); border-radius: 14px; cursor: pointer; animation: paintHop .9s ease-in-out infinite; transform-origin: 0 100%; }
+.paint-bubble::after { content: ''; position: absolute; left: 4px; bottom: -11px; border: 6px solid transparent; border-top: 9px solid var(--ink); border-left: 2px solid transparent; transform: skewX(25deg); }
+.paint-bubble::before { content: ''; position: absolute; left: 6px; bottom: -6px; border: 4px solid transparent; border-top: 6px solid #fff; border-left: 1px solid transparent; transform: skewX(25deg); z-index: 1; }
+@keyframes paintHop { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-7px) rotate(4deg); } }
 @keyframes bob { 50% { transform: translateY(-5px) rotate(-1deg); } }
 
 .bubble-row { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 380px; }
@@ -142,6 +149,12 @@ h2 { margin: 6px 0 0; font-size: 20px; }
 
 /* licence classes */
 .tiny.left { text-align: left; }
+#titleBike { cursor: pointer; }
+.helmet-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: -4px 0 4px; }
+.helmet-row.hidden, #helmetTip.hidden { display: none; }
+.swatch { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--ink); padding: 0; cursor: pointer; box-shadow: 0 3px 0 var(--ink); }
+.swatch.on { outline: 4px solid #fff; outline-offset: 0; transform: translateY(-2px) scale(1.08); }
+.gyro-pill { font-size: 13px; padding: 1px 12px; }
 .warn-box { width: 100%; box-sizing: border-box; background: #ffe1dc; border: 3px solid #e0342b; border-radius: 16px; padding: 8px 12px; font-weight: 800; font-size: 15px; color: #8a1c14; text-align: center; }
 .cls-row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .cls-chip { display: inline-block; color: #fff; font-weight: 800; font-size: 15px; padding: 2px 12px; border: 3px solid var(--ink); border-radius: 999px;

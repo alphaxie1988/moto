@@ -32,7 +32,26 @@
   LR.settings = Object.assign({ sound: true, haptics: true, tiltGain: 1 }, LR.store.get('settings', {}));
   LR.saveSettings = () => LR.store.set('settings', LR.settings);
 
-  LR.vibrate = (p) => { try { if (LR.settings.haptics && navigator.vibrate) navigator.vibrate(p); } catch (e) { /* unsupported */ } };
+  // Buzz. iPhone Safari has no navigator.vibrate, but toggling a hidden switch (<input type="checkbox" switch>) gives a
+  // haptic tick on iOS 18+, so there each buzz of a pattern becomes one tick. Best effort: iOS may skip ticks outside a tap.
+  let hapLabel = null;
+  const iosTick = () => {
+    if (!hapLabel) {
+      const inp = document.createElement('input'), lab = document.createElement('label');
+      inp.type = 'checkbox'; inp.setAttribute('switch', ''); inp.id = 'lr-haptic'; lab.htmlFor = 'lr-haptic';
+      for (const el of [inp, lab]) el.style.cssText = 'position:fixed;left:-200px;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+      document.body.append(inp, lab); hapLabel = lab;
+    }
+    hapLabel.click();
+  };
+  LR.vibrate = (p) => {
+    if (!LR.settings.haptics) return;
+    try {
+      if (navigator.vibrate) { navigator.vibrate(p); return; }
+      let t = 0;
+      (Array.isArray(p) ? p : [p]).forEach((d, i) => { if (i % 2 === 0) (t ? setTimeout(iosTick, t) : iosTick()); t += d; });
+    } catch (e) { /* unsupported */ }
+  };
 
   let canvas, ctx, last = 0;
 

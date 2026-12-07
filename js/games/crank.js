@@ -32,7 +32,7 @@
     this.rects.push({ x0: -20, y0: YT - 30, x1: 20, y1: YT + LANE / 2 }); // top apron: edge line only along its south edge
     const topY = YT - LANE / 2 - 0.1;
     this.coneSegs = [[-14, CONE_Y, CONE_X, CONE_Y], [CONE_X, -LANE / 2 + 0.35, CONE_X, CONE_Y],
-      [3.5 - LANE / 2, topY, X2 + 8, topY]];
+      [FINISH_X, topY, X2 + 8, topY]];   // the top row starts at the finish line (owner: no cones past it)
     this.cones = ui.coneLine(this.coneSegs, CONE_GAP);
     for (const [[ax, ay], [bx, by]] of segs) {
       this.rects.push({ x0: Math.min(ax, bx) - LANE / 2, y0: Math.min(ay, by) - LANE / 2, x1: Math.max(ax, bx) + LANE / 2, y1: Math.max(ay, by) + LANE / 2 });
