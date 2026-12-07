@@ -74,12 +74,14 @@
     if (!str) return;
     ctx.save();
     ctx.font = `800 18px ${FONT}`;
-    const w = Math.min(maxW || LR.W - 40, ctx.measureText(str).width + 32);
+    const mw = maxW || LR.W - 40, tw = ctx.measureText(str).width;
+    const size = Math.max(12, Math.min(18, (18 * (mw - 24)) / tw));   // shrink long text to fit the pill
+    const w = Math.min(mw, (tw * size) / 18 + 32);
     const h = 40;
     ui.rr(ctx, x - w / 2, y - h / 2, w, h, 20);
     ctx.fillStyle = '#fff'; ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
-    ui.plain(ctx, str, x, y + 1, 18, INK, 'center', 800);
+    ui.plain(ctx, str, x, y + 1, size, INK, 'center', 800);
     ctx.restore();
   };
 

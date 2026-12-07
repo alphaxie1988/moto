@@ -2,7 +2,7 @@
    The layout follows the owner's high-resolution plan of the test circuit, hand-built from clean shapes in
    js/circuit-map.js (plan pixels, MAP.M metres each). Plank, Pylon Slalom, E-brake and Bumpy are placed where the
    owner's first reference map shows them. The yellow-box junction in the middle has a traffic light.
-   Tilt to steer, GAS slider + BRAKE button like the Slope, and hold PUSH to walk the bike backwards (owner's request).
+   Tilt to steer, THROTTLE slider + BRAKE button like the Slope, and hold PUSH to walk the bike backwards (owner's request).
    Modes: 'free' = ride anywhere; riding onto a marker starts that course (owner's request). A finished course puts
                    you at its exit (EXIT_PX); after a whole-map jump onto a marker you sit on it: tap ▶ to play or ride off. The 🗺 button shows the whole map;
                    tap a marker or a road there to jump to it. ?mapview opens this straight from the URL, for testing.
@@ -214,7 +214,7 @@
     this.sc = Math.max(13, Math.min(22, W / 22)) * 1.05;     // screen px per metre (owner asked for 5% closer)
     const r = Math.min(52, W * 0.13);
     this.bb = { x: 18 + r, y: H - 24 - r, r };                // BRAKE (left thumb)
-    this.track = { x: W - 44, y0: H - 40, y1: Math.max(LR.safeTop + 250, H - 40 - 230) };   // GAS (right thumb)
+    this.track = { x: W - 44, y0: H - 40, y1: Math.max(LR.safeTop + 250, H - 40 - 230) };   // THROTTLE (right thumb)
     const [vx0, vy0, vx1, vy1] = MAP.view;
     this.mini = { w: Math.min(140, W * 0.36), x: 0, y: LR.safeTop + 62 };
     this.mini.h = (this.mini.w * (vy1 - vy0)) / (vx1 - vx0); this.mini.x = W - this.mini.w - 10;
@@ -297,7 +297,7 @@
     if (I.keys.has('ArrowUp') || I.keys.has('w')) s.c = Math.min(1, s.c + 0.8 * dt);
     if (I.keys.has('ArrowDown') || I.keys.has('s')) s.c = Math.max(0, s.c - 1.6 * dt);
 
-    // speed: GAS sets the target speed, BRAKE slows hard, otherwise engine braking/drag
+    // speed: THROTTLE sets the target speed, BRAKE slows hard, otherwise engine braking/drag
     const target = s.c * VMAX;
     if (push) { s.c = 0; s.v = s.v > 0.05 ? Math.max(0, s.v - BRAKE * dt) : U.approach(s.v, -PUSH_V, 2 * dt); }   // stop, then walk it back
     else if (s.v < 0) s.v = Math.min(0, s.v + 3 * dt);                                                              // let go: it stops
@@ -622,7 +622,7 @@
 
     this.drawMapBtn(ctx, '🗺 Whole map');
 
-    // controls: PUSH (walk it back), BRAKE (left) and GAS slider (right)
+    // controls: PUSH (walk it back), BRAKE (left) and THROTTLE slider (right)
     const pb = this.pb;
     ui.rr(ctx, pb.x, pb.y, pb.w, pb.h, 18); ctx.fillStyle = this.pushOn ? '#5b6472' : '#8792a2'; ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = ui.INK; ctx.stroke();
@@ -635,7 +635,7 @@
     ui.rr(ctx, t.x - 13, t.y1, 26, th, 13); ctx.fillStyle = 'rgba(255,248,231,0.85)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = ui.INK; ctx.stroke();
     if (t.y0 - ky - 4 > 4) { ui.rr(ctx, t.x - 9, ky, 18, t.y0 - ky - 4, 9); ctx.fillStyle = '#3fbf5f'; ctx.fill(); }
     ctx.beginPath(); ctx.arc(t.x, ky, 19, 0, 7); ctx.fillStyle = '#ffd84d'; ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
-    ui.plain(ctx, 'GAS', t.x, t.y1 - 16, 13, '#fff', 'center', 800);
+    ui.plain(ctx, 'THROTTLE', t.x, t.y1 - 16, 13, '#fff', 'center', 800);
 
     // ▶ play button (free ride, stopped on a marker)
     this.playBtn = null;
@@ -648,7 +648,7 @@
     }
     const hint = this.msgT > 0 ? this.msg
       : s.finished ? '' : s.v < -0.05 ? 'Pushing the bike back'
-      : s.v < 0.2 && s.c < 0.05 && !this.play ? 'GAS ▲ · tilt to steer'
+      : s.v < 0.2 && s.c < 0.05 && !this.play ? 'THROTTLE ▲ · tilt to steer'
       : s.mode === 'free' && !this.play && s.v > 0.5 ? 'Ride onto a marker to play' : '';
     const l = this.bb.x + this.bb.r + 6, rgt = this.track.x - 30;
     if (hint) ui.hint(ctx, hint, (l + rgt) / 2, H - 50, rgt - l);
