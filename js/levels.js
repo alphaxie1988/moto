@@ -73,6 +73,9 @@
       return i <= 0 || prog.cleared(LR.levelOrder[i - 1]);
     },
     allPerfect: () => LR.levelOrder.every((lv) => prog.perfect(lv)),
+    maxAll: () => LR.levelOrder.reduce((s, lv) => s + prog.max(lv), 0),   // stars across all classes
+    allPassed: () => LR.levelOrder.every((lv) => prog.passed(lv)),
+    licenceEarned: () => prog.allPerfect() || prog.allPassed(),   // the licence card: ★★★ on every course, or every class's TP Test passed (owner's request)
     next: (lv) => LR.levelOrder[LR.levelOrder.indexOf(lv) + 1],
     // wipe stars, passed tests, unlocks and last results (keeps sound/buzz settings and the licence name)
     reset() {

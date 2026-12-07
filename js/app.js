@@ -143,7 +143,8 @@
     show(`<div class="screen class-screen">
       <div class="menu-head">${coach('smile', 70)}<div><h1>Pick your licence</h1><p class="tiny left">Pass the licence test, or get ★★★ on every course, to unlock the next class.</p></div>
         <button class="gear" id="bGear" aria-label="Settings"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.500 7.500 0 0 0-1.700-1l-.4-2.500h-4l-.4 2.500a7.500 7.500 0 0 0-1.700 1l-2.400-1-2 3.400 2 1.600a7.600 7.600 0 0 0 0 2l-2 1.600 2 3.400 2.400-1a7.500 7.500 0 0 0 1.700 1l.4 2.500h4l.4-2.500a7.500 7.500 0 0 0 1.700-1l2.400 1 2-3.400zM12 15.500a3.500 3.500 0 1 1 0-7 3.500 3.500 0 0 1 0 7z"/></svg></button></div>
-      ${P.allPerfect() ? '<button class="btn big green" id="bGrand">🪪 My riding licence</button>' : ''}
+      ${P.licenceEarned() ? '<button class="btn big green" id="bGrand">🪪 My riding licence</button>' : ''}
+      ${P.allPerfect() ? '' : `<p class="gold-tip">🏆 ${P.licenceEarned() ? 'Turn your licence gold: get' : 'Pass all 3 TP Tests to earn your licence. Get'} <b>★ ${P.maxAll()} / ${P.maxAll()}</b> on every course for a special <b>golden licence</b>! <span>(You have ★ ${LR.levelOrder.reduce((t, lv) => t + P.total(lv), 0)})</span></p>`}
       ${LR.levelOrder.map((id, i) => {
         const lv = LR.levels[id], open = P.unlocked(id), prev = LR.levelOrder[i - 1];
         return `<button class="lvl ${open ? '' : 'locked'} ${id === LR.level ? 'cur' : ''}" data-lv="${id}" ${open ? '' : 'aria-disabled="true"'}>
@@ -337,9 +338,9 @@
     const g = LR.games[id];
     LR.input.tiltMode = false; quitBtn(false);
     app.results[id] = res;
-    const nxt = LR.progress.next(LR.level), wasOpen = nxt && LR.progress.unlocked(nxt), wasAll = LR.progress.allPerfect();
+    const nxt = LR.progress.next(LR.level), wasOpen = nxt && LR.progress.unlocked(nxt), wasAll = LR.progress.licenceEarned();
     LR.progress.record(LR.level, id, res.stars);
-    const grand = !wasAll && LR.progress.allPerfect();
+    const grand = !wasAll && LR.progress.licenceEarned();
     if (grand) setTimeout(() => LR.audio.fanfare(), 1100);
     const unlocked = nxt && !wasOpen && LR.progress.unlocked(nxt) ? LR.levels[nxt] : null;
     if (unlocked) setTimeout(() => LR.audio.fanfare(), 1100);
@@ -352,7 +353,7 @@
         <table class="stats">${res.stats.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}
           <tr class="dem"><td>Demerit points</td><td>${res.demerits}${res.fail ? ' · <b class="bad">FAIL</b>' : ''}</td></tr></table>
         ${unlocked ? `<div class="unlock">🔓 <b>${unlocked.name} unlocked!</b><span>You can now ride the ${unlocked.bike}. Pick it from “Change class”.</span></div>` : ''}
-        ${grand ? `<div class="unlock">🏆 <b>All 3 classes: ★ 63 / 63!</b><span>You've earned your riding licence!</span>
+        ${grand ? `<div class="unlock">🏆 <b>All 3 classes: ★ ${LR.progress.maxAll()} / ${LR.progress.maxAll()}!</b><span>You've earned your riding licence!</span>
           <button class="btn big green" id="bGrand">🪪 Collect licence</button></div>` : ''}
         ${app.mode === 'maptest' ? '<button class="btn big green" id="bToMap">🗺️ Back to the map</button>'
           : app.mode === 'mapfree' ? '<button class="btn big" id="bRetry">↻ Try again</button><button class="btn small alt" id="bToMap">🗺️ Back to the map</button>'
@@ -379,8 +380,9 @@
     const pass = !fails.length && dem <= 18;
     LR.store.set('lastLicence_' + LR.level, { pass, demerits: dem, stars });
     const lv = LR.lvl();
-    const nxt = LR.progress.next(LR.level), wasOpen = nxt && LR.progress.unlocked(nxt);
+    const nxt = LR.progress.next(LR.level), wasOpen = nxt && LR.progress.unlocked(nxt), wasAll = LR.progress.licenceEarned();
     if (pass) LR.progress.markPassed(LR.level);
+    const grand = !wasAll && LR.progress.licenceEarned();   // passing the last of the three TP Tests earns the licence card
     const unlocked = nxt && !wasOpen && LR.progress.unlocked(nxt) ? LR.levels[nxt] : null;
     pass ? LR.audio.fanfare() : LR.audio.sad();
     const today = new Date().toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
@@ -403,15 +405,18 @@
         ? 'Congratulations! You passed! Ride safe out there! 🎉'
         : fails.length ? `Immediate fail: ${fails.map((f) => (f.r.reason && f.id === 'circuit' ? f.r.reason : f.g.title)).join(', ')}. Practise and come back!` : 'Over 18 demerit points. So close! Try again!'}</div></div>
       ${unlocked ? `<div class="unlock">🔓 <b>${unlocked.name} unlocked!</b><span>You can now ride the ${unlocked.bike}. Pick it from “Change class”.</span></div>` : ''}
+      ${grand ? `<div class="unlock">🏆 <b>All 3 TP Tests passed!</b><span>You've earned your riding licence! Get ★ ${LR.progress.maxAll()} / ${LR.progress.maxAll()} for a golden one.</span>
+        <button class="btn big green" id="bGrand">🪪 Collect licence</button></div>` : ''}
       <p class="tiny">Game rules: pass with 18 demerit points or fewer and no immediate-fail mistakes. Just for fun, not the official scoring.</p>
       <button class="btn big" id="bAgain">↻ Retake test</button>
       <button class="btn small alt" id="bMenu">Menu</button>
     </div>`);
     $('#bAgain').onclick = () => app.mapStart('test');
+    if (grand) $('#bGrand').onclick = () => { LR.audio.good(); app.grandLicence(() => app.menu()); };
     $('#bMenu').onclick = () => app.menu();
   };
 
-  /* ---------- cartoon licence card: earned with ★★★ on every course of all 3 classes ---------- */
+  /* ---------- cartoon licence card: earned with ★★★ on every course of all 3 classes, or by passing all 3 TP Tests ---------- */
   function riderFace() {
     return `<svg viewBox="0 0 100 120" aria-hidden="true"><g stroke="#3a2a1a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
       <path d="M14 120 Q16 92 50 90 Q84 92 86 120 Z" fill="#2649c7"/>
@@ -447,9 +452,10 @@
     const name = () => (LR.store.get('riderName', '') || 'SUPER RIDER');
     const classes = LR.levelOrder.map((id) => { const lv = LR.levels[id]; return `<span style="background:${lv.color}">${lv.short}</span>`; }).join('');
     LR.audio.fanfare();
+    const perfect = LR.progress.allPerfect(), maxStars = LR.progress.maxAll();
     show(`<div class="screen grand-screen">
-      <h1 class="lic-h">You did it! ★ 63 / 63</h1>
-      <div class="gl-card">
+      <h1 class="lic-h">${perfect ? `Golden licence! ★ ${maxStars} / ${maxStars}` : 'You did it! All 3 tests passed'}</h1>
+      <div class="gl-card${perfect ? ' gold' : ''}">
         ${moonStars()}
         <div class="gl-head"><b>REPUBLIC OF SINGAPORE</b><i>DRIVING LICENCE</i></div>
         <div class="gl-body">
@@ -462,11 +468,11 @@
           </div>
         </div>
         <div class="gl-bar">${barcode(no.replace(/\D/g, '') | 0)}<em>LICENCE RIDER GAME · NOT A REAL LICENCE</em></div>
-        <div class="gl-stamp">★★★ PERFECT</div>
+        <div class="gl-stamp">${perfect ? '★★★ GOLD' : 'PASSED'}</div>
       </div>
       <label class="gl-name">Name on your licence
         <input id="glInput" maxlength="16" autocomplete="off" spellcheck="false" placeholder="SUPER RIDER"></label>
-      <div class="bubble-row">${coach('happy', 70)}<div class="bubble">Perfect on every course, every bike! Ride safe out there! 🎉</div></div>
+      <div class="bubble-row">${coach('happy', 70)}<div class="bubble">${perfect ? 'Perfect on every course, every bike! That earns the golden licence!' : `You passed the TP Test on every bike! Get ★ ${maxStars} / ${maxStars} for the golden licence.`} Ride safe out there! 🎉</div></div>
       <button class="btn big" id="bDone">${back ? 'Continue ▶' : 'Back'}</button>
     </div>`);
     const nm = $('#glName'), inp = $('#glInput');
