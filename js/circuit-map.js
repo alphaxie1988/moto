@@ -110,7 +110,7 @@ LR.circuitMap = {
   bold: ['M357,744 Q312,740 312,690 L312,430 C312,262 435.7,141 720,141 L1320,141'],
   // thin solid lines: inner edge of the loop (service road beyond it), centre lines of the middle roads
   solids: [
-    'M1075,718 L380,718 Q357,716 357,690 L357,440 C357,294.7 446.3,182 760,182 L1405,182 Q1432,182 1432,210 L1432,372',
+    'M1030,718 L380,718 Q357,716 357,690 L357,440 C357,294.7 446.3,182 760,182 L1405,182 Q1432,182 1432,210 L1432,372',
     'M382,458 L382,418 L808,413', 'M904,413 L1405,413',
     'M1370,412 L1190,592', 'M1100,682 Q1064,718 1030,718', 'M1165,617 L1100,682',   // diagonal road: solid line between the north-east lane and the two south-west lanes, curving into the bottom road
     'M920,237 L901,237 L901,259', 'M1378,244 L1398,244 L1398,226',   // L-shaped end lines by the zig-zag block
@@ -123,7 +123,8 @@ LR.circuitMap = {
     'M1406,372 L1406,412',   // east end of the middle road
     'M1190,592 L1225,627', 'M1146,599 L1165,617',   // diagonal road, either side of the zebra
     'M808,374 L808,413', 'M904,413 L904,452', 'M822,456 L856,456', 'M856,363 L898,363', 'M857,691 L903,691',
-    'M907.5,523 L907.5,546', 'M907.5,605 L907.5,628'],   // across the START area's two openings onto the north-south road (owner's request)
+    'M907.5,523 L907.5,546', 'M907.5,605 L907.5,628',   // across the START area's two openings onto the north-south road (owner's request)
+    'M808,205 L854,205'],   // northbound lanes beside the hatched island, where they meet the top road (owner's request)
   box: [812, 367, 900, 452],
   // floor arrows [x, y, heading in degrees (0 = east, 90 = south), type]; all one size (ARROW in js/circuit.js), sized to fit the narrowest lane
   // type: S straight, L / R turn, SL / SR straight + turn, LR fork (left or right), SLR all three
@@ -146,6 +147,7 @@ LR.circuitMap = {
     [1298, 465, -45, 'LR'],   // diagonal road, north-east lane beside the Crank block
     [1110, 690, 135, 'S'], [1146, 690, 135, 'S'],   // diagonal road, south-west lanes before the bottom road
     [1390, 384, 0, 'L'], [1390, 401, 0, 'R'],   // east end of the middle road: left lane left only, right lane right only
+    [820, 226, -90, 'L'], [843.5, 226, -90, 'R'],   // northbound lanes before the top road's stop line: left lane left only, right lane right only (owner's request)
     [888, 662, 90, 'L'], [867, 662, 90, 'R'],   // southbound road after the START area's openings: left lane left only, right lane right only (owner's request)
     // bottom road between the north-south road and the diagonal (owner's first map): eastbound above the solid line, westbound below it
     [760, 706, 0, 'SLR'], [960, 706, 0, 'SL'], [1035, 706, 0, 'S'],

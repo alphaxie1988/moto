@@ -11,6 +11,7 @@
         plank: { fall: 2.5, dizzy: 0.7, speed: 1.3 },
         slalom: { gap: 3.4, half: 0.3, speed: 2.0 },
         ebrake: { vmin: 33, vmax: 38, yellow: 13, red: 16.5 },
+        circuit: { vmax: 38 },   // Circuit Map top speed at full throttle, km/h (owner's request)
       },
     },
     '2A': {
@@ -22,6 +23,7 @@
         plank: { fall: 2.8, dizzy: 0.8, speed: 1.5 },
         slalom: { gap: 3.0, half: 0.32, speed: 2.45 },
         ebrake: { vmin: 38, vmax: 44, yellow: 16, red: 19 },
+        circuit: { vmax: 44 },   // Circuit Map top speed at full throttle, km/h (owner's request)
         bumpy: { rim: 16, bump: 1.0, kick: 0.4 },
       },
     },
@@ -36,6 +38,7 @@
         plank: { fall: 3.2, dizzy: 1.0, speed: 1.65 },
         slalom: { gap: 2.7, half: 0.36, speed: 2.3 },
         ebrake: { vmin: 45, vmax: 50, yellow: 20, red: 22.5 },
+        circuit: { vmax: 50 },   // Circuit Map top speed at full throttle, km/h (owner's request)
         bumpy: { rim: 15, bump: 1.1, kick: 0.45 },
       },
     },

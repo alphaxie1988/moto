@@ -13,7 +13,8 @@
   const U = LR.util, ui = LR.ui;
   const MAP = LR.circuitMap, M = MAP.M;                      // metres per map pixel
   const MW = MAP.w, MH = MAP.h;
-  const VMAX = 10, ACC = 3.2, BRAKE = 7.5, DRAG = 0.7, RMIN = 2.6, MAX_YAW = 1.5;
+  const VMAX = 10,   // fallback top speed (m/s) if a class has no circuit.vmax
+    ACC = 3.2, BRAKE = 7.5, DRAG = 0.7, RMIN = 2.6, MAX_YAW = 1.5;
   const THROTTLE_RETURN = 0.7;                                 // released throttle eases back to zero: fraction of full per second
   const PUSH_V = 0.9;                                          // walking the bike backwards, m/s
   const K = 0.1 / M;                                           // drawing sizes below are in px at 0.1 m/px
@@ -149,7 +150,7 @@
     ebrake: [1185, 129, 0],          // 3pm, 50 m east along the outer lane, heading east
     bumpy: [1340, 129, 0],           // 3pm, 10 m east, heading east
   };
-  const START_PX = [975, 640];
+  const START_PX = [975, 590];   // 5 m further north than first placed (owner's request)
   let STATIONS = null, START = null, EXITS = null;
   const NEAR = 2.1;   // course hot spot radius, metres (60% of the first 3.5 m; owner's request)
   function init() {
@@ -302,7 +303,7 @@
     if (I.keys.has('ArrowDown') || I.keys.has('s')) s.c = Math.max(0, s.c - 1.6 * dt);
 
     // speed: THROTTLE sets the target speed, BRAKE slows hard, otherwise engine braking/drag
-    const target = s.c * VMAX;
+    const target = s.c * ((LR.P('circuit') || {}).vmax || VMAX * 3.6) / 3.6;   // per-class top speed in km/h (js/levels.js)
     if (push) { s.c = 0; s.v = s.v > 0.05 ? Math.max(0, s.v - BRAKE * dt) : U.approach(s.v, -PUSH_V, 2 * dt); }   // stop, then walk it back
     else if (s.v < 0) s.v = Math.min(0, s.v + 3 * dt);                                                              // let go: it stops
     else if (brake) s.v = Math.max(0, s.v - BRAKE * dt);
@@ -573,8 +574,8 @@
     head(x1 + o, y1 + o * 1.4, 'ns', 0); head(x0 - o, y0 - o * 1.4, 'ns', Math.PI);
     head(x1 + o * 1.4, y0 - o, 'ew', -Math.PI / 2); head(x0 - o * 1.4, y1 + o, 'ew', Math.PI / 2);
 
-    // START / END pad (2.4 m x 3.2 m)
-    const sx = START.x / M, sy = START.y / M, pw = 1.2 / M, ph = 1.6 / M;
+    // START / END pad: a 3.2 m square (owner's request)
+    const sx = START.x / M, sy = START.y / M, pw = 1.6 / M, ph = 1.6 / M;
     ctx.fillStyle = 'rgba(255,111,181,0.45)'; ctx.fillRect(sx - pw, sy - ph, pw * 2, ph * 2);
     ctx.strokeStyle = '#ff6fb5'; ctx.lineWidth = 2.5 * K; ctx.strokeRect(sx - pw, sy - ph, pw * 2, ph * 2);
   }
