@@ -111,7 +111,8 @@
     this.done = kind; this.finished = true;
     const rb = Math.max(0, Math.round(-this.rollMin * 100));
     let stars = 0, dem = 0, fail = false, reason = '';
-    if (kind === 'stall') { dem = 10; reason = 'Engine stalled'; LR.fx.show('STALLED!', '#ff5a3c'); }
+    if (kind === 'stall') { dem = 20; reason = 'Engine stalled';   // 20 points (owner's request): over the pass mark on its own
+      LR.fx.show('STALLED!', '#ff5a3c'); }
     else if (kind === 'rollback') { dem = 20; fail = true; reason = 'Rolled back too far'; LR.fx.show('ROLLED BACK!', '#ff5a3c'); LR.audio.bad(); }
     else if (kind === 'timeout') { dem = 10; reason = 'Took too long to move off'; LR.fx.show('TOO SLOW!', '#ff5a3c'); LR.audio.bad(); }
     else {

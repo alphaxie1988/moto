@@ -351,10 +351,10 @@
         <div class="bubble-row">${coach('wow', 80)}<div class="bubble tip">${g.tip}</div></div>
         ${touch ? '' : `<p class="tiny">${g.keys}</p>`}
         <button class="btn big" id="bGo">Ready!</button>
-        <button class="btn small alt" id="bBack">${inMap() ? '🗺️ Back to map' : 'Back'}</button>
+        ${app.mode === 'maptest' ? '' : `<button class="btn small alt" id="bBack">${inMap() ? '🗺️ Back to map' : 'Back'}</button>`}
       </div></div>`);
     $('#bGo').onclick = () => { LR.audio.init(); app.play(id); };
-    $('#bBack').onclick = () => (inMap() ? app.mapResume() : app.menu());
+    if ($('#bBack')) $('#bBack').onclick = () => (inMap() ? app.mapResume() : app.menu());   // none in the TP Test: reaching a course means taking it (owner's request)
   };
 
   app.play = function (id) {
