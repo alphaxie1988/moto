@@ -98,6 +98,7 @@
       <div class="bike-wrap"><canvas id="titleBike" width="300" height="215" title="Tap the rider to pick a helmet colour"></canvas>
         ${LR.store.get('helmetPicked', false) ? '' : '<button class="paint-bubble" id="paintBubble" aria-label="Pick a helmet colour">🎨</button>'}</div>
       <div class="helmet-row hidden" id="helmetRow">${LR.bike.HELMETS.map((c) => `<button class="swatch${c === ((LR.settings.helmet === '#2c2f36' ? '#5a606b' : LR.settings.helmet) || '#ffffff') ? ' on' : ''}" data-c="${c}" style="background:${c}" aria-label="Helmet colour"></button>`).join('')}</div>
+      <div class="helmet-row hidden" id="stickerRow"><button class="swatch stk none${LR.settings.sticker ? '' : ' on'}" data-s="" aria-label="No sticker">✕</button>${LR.progress.stickers().map((k) => `<button class="swatch stk${k.got ? '' : ' locked'}${LR.settings.sticker === k.id ? ' on' : ''}" data-s="${k.id}" data-tip="${k.name}: ${k.how}" aria-label="${k.name} sticker${k.got ? '' : ' (locked)'}"><canvas width="48" height="48"></canvas>${k.got ? '' : '<i>🔒</i>'}</button>`).join('')}</div>
       <p class="tiny" id="helmetTip">👆 Tap the rider to pick your helmet colour</p>
       <div class="bubble-row">${coach('happy', 90)}<div class="bubble">Ready for your riding test? Let's go!</div></div>
       <button class="btn big" id="bStart">Start!</button>
@@ -108,12 +109,25 @@
     drawTitleBike(); renderInstall();
     // tap the rider to open the helmet colours (owner's request)
     if ($('#paintBubble')) $('#paintBubble').onclick = () => $('#titleBike').onclick();   // the 🎨 bubble by the helmet opens them too
-    $('#titleBike').onclick = () => { LR.audio.init(); LR.audio.tick(); $('#helmetRow').classList.toggle('hidden'); $('#helmetTip').classList.add('hidden'); };
-    document.querySelectorAll('.swatch').forEach((el) => {
+    $('#titleBike').onclick = () => { LR.audio.init(); LR.audio.tick(); $('#helmetRow').classList.toggle('hidden'); $('#stickerRow').classList.toggle('hidden'); $('#helmetTip').classList.add('hidden'); };
+    // helmet stickers, earned for milestones (owner's request): a locked one says how to earn it
+    document.querySelectorAll('.stk').forEach((el) => {
+      const cv = el.querySelector('canvas');
+      if (cv) LR.bike.sticker(cv.getContext('2d'), el.dataset.s, 24, 24, 17);
+      el.onclick = () => {
+        LR.audio.init();
+        if (el.classList.contains('locked')) { LR.audio.bonk(); $('#helmetTip').textContent = '🔒 ' + el.dataset.tip; $('#helmetTip').classList.remove('hidden'); return; }
+        if (el.dataset.s) LR.settings.sticker = el.dataset.s; else delete LR.settings.sticker;
+        LR.saveSettings(); LR.audio.tick(); LR.vibrate(20); $('#helmetTip').classList.add('hidden');
+        document.querySelectorAll('.stk').forEach((s) => s.classList.toggle('on', s === el));
+        drawTitleBike();
+      };
+    });
+    document.querySelectorAll('.swatch:not(.stk)').forEach((el) => {
       el.onclick = () => {
         LR.settings.helmet = el.dataset.c; LR.saveSettings();
         LR.store.set('helmetPicked', true); if ($('#paintBubble')) $('#paintBubble').remove();   // found it: no more 🎨 bubble LR.audio.tick(); LR.vibrate(20);
-        document.querySelectorAll('.swatch').forEach((s) => s.classList.toggle('on', s === el));
+        document.querySelectorAll('.swatch:not(.stk)').forEach((s) => s.classList.toggle('on', s === el));
         drawTitleBike();
       };
     });
@@ -188,11 +202,13 @@
 
   app.menu = function (opts = {}) {
     LR.setScene(null); quitBtn(false);
-    const b = best(), lastLic = LR.store.get('lastLicence_' + LR.level, null);
+    const b = best(), lastLic = LR.store.get('lastLicence_' + LR.level, null), fresh = LR.progress.newStickers();
     const gyro = LR.input.hasGyro ? '📱 Gyro ready' : LR.input.permission === 'denied' ? '⚠️ Gyro blocked: drag to tilt' : '🖱️ No gyro: drag or ← → keys';
     show(`<div class="screen menu-screen">
       <div class="pill gyro-pill">${gyro}</div>
       ${opts.warn ? `<div class="warn-box">⚠️ ${opts.warn}</div>` : ''}
+      ${LR.weather.rain ? '<div class="note-box rain">🌧️ Rainy day! The roads are wet: brake earlier.</div>' : ''}
+      ${fresh.length ? `<div class="note-box">🎉 New helmet sticker${fresh.length > 1 ? 's' : ''}: ${fresh.map((k) => k.name).join(', ')}! Tap your rider on the title screen to wear it.</div>` : ''}
       <div class="cls-row"><button class="btn small alt" id="bClass">🔙 Change class</button>${chip()}</div>
       <h2>Practice courses</h2>
       <div class="courses">
@@ -397,6 +413,7 @@
     const lv = LR.lvl();
     const nxt = LR.progress.next(LR.level), wasOpen = nxt && LR.progress.unlocked(nxt), wasAll = LR.progress.licenceEarned();
     if (pass) LR.progress.markPassed(LR.level);
+    if (pass && dem === 0) LR.store.set('cleanTest', true);   // earns the Heart helmet sticker
     const grand = !wasAll && LR.progress.licenceEarned();   // passing the last of the three TP Tests earns the licence card
     const unlocked = nxt && !wasOpen && LR.progress.unlocked(nxt) ? LR.levels[nxt] : null;
     pass ? LR.audio.fanfare() : LR.audio.sad();
@@ -615,6 +632,8 @@
     };
     app.title();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawTitleBike);
+    // rain on about one day in three; ?rain=1 or ?rain=0 forces it
+    { const r = new URLSearchParams(location.search).get('rain'); LR.weather.rain = r !== null ? r !== '0' : LR.rainyDay(new Date()); }
     // testing: ?mapview[=2B|2A|2] opens the Circuit Map overview straight away (Self Practice)
     const mv = new URLSearchParams(location.search).get('mapview');
     if (mv !== null) {

@@ -7,6 +7,7 @@
   const APPROACH = 26;
   let YELLOW, RED, VMIN, VMAX; // set per licence class in create()
 
+  const WET = 0.86;   // braking grip on a rainy day
   LR.games.ebrake = {
     id: 'ebrake', num: 6, title: 'Emergency Brake', icon: '🛑', controls: 'touch',
     tip: "Brake! Stop in the yellow zone!", demo: 'brake',
@@ -54,7 +55,7 @@
     if (f) this.usedF = true;
     if (r) this.usedR = true;
 
-    const dec = this.front * DEC_FRONT + this.rear * DEC_REAR;
+    const dec = (this.front * DEC_FRONT + this.rear * DEC_REAR) * (LR.weather.rain ? WET : 1);   // wet road: the tyres grip less, so it takes longer to stop
     this.pitch = U.lerp(this.pitch, -dec * 0.008, Math.min(1, dt * 8));
     const throttle = braking || this.signalT != null ? 0 : 0.6;
     this.v = Math.max(0, this.v - (dec + 0.25 - throttle * 0.25) * dt);

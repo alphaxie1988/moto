@@ -241,16 +241,36 @@
      `LR.tester.top` (seen from above) or `LR.tester.stand` (standing, seen from the side); both draw nothing outside the test. */
   LR.tester = {
     on: () => !!(LR.app && LR.app.mode === 'maptest'),
+    // reactions (owner's request): the tester flinches at a mistake and gives a thumbs-up for something done well.
+    // The courses' own sounds drive it: good() = well done, bonk() = a slip, bad() = a fail.
+    mood: null, moodT: -9,
+    react(mood) { if (this.on()) { this.mood = mood; this.moodT = LR.time; } },
+    feel() { const age = LR.time - this.moodT; return age >= 0 && age < 1.6 ? { mood: this.mood, age } : null; },
+    // speech mark above the head: green tick, orange or red "!"
+    bubble(ctx, x, y, r, f) {
+      const k = Math.min(1, f.age / 0.12) * (f.age > 1.3 ? Math.max(0, (1.6 - f.age) / 0.3) : 1), good = f.mood === 'good';
+      ctx.save(); ctx.translate(x, y - (good ? 0 : Math.abs(Math.sin(f.age * 18)) * r * 0.25 * Math.max(0, 1 - f.age))); ctx.scale(k, k);
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fillStyle = good ? '#3fbf5f' : f.mood === 'bad' ? '#e8222f' : '#ff9f1a'; ctx.fill();
+      ctx.lineWidth = Math.max(1.5, r * 0.16); ctx.strokeStyle = ui.INK; ctx.stroke();
+      ctx.strokeStyle = '#fff'; ctx.fillStyle = '#fff'; ctx.lineWidth = r * 0.26; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
+      if (good) { ctx.moveTo(-r * 0.45, 0); ctx.lineTo(-r * 0.12, r * 0.36); ctx.lineTo(r * 0.48, -r * 0.34); ctx.stroke(); }
+      else { ctx.moveTo(0, -r * 0.5); ctx.lineTo(0, r * 0.08); ctx.stroke(); ctx.beginPath(); ctx.arc(0, r * 0.46, r * 0.14, 0, 7); ctx.fill(); }
+      ctx.restore();
+    },
     // top-down: (x, y) screen px, sc = px per metre, (bx, by) = where the bike is on screen, so the tester turns to watch it
     top(ctx, x, y, sc, bx, by) {
       if (!this.on() || !LR.person) return;
-      LR.person(ctx, x, y, sc, Math.atan2(by - y, bx - x), { top: '#f4f1e8', cap: '#27364f', clip: 1, t: LR.time });
+      const f = this.feel(), jolt = f && f.mood !== 'good' ? Math.sin(f.age * 40) * 2.5 * Math.max(0, 1 - f.age * 1.6) : 0;   // a start at a mistake
+      LR.person(ctx, x + jolt, y, sc, Math.atan2(by - y, bx - x), { top: '#f4f1e8', cap: '#27364f', clip: f ? 0 : 1, t: LR.time });
+      if (f) this.bubble(ctx, x, y - sc * 0.62, Math.max(8, sc * 0.2), f);
     },
     // standing: feet at (x, footY), h = height in px; dir = 1 faces screen-right, -1 screen-left
     stand(ctx, x, footY, h, dir = 1) {
       if (!this.on()) return;
-      const u = h / 1.72, INK = ui.INK, t = LR.time;
-      ctx.save(); ctx.translate(x, footY);
+      const u = h / 1.72, INK = ui.INK, t = LR.time, f = this.feel(), good = f && f.mood === 'good', oops = f && !good;
+      const hop = oops ? Math.abs(Math.sin(f.age * 11)) * 0.09 * u * Math.max(0, 1 - f.age * 1.4) : 0;   // a little jump at a mistake
+      if (f) this.bubble(ctx, x, footY - h - 0.2 * u, Math.max(9, 0.17 * u), f);
+      ctx.save(); ctx.translate(x, footY - hop);
       ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(0, 0, 0.34 * u, 0.07 * u, 0, 0, 7); ctx.fill();
       ctx.scale(u * dir, u); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       const limb = (x0, y0, x1, y1, w, c) => { ctx.strokeStyle = INK; ctx.lineWidth = w + 0.04; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(); };
@@ -267,9 +287,11 @@
       ctx.strokeStyle = '#9aa3b5'; ctx.lineWidth = 0.015; for (const ly of [-0.08, -0.02, 0.04]) { ctx.beginPath(); ctx.moveTo(-0.08, ly); ctx.lineTo(0.08, ly); ctx.stroke(); }
       ctx.fillStyle = '#5b606b'; ctx.fillRect(-0.05, -0.21, 0.1, 0.05);
       ctx.restore();
-      const px = 0.24 + Math.sin(t * 15) * 0.03, py = -1.08 + Math.cos(t * 11) * 0.02;
+      // pen hand: scribbling, or up with a thumb for "well done", or thrown up at a mistake
+      const px = good ? 0.4 : oops ? 0.36 : 0.24 + Math.sin(t * 15) * 0.03, py = good ? -1.52 : oops ? -1.66 : -1.08 + Math.cos(t * 11) * 0.02;
       limb(0.19, -1.3, px, py, 0.11, '#f4f1e8');
       ctx.strokeStyle = INK; ctx.lineWidth = 0.025; ctx.fillStyle = '#f2c79b'; ctx.beginPath(); ctx.arc(px, py, 0.06, 0, 7); ctx.fill(); ctx.stroke();
+      if (good) { ui.rr(ctx, px - 0.025, py - 0.15, 0.05, 0.11, 0.025); ctx.fill(); ctx.stroke(); }   // thumb up
       // head, cap with its peak forward
       ctx.beginPath(); ctx.arc(0, -1.56, 0.15, 0, 7); ctx.fill(); ctx.stroke();
       ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(0.09, -1.55, 0.02, 0, 7); ctx.fill();
@@ -277,5 +299,24 @@
       ui.rr(ctx, 0.02, -1.63, 0.26, 0.05, 0.02); ctx.fill(); ctx.stroke();
       ctx.restore();
     },
+  };
+
+  // the courses' own sounds tell the tester how the ride is going
+  for (const [k, mood] of [['good', 'good'], ['bonk', 'oops'], ['bad', 'bad']]) {
+    const play = LR.audio[k];
+    LR.audio[k] = function () { LR.tester.react(mood); return play.apply(this, arguments); };
+  }
+
+  // rain over the whole screen on a rainy day (LR.weather.rain): a cool tint and slanted streaks
+  ui.rain = function (ctx) {
+    const W = LR.W, H = LR.H, t = LR.time;
+    ctx.save();
+    ctx.fillStyle = 'rgba(46,66,104,0.13)'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(235,245,255,0.5)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.beginPath();
+    for (let i = 0; i < 64; i++) {
+      const y = ((i * 53.7 + t * (640 + (i % 7) * 85)) % (H + 60)) - 30, x = ((((i * 131.9 - y * 0.25) % (W + 80)) + W + 80) % (W + 80)) - 40, len = 13 + (i % 4) * 4;
+      ctx.moveTo(x, y); ctx.lineTo(x - len * 0.25, y + len);
+    }
+    ctx.stroke(); ctx.restore();
   };
 })();

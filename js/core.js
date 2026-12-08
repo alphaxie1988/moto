@@ -31,6 +31,10 @@
   };
   LR.settings = Object.assign({ sound: true, haptics: true, tiltGain: 1 }, LR.store.get('settings', {}));
   LR.saveSettings = () => LR.store.set('settings', LR.settings);
+  // weather: it rains on about one day in three, picked from the date so the whole day is the same (owner's request).
+  // Wet roads mean longer braking on the circuit and in the E-brake. `?rain=1` / `?rain=0` forces it for testing.
+  LR.weather = { rain: false };
+  LR.rainyDay = (d) => { const n = d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate(); let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return ((h >>> 0) % 3) === 0; };
 
   // Buzz. iPhone Safari has no navigator.vibrate, but toggling a hidden switch (<input type="checkbox" switch>) gives a
   // haptic tick on iOS 18+, so there each buzz of a pattern becomes one tick. Best effort: iOS may skip ticks outside a tap.
@@ -77,6 +81,7 @@
     if (LR.scene) LR.scene.update(dt);
     if (LR.scene) {                 // update may have switched scenes (e.g. the map launching a course)
       LR.scene.draw(ctx);
+      if (LR.weather.rain && LR.ui && LR.ui.rain) LR.ui.rain(ctx);
     } else {
       ctx.fillStyle = '#ffd84d';
       ctx.fillRect(0, 0, LR.W, LR.H);

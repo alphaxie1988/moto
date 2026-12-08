@@ -17,6 +17,7 @@
   const VMAX = 10,   // fallback top speed (m/s) if a class has no circuit.vmax
     ACC = 3.2, BRAKE = 7.5, DRAG = 0.7, RMIN = 2.6, MAX_YAW = 1.5;
   const THROTTLE_RETURN = 0.7;                                 // released throttle eases back to zero: fraction of full per second
+  const WET_BRAKE = 0.65;                                      // BRAKE strength on a rainy day
   const PUSH_V = 0.9;                                          // walking the bike backwards, m/s
   const K = 0.1 / M;                                           // drawing sizes below are in px at 0.1 m/px
   const ARROW = 1.5;                                           // floor arrow size: the largest that fits the 2 m zig-zag gaps
@@ -370,9 +371,9 @@
 
   Life.prototype.more = function () {   // set up once the map is ready
     if (this.npcs) return;
-    // a different mix every visit (owner's request): 2 to 4 learners, at least one car and one rider, each with its own
+    // a different mix every visit (owner's request): 2 to 7 learners (the busier mixes come up less often), at least one car and one rider, each with its own
     // colours, bike, speed and wobble, starting at random places round the lap
-    const count = 2 + Math.floor(Math.random() * 3), kinds = ['car', 'rider'], at0 = Math.random();
+    const count = 2 + Math.floor(Math.pow(Math.random(), 1.4) * 6), kinds = ['car', 'rider'], at0 = Math.random();
     while (kinds.length < count) kinds.push(Math.random() < 0.5 ? 'car' : 'rider');
     kinds.sort(() => Math.random() - 0.5);
     this.npcs = kinds.map((kind, i) => {
@@ -397,6 +398,13 @@
     { const [px, py] = START_TESTER; this.testers.push({ x: m(px), y: m(py), sx: START.x, sy: START.y, face: Math.atan2(START.y - m(py), START.x - m(px)), note: 0 }); KEEP.push(START_TESTER); }
     this.queue = QUEUE.map(([px, py], i) => ({ x: m(px), y: m(py), face: -Math.PI / 2, col: QUEUE_COLS[i % QUEUE_COLS.length], ph: i * 1.7 }));
     this.leaves = []; this.wind = 0.35;
+    // rainy day: puddles here and there along the main roads (looks and a splash; the longer braking is everywhere)
+    this.puddles = [];
+    if (LR.weather.rain) for (let i = 0; i < 60 && this.puddles.length < 14; i++) {
+      const p = lapAt(Math.random() * LAP.len), off = U.rand(-1.6, 1.6), x = p.x - Math.sin(p.h) * off, y = p.y + Math.cos(p.h) * off;
+      if (onRoad(x, y) && onRoad(x + 1.2, y) && onRoad(x - 1.2, y) && onRoad(x, y + 0.9) && onRoad(x, y - 0.9) && !this.puddles.some((q) => U.dist(q.x, q.y, x, y) < 6))
+        this.puddles.push({ x, y, rx: U.rand(0.8, 1.4), ry: U.rand(0.45, 0.8), rot: U.rand(0, 3), ph: U.rand(0, 7), hit: -9 });
+    }
     this.birds = this.birds.filter((b) => !KEEP.some(([kx, ky]) => U.dist(b.x / M, b.y / M, kx, ky) < 15));
   };
   const turnTo = (cur, want, k) => cur + ((((want - cur) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) * k;
@@ -436,6 +444,7 @@
       const near = U.dist(p.x, p.y, s.x, s.y) < 12;
       p.face = turnTo(p.face, near ? Math.atan2(s.y - p.y, s.x - p.x) : -Math.PI / 2 + Math.sin(t * 0.5 + p.ph) * 0.35, Math.min(1, dt * 2.5));
     }
+    for (const p of this.puddles) if (Math.abs(s.v) > 1.5 && t - p.hit > 0.8 && U.dist(p.x, p.y, s.x, s.y) < p.rx) { p.hit = t; LR.audio.splash(); }
     // leaves: the wind comes in gusts from the north-west; leaves skitter across in the gusts and settle between them
     const gust = Math.max(0, Math.sin(t * 0.37) * 0.7 + Math.sin(t * 0.83 + 1.3) * 0.5);
     this.wind = gust;
@@ -505,6 +514,17 @@
   Life.prototype.drawMore = function (ctx, X, Y, sc, W, H) {
     if (!this.npcs) return;
     const t = this.t, INK = ui.INK, on = (x, y, pad = 80) => x > -pad && x < W + pad && y > -pad && y < H + pad;
+    // puddles: a darker wet patch with a pale rim, rain rings, and a burst of ripples when the bike splashes through
+    for (const p of this.puddles) {
+      const px = X(p.x), py = Y(p.y); if (!on(px, py, 40)) continue;
+      ctx.save(); ctx.translate(px, py); ctx.rotate(p.rot); ctx.scale(sc, sc);
+      ctx.beginPath(); ctx.ellipse(0, 0, p.rx, p.ry, 0, 0, 7); ctx.fillStyle = 'rgba(70,100,140,0.42)'; ctx.fill();
+      ctx.lineWidth = 0.04; ctx.strokeStyle = 'rgba(220,235,255,0.5)'; ctx.stroke();
+      const ring = (ph, a) => { ctx.beginPath(); ctx.ellipse(Math.cos(p.ph * 3 + Math.floor(ph)) * p.rx * 0.4, 0, p.rx * 0.5 * (ph % 1), p.ry * 0.5 * (ph % 1), 0, 0, 7); ctx.strokeStyle = `rgba(235,245,255,${(a * (1 - (ph % 1))).toFixed(3)})`; ctx.stroke(); };
+      ring(t * 1.3 + p.ph, 0.6);
+      const since = t - p.hit; if (since < 0.8) { ctx.lineWidth = 0.07; ctx.beginPath(); ctx.ellipse(0, 0, p.rx * (0.4 + since * 1.4), p.ry * (0.4 + since * 1.4), 0, 0, 7); ctx.strokeStyle = `rgba(255,255,255,${(0.9 * (1 - since / 0.8)).toFixed(3)})`; ctx.stroke(); }
+      ctx.restore();
+    }
     // leaves (under everything that moves)
     for (const l of this.leaves) {
       const lx = X(l.x), ly = Y(l.y); if (!on(lx, ly, 20)) continue;
@@ -683,7 +703,7 @@
     const target = s.c * ((LR.P('circuit') || {}).vmax || VMAX * 3.6) / 3.6;   // per-class top speed in km/h (js/levels.js)
     if (push) { s.c = 0; s.v = s.v > 0.05 ? Math.max(0, s.v - BRAKE * dt) : U.approach(s.v, -PUSH_V, 2 * dt); }   // stop, then walk it back
     else if (s.v < 0) s.v = Math.min(0, s.v + 3 * dt);                                                              // let go: it stops
-    else if (brake) s.v = Math.max(0, s.v - BRAKE * dt);
+    else if (brake) s.v = Math.max(0, s.v - BRAKE * (LR.weather.rain ? WET_BRAKE : 1) * dt);   // wet road: longer to stop
     else if (s.v < target) s.v = Math.min(target, s.v + ACC * (0.35 + s.c) * dt);
     else s.v = Math.max(target, s.v - DRAG * dt * (1 + s.v / 6));
     // TP Test: having to reverse and push the bike costs 20 demerit points, once per test; free inside the START area (owner's requests)

@@ -10,6 +10,7 @@ function env() {
   for (const f of ['core', 'levels', 'input', 'audio', 'ui'].map((n) => `js/${n}.js`).concat(fs.readdirSync(root + '/js/games').map((g) => 'js/games/' + g)))
     vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
   ctx.LR.W = 390; ctx.LR.H = 800; ctx.LR.level = CUR_LV;
+  if (process.env.RAIN === '1') ctx.LR.weather.rain = true;   // RAIN=1 node tools/sim.js: check the balance on a wet day
   return ctx.LR;
 }
 function run(id, ctrl, maxT = 60) {

@@ -21,7 +21,29 @@
   b.HELMETS = ['#ffffff', '#ff8fc7', '#ff4d4d', '#ff9a2e', '#ffd84d', '#4fcf6b', '#3a8bff', '#9b6bff', '#5a606b'];   // the last one is dark grey: black hid the outline and visor (owner's request)
   const helmet = () => { const c = (LR.settings && LR.settings.helmet) || '#ffffff'; return c === '#2c2f36' ? '#5a606b' : c; };   // old black picks show dark grey
   b.helmetColour = () => helmet();
-  const stripe = () => (helmet() === '#ffffff' ? BLUE : '#ffffff');   // the stripe stays visible on any shell colour
+  const stripe = () => (helmet() === '#ffffff' ? BLUE : '#ffffff');
+  // helmet stickers, earned for milestones (owner's request; `LR.progress.stickers` in js/levels.js says how). `LR.settings.sticker` = the one worn.
+  b.STICKERS = ['star', 'bolt', 'heart', 'flame', 'crown', 'flag'];
+  b.sticker = function (ctx, id, x, y, r) {   // drawn in a box of about ±r round (x, y)
+    ctx.save(); ctx.translate(x, y); ctx.scale(r, r); ctx.lineJoin = 'round'; ctx.lineWidth = 0.2; ctx.strokeStyle = '#17181c';
+    const path = (pts) => { ctx.beginPath(); for (let i = 0; i < pts.length; i += 2) i ? ctx.lineTo(pts[i], pts[i + 1]) : ctx.moveTo(pts[i], pts[i + 1]); ctx.closePath(); };
+    const ink = (fill) => { ctx.stroke(); ctx.fillStyle = fill; ctx.fill(); };
+    if (id === 'star') { const p = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? 0.45 : 1; p.push(Math.cos(a) * q, Math.sin(a) * q); } path(p); ink('#ffd84d'); }
+    else if (id === 'bolt') { path([0.25, -1, -0.65, 0.15, -0.05, 0.15, -0.3, 1, 0.65, -0.2, 0.05, -0.2]); ink('#ffe03a'); }
+    else if (id === 'heart') { ctx.beginPath(); ctx.moveTo(0, 0.9); ctx.bezierCurveTo(-1.4, -0.1, -0.6, -1.15, 0, -0.35); ctx.bezierCurveTo(0.6, -1.15, 1.4, -0.1, 0, 0.9); ctx.closePath(); ink('#ff4d6d'); }
+    else if (id === 'flame') {
+      ctx.beginPath(); ctx.moveTo(0.05, -1); ctx.quadraticCurveTo(0.95, -0.1, 0.6, 0.55); ctx.quadraticCurveTo(0.35, 1, 0, 1); ctx.quadraticCurveTo(-0.75, 1, -0.68, 0.3);
+      ctx.quadraticCurveTo(-0.62, -0.15, -0.25, -0.3); ctx.quadraticCurveTo(-0.1, -0.7, 0.05, -1); ctx.closePath(); ink('#ff7a1a');
+      ctx.beginPath(); ctx.ellipse(0, 0.5, 0.28, 0.38, 0, 0, 7); ctx.fillStyle = '#ffe03a'; ctx.fill();
+    }
+    else if (id === 'crown') { path([-0.95, 0.7, -0.95, -0.55, -0.45, 0.05, 0, -0.85, 0.45, 0.05, 0.95, -0.55, 0.95, 0.7]); ink('#ffc928'); }
+    else if (id === 'flag') {
+      ctx.beginPath(); ctx.rect(-0.85, -0.85, 1.7, 1.7); ink('#fff');
+      ctx.fillStyle = '#17181c'; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if ((i + j) % 2 === 0) ctx.fillRect(-0.85 + (i * 1.7) / 3, -0.85 + (j * 1.7) / 3, 1.7 / 3, 1.7 / 3);
+    }
+    ctx.restore();
+  };
+  const stick = (ctx, x, y, r) => { const id = LR.settings && LR.settings.sticker; if (id) b.sticker(ctx, id, x, y, r); };   // the stripe stays visible on any shell colour
   b.setModel = function (name) {
     const m = MODELS[name] || MODELS['MT-03'];
     BLUE = m.body; BLUE_D = m.dark; BLUE_L = m.light; KX = m.kx; KY = m.ky; BULK = m.bulk; TYRE = m.tyre; LPLATE = !!m.lplate; b.model = name; b.BLUE = BLUE;
@@ -167,6 +189,7 @@
     ctx.beginPath(); ctx.arc(head[0], head[1], 0.17, -0.5, 0.6); ctx.lineTo(head[0] + 0.02, head[1] + 0.02); ctx.closePath();
     ctx.fillStyle = '#28334f'; ctx.fill();
     limb(ctx, head[0] - 0.16, head[1] - 0.04, head[0] + 0.05, head[1] - 0.15, 0.035, stripe());
+    stick(ctx, head[0] - 0.065, head[1] + 0.065, 0.062);
   }
 
   /* Top-down rider walking beside the bike (on its left), pushing it: one hand on the bar, one on the seat.
@@ -220,6 +243,7 @@
       ctx.lineWidth = 0.02; ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.stroke();
       circ(ctx, 0.04, lean * 0.2, 0.15, o.helmet || helmet(), BLACK, 0.025);   // o.helmet: another rider on the map
       limb(ctx, -0.1, lean * 0.2, 0.18, lean * 0.2, 0.04, o.helmet ? '#ffffff' : stripe());
+      if (!o.helmet) stick(ctx, -0.03, lean * 0.2 + 0.075, 0.05);
     }
     ctx.restore();
   };
@@ -288,6 +312,7 @@
     // helmet
     circ(ctx, 0, -1.72, 0.18, helmet(), BLACK, 0.025);
     limb(ctx, 0, -1.89, 0, -1.56, 0.06, stripe());
+    stick(ctx, 0.095, -1.71, 0.062);
     ctx.restore();
   };
 })();

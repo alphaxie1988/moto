@@ -77,13 +77,28 @@
     allPassed: () => LR.levelOrder.every((lv) => prog.passed(lv)),
     licenceEarned: () => prog.allPerfect() || prog.allPassed(),   // the licence card: ★★★ on every course, or every class's TP Test passed (owner's request)
     next: (lv) => LR.levelOrder[LR.levelOrder.indexOf(lv) + 1],
+    // helmet stickers and the milestone each one is earned for (owner's request)
+    stickers: () => [
+      { id: 'star', name: 'Star', how: 'get ★★★ on any course', got: LR.levelOrder.some((lv) => Object.values(prog.best(lv)).some((n) => n === 3)) },
+      { id: 'bolt', name: 'Lightning', how: 'pass a TP Test', got: LR.levelOrder.some((lv) => prog.passed(lv)) },
+      { id: 'heart', name: 'Heart', how: 'pass a TP Test with 0 demerit points', got: !!LR.store.get('cleanTest', false) },
+      { id: 'flame', name: 'Flame', how: 'get ★★★ on every course of one class', got: LR.levelOrder.some((lv) => prog.perfect(lv)) },
+      { id: 'crown', name: 'Crown', how: 'earn your riding licence', got: prog.licenceEarned() },
+      { id: 'flag', name: 'Chequered flag', how: 'earn the golden licence', got: prog.allPerfect() },
+    ],
+    // stickers earned since the player was last told about them
+    newStickers() {
+      const seen = LR.store.get('stickersSeen', []), fresh = prog.stickers().filter((s) => s.got && !seen.includes(s.id));
+      if (fresh.length) LR.store.set('stickersSeen', seen.concat(fresh.map((s) => s.id)));
+      return fresh;
+    },
     // wipe stars, passed tests, unlocks and last results (keeps sound/buzz settings and the licence name)
     reset() {
       try {
         const keep = ['lr_settings', 'lr_riderName'];
         Object.keys(localStorage).filter((k) => k.startsWith('lr_') && !keep.includes(k)).forEach((k) => localStorage.removeItem(k));
       } catch (e) { /* storage blocked */ }
-      LR.level = '2B'; LR.settings.level = '2B'; LR.saveSettings();
+      LR.level = '2B'; LR.settings.level = '2B'; delete LR.settings.sticker; LR.saveSettings();   // stickers are earned again
       if (LR.bike && LR.bike.setModel) LR.bike.setModel(L['2B'].bike);
     },
   });
