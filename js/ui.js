@@ -236,4 +236,46 @@
       ctx.restore();
     }
   };
+
+  /* The tester with a clipboard who watches every course during the TP Test (owner's request). Courses call
+     `LR.tester.top` (seen from above) or `LR.tester.stand` (standing, seen from the side); both draw nothing outside the test. */
+  LR.tester = {
+    on: () => !!(LR.app && LR.app.mode === 'maptest'),
+    // top-down: (x, y) screen px, sc = px per metre, (bx, by) = where the bike is on screen, so the tester turns to watch it
+    top(ctx, x, y, sc, bx, by) {
+      if (!this.on() || !LR.person) return;
+      LR.person(ctx, x, y, sc, Math.atan2(by - y, bx - x), { top: '#f4f1e8', cap: '#27364f', clip: 1, t: LR.time });
+    },
+    // standing: feet at (x, footY), h = height in px; dir = 1 faces screen-right, -1 screen-left
+    stand(ctx, x, footY, h, dir = 1) {
+      if (!this.on()) return;
+      const u = h / 1.72, INK = ui.INK, t = LR.time;
+      ctx.save(); ctx.translate(x, footY);
+      ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(0, 0, 0.34 * u, 0.07 * u, 0, 0, 7); ctx.fill();
+      ctx.scale(u * dir, u); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const limb = (x0, y0, x1, y1, w, c) => { ctx.strokeStyle = INK; ctx.lineWidth = w + 0.04; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(); };
+      limb(-0.09, -0.8, -0.1, -0.06, 0.15, '#2a3550'); limb(0.09, -0.8, 0.1, -0.06, 0.15, '#2a3550');                        // legs
+      ctx.fillStyle = '#17181c'; for (const sx of [-0.1, 0.1]) { ctx.beginPath(); ctx.ellipse(sx + 0.04, -0.03, 0.13, 0.055, 0, 0, 7); ctx.fill(); }   // shoes
+      ctx.lineWidth = 0.025; ctx.strokeStyle = INK;
+      ui.rr(ctx, -0.21, -1.4, 0.42, 0.66, 0.12); ctx.fillStyle = '#f4f1e8'; ctx.fill(); ctx.stroke();                          // shirt
+      ctx.fillStyle = '#27364f'; ctx.fillRect(-0.03, -1.38, 0.06, 0.3);                                                          // tie
+      // clipboard held in front, pen hand scribbling
+      limb(-0.19, -1.3, 0.12, -1.0, 0.11, '#f4f1e8');
+      ctx.save(); ctx.translate(0.26, -1.08); ctx.rotate(-0.25);
+      ui.rr(ctx, -0.15, -0.19, 0.3, 0.38, 0.03); ctx.fillStyle = '#b98a54'; ctx.fill(); ctx.lineWidth = 0.025; ctx.strokeStyle = INK; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.fillRect(-0.11, -0.14, 0.22, 0.29);
+      ctx.strokeStyle = '#9aa3b5'; ctx.lineWidth = 0.015; for (const ly of [-0.08, -0.02, 0.04]) { ctx.beginPath(); ctx.moveTo(-0.08, ly); ctx.lineTo(0.08, ly); ctx.stroke(); }
+      ctx.fillStyle = '#5b606b'; ctx.fillRect(-0.05, -0.21, 0.1, 0.05);
+      ctx.restore();
+      const px = 0.24 + Math.sin(t * 15) * 0.03, py = -1.08 + Math.cos(t * 11) * 0.02;
+      limb(0.19, -1.3, px, py, 0.11, '#f4f1e8');
+      ctx.strokeStyle = INK; ctx.lineWidth = 0.025; ctx.fillStyle = '#f2c79b'; ctx.beginPath(); ctx.arc(px, py, 0.06, 0, 7); ctx.fill(); ctx.stroke();
+      // head, cap with its peak forward
+      ctx.beginPath(); ctx.arc(0, -1.56, 0.15, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(0.09, -1.55, 0.02, 0, 7); ctx.fill();
+      ctx.fillStyle = '#27364f'; ctx.beginPath(); ctx.arc(0, -1.6, 0.155, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ui.rr(ctx, 0.02, -1.63, 0.26, 0.05, 0.02); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    },
+  };
 })();

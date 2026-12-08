@@ -276,6 +276,7 @@
       ctx.save(); ctx.setLineDash([4, 8]); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.7)';
       ctx.beginPath(); ctx.arc(this.cx, this.gy, r, a0, a0 + A_DOWN); ctx.stroke(); ctx.restore();
     }
+    LR.tester.stand(ctx, W * 0.1, this.gy + 5, 1.45 * s);
     LR.bike.rear(ctx, this.cx, this.gy, this.a, s, { empty: true });
     const [gx, gy] = this.gripAt(this.a);
     const fx = Math.max(this.cx + 1.55 * s, gx + 0.45 * s);
@@ -320,6 +321,7 @@
     if (this.prog < 15) { ctx.save(); ctx.translate(X(START[0]) - 0.95 * s, Y(START[1])); ui.text(ctx, '↓', 0, 0, 26, '#ffd84d'); ctx.restore(); }
     // finger target
     if (this.target) { ctx.beginPath(); ctx.arc(X(this.target.x), Y(this.target.y), 14, 0, 7); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.stroke(); }
+    LR.tester.top(ctx, X(0), Y(-C * 1.15), s, X(this.x), Y(this.y));
     // bike + walker on its left
     LR.bike.top(ctx, X(this.x), Y(this.y), this.h, s, { rider: false, steer: U.clamp(this.steer * 0.4, -0.5, 0.5) });
     LR.bike.walker(ctx, X(this.x), Y(this.y), this.h, s, this.walk);
@@ -339,6 +341,7 @@
     if (up > 0) { ctx.moveTo(px, py); ctx.lineTo(px - 0.06 * s, this.sy); ctx.moveTo(px, py); ctx.lineTo(px + 0.06 * s, this.sy); }
     else { ctx.moveTo(px, py); ctx.lineTo(px - 0.28 * s, py + 0.06 * s); }
     ctx.stroke();
+    LR.tester.stand(ctx, W * 0.92, this.sy + 3, 1.25 * s, -1);
     // rider on the far side of the bike (drawn first so the bike stays visible): hands on the grip and grab rail
     person(ctx, this.sx - 0.3 * s, this.sy - 0.04 * s, [[this.sx + 0.5 * s, this.sy - 1.0 * s - lift * s], [this.sx - 0.62 * s, this.sy - 0.86 * s - lift * s]], s * 0.95, 1);
     LR.bike.side(ctx, this.sx, this.sy - lift * s, s, { rider: null, pitch, wheelRot: 0.4 });

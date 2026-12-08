@@ -132,6 +132,7 @@
     ctx.lineWidth = 3; ctx.strokeStyle = ui.INK; ctx.stroke();
     ui.plain(ctx, 'BRAKE', X(0), gy - 2.6 * sc - 7, 15, ui.INK, 'center', 800);
 
+    LR.tester.stand(ctx, X((YELLOW + RED) / 2), gy - 8, 1.7 * sc, -1);   // the tester waits on the grass beside the stop zone
     LR.bike.side(ctx, X(this.x), gy + 0.35 * sc, sc, { wheelRot: this.wheel, pitch: this.pitch, riderLean: -this.pitch * 2 });
 
     // HUD

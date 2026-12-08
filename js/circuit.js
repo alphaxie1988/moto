@@ -495,6 +495,7 @@
     }
     ctx.restore();
   }
+  LR.person = person;   // the courses draw their tester with it (LR.tester in js/ui.js)
   // L plate: white square, red L (frame: +x forward, metres)
   function lPlate(ctx, x, y, sz) {
     ctx.fillStyle = '#fff'; ctx.strokeStyle = ui.INK; ctx.lineWidth = sz * 0.08; ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz); ctx.strokeRect(x - sz / 2, y - sz / 2, sz, sz);

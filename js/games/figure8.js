@@ -228,6 +228,7 @@
       ctx.globalAlpha = 1;
     }
 
+    LR.tester.top(ctx, X(START_X + 1.6), Y(TOPY - LANE / 2 - 1.1), sc, X(this.x), Y(this.y));   // on the apron behind the cones
     LR.bike.top(ctx, X(this.x), Y(this.y), this.h, sc, { lean: this.lean, steer: this.lean * 0.25 });
     // tyre contact markers
     const [tfx, tfy, trx, try_] = tyres(this.x, this.y, this.h);

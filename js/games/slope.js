@@ -181,6 +181,7 @@
     // bike (front tyre contact at s, centre 0.69 behind)
     const Pb = P(this.s - 0.69);
     const shake = this.shake * Math.sin(LR.time * 70) * 1.2;
+    { const Pt = P(1.0); LR.tester.stand(ctx, X(Pt), Y(Pt) - 0.2 * sc, 1.5 * sc, -1); }   // the tester, just past the stop line on the far side of the road
     LR.bike.side(ctx, X(Pb), Y(Pb) - 0.25 * sc + shake, sc, { pitch: -THETA, wheelRot: this.wheel, bodyDrop: this.shake * 0.02 });
 
     // HUD

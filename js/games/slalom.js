@@ -170,6 +170,7 @@
       dots(pr.F, 4, '#fff'); dots(pr.R, 4.5, '#ff9628');
       ctx.globalAlpha = 1;
     }
+    LR.tester.top(ctx, X(-ROAD_HALF - 0.42), Y(this.startY - 3), sc * 0.8, X(this.x), Y(this.y));   // on the grass verge
     LR.bike.top(ctx, X(this.x), Y(this.y), this.h, sc, { lean: this.lean, steer: this.lean * 0.25 });
     // tyre contact markers
     const [tfx, tfy, trx, try_] = tyres(this.x, this.y, this.h);

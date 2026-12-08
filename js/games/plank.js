@@ -179,6 +179,7 @@
     }
     // bike from behind
     const sc = Math.min(W * 0.38, H * 0.2);
+    { const d = 5 - this.dist; if (d > -1.3) LR.tester.stand(ctx, xAt(d, -1.15), yAt(d), 1.7 * pxm * f(d) * 0.55); }   // the tester stands beside the plank, 5 m in
     LR.bike.rear(ctx, W / 2, nearY, this.phi, sc);
 
     // stars circling the rider's helmet while dizzy

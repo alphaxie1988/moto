@@ -207,6 +207,7 @@
 
     const [fx, fy] = this.front();
     const mx = (this.rx + fx) / 2, my = (this.ry + fy) / 2;
+    LR.tester.top(ctx, X(0.6), Y(-LANE / 2 - 0.8), sc, X(mx), Y(my));   // on the grass beside the start
     LR.bike.top(ctx, X(mx), Y(my), this.th, sc, { steer: this.d, lean: this.d / MAX_STEER });
     // tyre contact markers
     ctx.beginPath(); ctx.arc(X(this.rx), Y(this.ry), 5, 0, 7); ctx.fillStyle = this.hitR ? '#ff2d3d' : '#ff9628'; ctx.fill();
