@@ -115,6 +115,7 @@
     return noise;
   }
 
+  const ENGINE_LOUD = 1.8;   // every bike's engine, on top of the per-course volumes (owner asked for louder engines)
   A.engineStart = function () {
     if (!ok() || A.eng) return;
     const c = A.ctx, t = c.currentTime;
@@ -145,7 +146,7 @@
     pulse.frequency.linearRampToValueAtTime(idle * 2.6, t + 0.22);
     pulse.frequency.setTargetAtTime(idle, t + 0.25, 0.15);
     lp.frequency.setValueAtTime(800, t); lp.frequency.linearRampToValueAtTime(3200, t + 0.22); lp.frequency.setTargetAtTime(900, t + 0.25, 0.15);
-    out.gain.setTargetAtTime(LR.settings.sound ? 0.14 : 0, t, 0.03);
+    out.gain.setTargetAtTime(LR.settings.sound ? 0.14 * ENGINE_LOUD : 0, t, 0.03);
   };
 
   A.engineSet = function (rpm, vol = 0.08) {
@@ -156,7 +157,7 @@
     if (t > e.blipUntil) {
       e.pulse.frequency.setTargetAtTime(r / 120, t, 0.05);
       e.lp.frequency.setTargetAtTime(Math.min(5200, 500 + r * 0.42), t, 0.06);
-      e.out.gain.setTargetAtTime(LR.settings.sound ? vol * 1.7 : 0, t, 0.05);
+      e.out.gain.setTargetAtTime(LR.settings.sound ? vol * 1.7 * ENGINE_LOUD : 0, t, 0.05);
     }
     // more rasp when revving up (on the throttle), less when coasting
     const rising = r > e.rpm + 20 * dt * 60;

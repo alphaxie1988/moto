@@ -9,11 +9,11 @@
   //   tyre rear tyre width    130 mm / 140 mm / 180 mm
   // The rider is never scaled (same person on every bike); all bikes use 17-inch wheels.
   const MODELS = {
-    'GSX-S150': { body: '#1fa3d6', dark: '#0f6c96', light: '#7ad8ff', kx: 0.95, ky: 0.94, bulk: 0.82, tyre: 0.93 },
+    'GSX-S150': { body: '#1fa3d6', dark: '#0f6c96', light: '#7ad8ff', kx: 0.95, ky: 0.94, bulk: 0.82, tyre: 0.93, lplate: true },   // only the Class 2B bike carries L plates (owner's request)
     'MT-03': { body: '#2649c7', dark: '#18308a', light: '#5a82ff', kx: 1.0, ky: 1.0, bulk: 1.0, tyre: 1.0 },
     'MT-07': { body: '#33373f', dark: '#1b1d22', light: '#3fd6e8', kx: 1.015, ky: 1.04, bulk: 1.28, tyre: 1.29 },
   };
-  let BLUE, BLUE_D, BLUE_L, KX, KY, BULK, TYRE;
+  let BLUE, BLUE_D, BLUE_L, KX, KY, BULK, TYRE, LPLATE;
   const BLACK = '#17181c', DARK = '#2c2f36', GREY = '#5b606b', SILVER = '#c3c8d1', GOLD = '#e0a91c';
   const JACKET = '#e8473f', VEST = '#ffe03a', JEANS = '#2b3a63', SKIN = '#ffd2ac';
   const b = (LR.bike = { MODELS });
@@ -24,12 +24,20 @@
   const stripe = () => (helmet() === '#ffffff' ? BLUE : '#ffffff');   // the stripe stays visible on any shell colour
   b.setModel = function (name) {
     const m = MODELS[name] || MODELS['MT-03'];
-    BLUE = m.body; BLUE_D = m.dark; BLUE_L = m.light; KX = m.kx; KY = m.ky; BULK = m.bulk; TYRE = m.tyre; b.model = name; b.BLUE = BLUE;
+    BLUE = m.body; BLUE_D = m.dark; BLUE_L = m.light; KX = m.kx; KY = m.ky; BULK = m.bulk; TYRE = m.tyre; LPLATE = !!m.lplate; b.model = name; b.BLUE = BLUE;
   };
   b.setModel(LR.levels ? LR.lvl().bike : 'MT-03');
   // draw with a specific model without changing the current one
   b.withModel = function (name, fn) { const prev = b.model; b.setModel(name); try { fn(); } finally { b.setModel(prev); } };
 
+  // L plate: white square with a red L, centred on (cx, cy); rot turns it (the L's top points along -y before turning)
+  function lplate(ctx, cx, cy, sz, rot) {
+    ctx.save(); ctx.translate(cx, cy); if (rot) ctx.rotate(rot);
+    ctx.fillStyle = '#fff'; ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
+    ctx.lineWidth = sz * 0.08; ctx.strokeStyle = BLACK; ctx.strokeRect(-sz / 2, -sz / 2, sz, sz);
+    ctx.fillStyle = '#e8222f'; ctx.fillRect(-sz * 0.27, -sz * 0.31, sz * 0.17, sz * 0.62); ctx.fillRect(-sz * 0.27, sz * 0.14, sz * 0.56, sz * 0.17);
+    ctx.restore();
+  }
   function poly(ctx, pts, fill, stroke, lw) {
     ctx.beginPath();
     ctx.moveTo(pts[0], pts[1]);
@@ -106,6 +114,7 @@
     // rear hugger + plate
     limb(ctx, -0.72, -0.95, -0.8, -0.7, 0.03, BLACK);
     poly(ctx, [-0.86, -0.78, -0.72, -0.78, -0.72, -0.66, -0.86, -0.66], '#f2f2f2', BLACK, 0.012);
+    if (LPLATE) lplate(ctx, -0.8, -0.71, 0.24);
     // tail
     poly(ctx, [-0.38, -0.95, -0.84, -1.04, -0.8, -0.96, -0.4, -0.86], BLUE);
     circ(ctx, -0.83, -1.0, 0.03, '#ff2d3d');
@@ -191,6 +200,7 @@
     // tail + seat + tank
     poly(ctx, [-0.86, 0, -0.45, -0.13, -0.45, 0.13], BLUE);
     circ(ctx, -0.84, 0, 0.035, '#ff2d3d');
+    if (LPLATE) lplate(ctx, -1.0, 0, 0.26, Math.PI / 2);   // behind the tail, reading from behind
     LR.ui.rr(ctx, -0.52, -0.11, 0.52, 0.22, 0.1); ctx.fillStyle = BLACK; ctx.fill();
     ctx.beginPath(); ctx.ellipse(0.17, 0, 0.3 * BULK, 0.18 * BULK, 0, 0, Math.PI * 2); ctx.fillStyle = BLUE; ctx.fill();
     ctx.beginPath(); ctx.ellipse(0.14, -0.06 * BULK, 0.16 * BULK, 0.05 * BULK, 0, 0, Math.PI * 2); ctx.fillStyle = BLUE_L; ctx.fill();
@@ -208,8 +218,8 @@
       limb(ctx, -0.05, 0.22 + ly, bx, 0.33, 0.09, JACKET);
       ctx.beginPath(); ctx.ellipse(-0.08, ly, 0.17, 0.27, 0, 0, Math.PI * 2); ctx.fillStyle = VEST; ctx.fill();
       ctx.lineWidth = 0.02; ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.stroke();
-      circ(ctx, 0.04, lean * 0.2, 0.15, helmet(), BLACK, 0.025);
-      limb(ctx, -0.1, lean * 0.2, 0.18, lean * 0.2, 0.04, stripe());
+      circ(ctx, 0.04, lean * 0.2, 0.15, o.helmet || helmet(), BLACK, 0.025);   // o.helmet: another rider on the map
+      limb(ctx, -0.1, lean * 0.2, 0.18, lean * 0.2, 0.04, o.helmet ? '#ffffff' : stripe());
     }
     ctx.restore();
   };
@@ -234,6 +244,7 @@
     // plate hugger
     LR.ui.rr(ctx, -0.13, -0.78, 0.26, 0.14, 0.02); ctx.fillStyle = '#f4f4f4'; ctx.fill();
     ctx.lineWidth = 0.015; ctx.strokeStyle = BLACK; ctx.stroke();
+    if (LPLATE) lplate(ctx, 0, -0.5, 0.24);
     // tail + light
     poly(ctx, [-0.22, -1.0, 0.22, -1.0, 0.12, -0.84, -0.12, -0.84], BLUE);
     ctx.save(); ctx.shadowColor = '#ff2d3d'; ctx.shadowBlur = 0.1 * s;
@@ -269,9 +280,11 @@
     LR.ui.rr(ctx, -0.24, -1.55, 0.48, 0.6, 0.16); ctx.fillStyle = JACKET; ctx.fill();
     LR.ui.rr(ctx, -0.2, -1.5, 0.4, 0.54, 0.12); ctx.fillStyle = VEST; ctx.fill();
     LR.ui.rr(ctx, -0.2, -1.2, 0.4, 0.04, 0.01); ctx.fillStyle = '#d8d8d8'; ctx.fill();
-    LR.ui.rr(ctx, -0.09, -1.42, 0.18, 0.18, 0.02); ctx.fillStyle = '#fff'; ctx.fill();
-    ctx.font = `800 0.16px ${LR.ui.FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#e8222f';
-    ctx.fillText('L', 0, -1.325);
+    if (LPLATE) {   // the L on the vest goes with the L plates
+      LR.ui.rr(ctx, -0.09, -1.42, 0.18, 0.18, 0.02); ctx.fillStyle = '#fff'; ctx.fill();
+      ctx.font = `800 0.16px ${LR.ui.FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#e8222f';
+      ctx.fillText('L', 0, -1.325);
+    }
     // helmet
     circ(ctx, 0, -1.72, 0.18, helmet(), BLACK, 0.025);
     limb(ctx, 0, -1.89, 0, -1.56, 0.06, stripe());

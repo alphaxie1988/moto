@@ -424,12 +424,81 @@
         <button class="btn big green" id="bGrand">🪪 Collect licence</button></div>` : ''}
       <p class="tiny">Game rules: pass with 18 demerit points or fewer and no immediate-fail mistakes. Just for fun, not the official scoring.</p>
       <button class="btn big" id="bAgain">↻ Retake test</button>
-      <button class="btn small alt" id="bMenu">Menu</button>
+      <div class="row"><button class="btn small alt" id="bShare">📤 Share result</button><button class="btn small alt" id="bMenu">Menu</button></div>
     </div>`);
     $('#bAgain').onclick = () => app.mapStart('test');
+    shareSetup($('#bShare'), { lv, pass, stars, max: rows.length * 3, dem, today,
+      rows: rows.map((x) => ({ title: x.g.title, stars: x.r ? x.r.stars : 0, dem: x.r ? x.r.demerits : null, fail: !!(x.r && x.r.fail) })) });
     if (grand) $('#bGrand').onclick = () => { LR.audio.good(); app.grandLicence(() => app.menu()); };
     $('#bMenu').onclick = () => app.menu();
   };
+
+  /* ---------- share the TP Test result as a picture (owner's request): the phone's share sheet, or a download ---------- */
+  const SITE = 'alphaxie1988.github.io/moto';
+  function shareCard(d) {
+    const ui = LR.ui, INK = ui.INK, W = 360, top = 232, H = top + d.rows.length * 22 + 56, k = 3;
+    const c = document.createElement('canvas'); c.width = W * k; c.height = H * k;
+    const x = c.getContext('2d'); x.scale(k, k);
+    // sunburst background, as on the menus
+    x.fillStyle = '#ffd84d'; x.fillRect(0, 0, W, H);
+    x.fillStyle = '#ffe680';
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; x.beginPath(); x.moveTo(W / 2, H * 0.4); x.arc(W / 2, H * 0.4, H, a, a + Math.PI / 12); x.closePath(); x.fill(); }
+    ui.text(x, 'Licence Rider!', W / 2, 34, 34, '#ff5a3c');
+    ui.plain(x, 'TP Test Result · ' + d.today, W / 2, 62, 13, INK, 'center', 800);
+    // cream card
+    const cx = 16, cy = 80, cw = W - 32, ch = H - cy - 46;
+    ui.rr(x, cx, cy + 6, cw, ch, 22); x.fillStyle = INK; x.fill();
+    ui.rr(x, cx, cy, cw, ch, 22); x.fillStyle = '#fff8e7'; x.fill(); x.lineWidth = 4; x.strokeStyle = INK; x.stroke();
+    // class chip, bike, totals
+    x.font = `800 14px ${ui.FONT}`;
+    const chip = `${d.lv.name} · ${d.lv.bike}`, tw = x.measureText(chip).width + 24;
+    ui.rr(x, cx + 14, cy + 14, tw, 26, 13); x.fillStyle = d.lv.color; x.fill(); x.lineWidth = 3; x.strokeStyle = INK; x.stroke();
+    ui.plain(x, chip, cx + 14 + tw / 2, cy + 28, 14, '#fff', 'center', 800);
+    LR.bike.withModel(d.lv.bike, () => LR.bike.side(x, cx + 82, cy + 133, 46, { wheelRot: 0.4, shadow: false }));   // sized so the helmet clears the class chip
+    ui.plain(x, 'Total stars', cx + 178, cy + 60, 11, INK, 'left', 700);
+    ui.plain(x, `★ ${d.stars} / ${d.max}`, cx + 178, cy + 79, 22, INK, 'left', 800);
+    ui.plain(x, 'Demerit points', cx + 178, cy + 104, 11, INK, 'left', 700);
+    ui.plain(x, String(d.dem), cx + 178, cy + 123, 22, d.dem > 18 ? '#e0301e' : INK, 'left', 800);
+    // stamp
+    const sc = d.pass ? '#1f9a43' : '#e0301e';
+    x.save(); x.translate(cx + cw - 70, cy + 30); x.rotate(-0.12);
+    ui.rr(x, -52, -17, 104, 34, 8); x.lineWidth = 4; x.strokeStyle = sc; x.stroke();
+    ui.plain(x, d.pass ? 'PASSED' : 'FAILED', 0, 1, 22, sc, 'center', 800);
+    x.restore();
+    // one row per course
+    d.rows.forEach((r, i) => {
+      const y = top + i * 22;
+      if (i) { x.strokeStyle = '#e5d8bd'; x.lineWidth = 1.5; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(cx + 14, y - 11); x.lineTo(cx + cw - 14, y - 11); x.stroke(); x.setLineDash([]); }
+      ui.plain(x, `${i + 1}. ${r.title}`, cx + 16, y, 14, INK, 'left', 700);
+      ui.plain(x, '★'.repeat(r.stars) + '☆'.repeat(3 - r.stars), cx + cw - 78, y, 14, '#e39a00', 'center', 800);
+      ui.plain(x, r.dem == null ? '-' : r.dem + (r.fail ? ' ✗' : ''), cx + cw - 16, y, 14, r.fail ? '#e0301e' : INK, 'right', 800);
+    });
+    ui.plain(x, 'Play it: ' + SITE, W / 2, H - 28, 14, INK, 'center', 800);
+    ui.plain(x, 'A game, just for fun. Not an official test result.', W / 2, H - 12, 10, INK, 'center', 700);
+    return c;
+  }
+  // The picture is made as soon as the result shows, so the tap can open the share sheet straight away.
+  function shareSetup(btn, d) {
+    if (!btn) return;
+    let file = null;
+    const name = `licence-rider-${d.lv.short}.png`;
+    const make = () => { try { shareCard(d).toBlob((b) => { if (b) file = new File([b], name, { type: 'image/png' }); }, 'image/png'); } catch (e) { /* no canvas export */ } };
+    document.fonts && document.fonts.ready ? document.fonts.ready.then(make) : make();
+    const save = () => {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      btn.textContent = '✅ Picture saved';
+    };
+    btn.onclick = async () => {
+      if (!file) { LR.audio.bonk(); return; }
+      LR.audio.good();
+      const text = `I ${d.pass ? 'passed' : 'took'} the ${d.lv.name} TP Test on Licence Rider! ★ ${d.stars}/${d.max}, ${d.dem} demerit points.`;
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: 'Licence Rider', text: `${text} https://${SITE}/` }); }
+        catch (e) { if (e && e.name !== 'AbortError') save(); }   // closing the share sheet is not an error
+      } else save();
+    };
+  }
 
   /* ---------- cartoon licence card: earned with ★★★ on every course of all 3 classes, or by passing all 3 TP Tests ---------- */
   function riderFace() {

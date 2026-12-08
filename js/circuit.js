@@ -117,6 +117,8 @@
     for (const [wx, wy, ww, wh] of MAP.walls || []) d = Math.max(d, Math.min(px - (wx - pad), wx + ww + pad - px, py - (wy - pad), wy + wh + pad - py));
     return d;
   };
+  // the START area: the paved pad round the START box, inside its grass frame (map px 911-1010 x 457-685)
+  const inStartArea = (x, y) => { const px = x / M, py = y / M; return px > 911 && px < 1010 && py > 457 && py < 685; };
   LR.circuitRoadAt = (px, py) => (MASK || init(), maskAt(px, py));   // map px; used by the marking check
   // nearest road point to a map-px position (stations snap onto the road)
   function snap(px, py) {
@@ -178,12 +180,13 @@
   /* ---------- tiny life on the map, purely for looks (owner's request): birds on the grass that scatter when you ride
      close, the instructor waving by the START box, a cat napping in the car park ---------- */
   const LIFE = { cat: [405, 512], coach: [1024, 586] };   // map px: car park block west of the slopes; on the grass patch east of the START box (owner's request)
+  const KEEP = [LIFE.coach, LIFE.cat];   // map px the birds keep clear of (testers and the queue are added below)
   const BIRD_COLS = ['#8a6a4f', '#6f7b8a', '#a57d5c', '#5d6b52'];
   let LIFE_CTX = null;
   function grassSpot(px, py) {   // map px: on the grass inside the wall, clear of the road, buildings and the closed-off area
     if (!LIFE_CTX) LIFE_CTX = document.createElement('canvas').getContext('2d');
     if (!LIFE_CTX.isPointInPath(P.bounds, px, py) || inClosed(m(px), m(py))) return false;
-    if (U.dist(px, py, LIFE.coach[0], LIFE.coach[1]) < 15 || U.dist(px, py, LIFE.cat[0], LIFE.cat[1]) < 15) return false;   // birds keep clear of the instructor and the cat
+    if (KEEP.some(([kx, ky]) => U.dist(px, py, kx, ky) < 15)) return false;   // birds keep clear of the instructor, the cat and the other people
     for (const b of P.buildings) if (LIFE_CTX.isPointInPath(b, px, py)) return false;
     for (const [dx, dy] of [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]]) if (maskAt(px + dx, py + dy)) return false;
     return true;
@@ -236,10 +239,12 @@
     const fa = Math.atan2(s.y - m(LIFE.coach[1]), s.x - m(LIFE.coach[0]));
     this.face += ((((fa - this.face) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) * Math.min(1, dt * 3);   // turn to face the bike
     this.wave = U.dist(s.x, s.y, m(LIFE.coach[0]), m(LIFE.coach[1])) < 14 ? Math.min(1, this.wave + dt * 3) : Math.max(0, this.wave - dt * 2);
+    this.updateMore(dt, s);
   };
   // screen space: X/Y map metres to screen px, sc = px per metre
   Life.prototype.draw = function (ctx, X, Y, sc, W, H) {
     const t = this.t, INK = ui.INK, on = (x, y, pad = 60) => x > -pad && x < W + pad && y > -pad && y < H + pad;
+    this.drawMore(ctx, X, Y, sc, W, H);
     // birds (seen from above): pecking, hopping, and flapping away
     for (const b of this.birds) {
       const gx = X(b.x), gy = Y(b.y);
@@ -330,6 +335,213 @@
         ui.plain(ctx, 'Ride safe!', bx + 38, by - 1, 13, INK, 'center', 800);
         ctx.restore();
       }
+    }
+  };
+
+  /* ---------- more life (owner's request): a slow L-plate car and a wobbly learner rider going round the roads, a tester
+     with a clipboard beside each course, learners queueing by the START box, and leaves blowing across the road.
+     The car and the rider stop for the player; riding into either is a gentle hard stop, like a barrier. ---------- */
+  // their lap, in map px along lane centres: top road east, right road south, middle road west, left road north, the curve
+  const LAP = (() => {
+    const pts = [], q = (a, c, b, n = 10) => { for (let i = 1; i <= n; i++) { const t = i / n, u = 1 - t; pts.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]); } };
+    const cub = (a, c1, c2, b, n = 28) => { for (let i = 1; i <= n; i++) { const t = i / n, u = 1 - t; pts.push([u * u * u * a[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * b[0], u * u * u * a[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * b[1]]); } };
+    pts.push([750, 171], [1400, 171]); q([1400, 171], [1444, 171], [1444, 215]);
+    pts.push([1444, 393]); q([1444, 393], [1444, 422], [1412, 422]);
+    pts.push([400, 424]); q([400, 424], [346, 424], [346, 392]);
+    cub([346, 392], [346, 268], [455, 171], [750, 171]);
+    const P = pts.map(([x, y]) => [x * M, y * M]), acc = [0];
+    for (let i = 1; i < P.length; i++) acc.push(acc[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    return { P, acc, len: acc[acc.length - 1] };
+  })();
+  function lapAt(d) {   // metres along the lap -> { x, y, h }
+    d = ((d % LAP.len) + LAP.len) % LAP.len;
+    let lo = 0, hi = LAP.acc.length - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; LAP.acc[mid] <= d ? (lo = mid) : (hi = mid); }
+    const a = LAP.P[lo], b = LAP.P[hi], t = (d - LAP.acc[lo]) / Math.max(1e-6, LAP.acc[hi] - LAP.acc[lo]);
+    return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, h: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+  }
+  const QUEUE = [[1027, 612], [1027, 626], [1027, 640], [1027, 654]];   // map px: learners waiting on the grass patch, behind the instructor
+  const QUEUE_COLS = [['#ffd84d', '#e8473f'], ['#5ad1e6', '#2f6fe0'], ['#ff8fb1', '#6b4fd8'], ['#ffffff', '#3fbf5f']];   // helmet, jacket
+  KEEP.push(...QUEUE);
+  const CAR_COLS = ['#f4f1e8', '#ffd84d', '#ffb3c7', '#a9d8ff', '#c9f0c0', '#d9d2ff'], CAR_STRIPES = ['#19b3a6', '#e8473f', '#2f6fe0', '#ff9f1a'];
+  const NPC_HELMETS = ['#ffd84d', '#ff8fb1', '#5ad1e6', '#b7f06a', '#ff9f3c', '#c9a6ff'];
+  const START_TESTER = [790, 670];   // map px: the solid car park block south-west of START
+  const LEAF_COLS = ['#7ab648', '#a8c64a', '#e0b23a', '#d9822b', '#9c6b3a'];
+
+  Life.prototype.more = function () {   // set up once the map is ready
+    if (this.npcs) return;
+    // a different mix every visit (owner's request): 2 to 4 learners, at least one car and one rider, each with its own
+    // colours, bike, speed and wobble, starting at random places round the lap
+    const count = 2 + Math.floor(Math.random() * 3), kinds = ['car', 'rider'], at0 = Math.random();
+    while (kinds.length < count) kinds.push(Math.random() < 0.5 ? 'car' : 'rider');
+    kinds.sort(() => Math.random() - 0.5);
+    this.npcs = kinds.map((kind, i) => {
+      const d = LAP.len * (at0 + (i + U.rand(-0.25, 0.25)) / count);
+      return kind === 'car'
+        ? { kind, d, v: 0, base: U.rand(2.8, 4.2), half: 2.0, r: 1.25, body: U.pick(CAR_COLS), stripe: U.pick(CAR_STRIPES) }
+        : { kind, d, v: 0, base: U.rand(3.6, 5.0), half: 1.0, r: 0.95, helmet: U.pick(NPC_HELMETS), model: U.pick(Object.keys(LR.bike.MODELS)),
+          wob: U.rand(0.12, 0.42), wf: U.rand(1.4, 2.5), ph: U.rand(0, 7) };
+    });
+    for (const n of this.npcs) Object.assign(n, lapAt(n.d));
+    this.testers = []; KEEP.length = 2 + QUEUE.length;   // drop the testers of an earlier class
+    for (const id of LR.order) {   // a tester stands on the nearest bit of grass beside each of this class's courses
+      const st = STATIONS[id]; if (!st) continue;
+      let spot = null;
+      for (let r = 26; r <= 90 && !spot; r += 6) for (let a = 0; a < 20 && !spot; a++) {
+        const px = st.x / M + Math.cos((a / 20) * 2 * Math.PI) * r, py = st.y / M + Math.sin((a / 20) * 2 * Math.PI) * r;
+        if (grassSpot(px, py) && wallDepth(m(px), m(py)) <= 0) spot = [px, py];
+      }
+      if (spot) { this.testers.push({ x: m(spot[0]), y: m(spot[1]), sx: st.x, sy: st.y, face: Math.atan2(st.y - m(spot[1]), st.x - m(spot[0])), note: 0 }); KEEP.push(spot); }
+    }
+    // plus one the owner placed: on the big grass block at 8 o'clock from START (south-west, across the road), watching the START box
+    { const [px, py] = START_TESTER; this.testers.push({ x: m(px), y: m(py), sx: START.x, sy: START.y, face: Math.atan2(START.y - m(py), START.x - m(px)), note: 0 }); KEEP.push(START_TESTER); }
+    this.queue = QUEUE.map(([px, py], i) => ({ x: m(px), y: m(py), face: -Math.PI / 2, col: QUEUE_COLS[i % QUEUE_COLS.length], ph: i * 1.7 }));
+    this.leaves = []; this.wind = 0.35;
+    this.birds = this.birds.filter((b) => !KEEP.some(([kx, ky]) => U.dist(b.x / M, b.y / M, kx, ky) < 15));
+  };
+  const turnTo = (cur, want, k) => cur + ((((want - cur) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) * k;
+
+  Life.prototype.updateMore = function (dt, s) {
+    this.more();
+    this.people = s.mode === 'test';   // testers and the queue only turn up for the TP Test, not in Self Practice (owner's request)
+    const t = this.t;
+    // traffic: keep a gap to whoever is ahead on the lap, and stop for the player's bike
+    for (const n of this.npcs) {
+      let want = n.base;
+      for (const o of this.npcs) {
+        if (o === n) continue;
+        const gap = (((o.d - n.d) % LAP.len) + LAP.len) % LAP.len - o.half - n.half;
+        if (gap < 9) want = Math.min(want, gap < 4 ? 0 : o.v * 0.9);
+      }
+      const dx = s.x - n.x, dy = s.y - n.y, fx = dx * Math.cos(n.h) + dy * Math.sin(n.h), fy = -dx * Math.sin(n.h) + dy * Math.cos(n.h);
+      if (fx > -n.half && fx < n.half + 7 && Math.abs(fy) < 2.4) want = 0;                 // the player is just ahead
+      else if (Math.hypot(dx, dy) < n.half + 2.5) want = 0;                                 // or right beside
+      n.v = U.approach(n.v, want, (want < n.v ? 6 : 1.5) * dt);
+      n.d += n.v * dt;
+      const p = lapAt(n.d);
+      if (n.kind === 'rider') {   // the learner wobbles along
+        const w = Math.sin(t * n.wf + n.ph) * n.wob * Math.min(1, n.v / 2);
+        n.lean = Math.cos(t * n.wf + n.ph) * (n.wob / 0.6) * Math.min(1, n.v / 2);
+        p.x += -Math.sin(p.h) * w; p.y += Math.cos(p.h) * w; p.h += n.lean * 0.16;
+      }
+      n.x = p.x; n.y = p.y; n.h = p.h;
+    }
+    // testers turn to watch the bike when it is near, and scribble a note
+    for (const p of this.testers) {
+      const near = U.dist(p.x, p.y, s.x, s.y) < 16;
+      p.face = turnTo(p.face, near ? Math.atan2(s.y - p.y, s.x - p.x) : Math.atan2(p.sy - p.y, p.sx - p.x), Math.min(1, dt * 3));
+      p.note = near ? Math.min(1, p.note + dt * 2) : Math.max(0, p.note - dt * 2);
+    }
+    for (const p of this.queue) {
+      const near = U.dist(p.x, p.y, s.x, s.y) < 12;
+      p.face = turnTo(p.face, near ? Math.atan2(s.y - p.y, s.x - p.x) : -Math.PI / 2 + Math.sin(t * 0.5 + p.ph) * 0.35, Math.min(1, dt * 2.5));
+    }
+    // leaves: the wind comes in gusts from the north-west; leaves skitter across in the gusts and settle between them
+    const gust = Math.max(0, Math.sin(t * 0.37) * 0.7 + Math.sin(t * 0.83 + 1.3) * 0.5);
+    this.wind = gust;
+    const wa = 0.5 + Math.sin(t * 0.11) * 0.35, wx = Math.cos(wa), wy = Math.sin(wa);
+    if (this.leaves.length < 16 && Math.random() < dt * (0.6 + gust * 5)) {
+      const side = U.rand(-22, 22), back = U.rand(14, 24);
+      this.leaves.push({ x: s.x - wx * back - wy * side, y: s.y - wy * back + wx * side, k: U.rand(0.6, 1.25), rot: U.rand(0, 7), spin: U.rand(-7, 7), ph: U.rand(0, 7),
+        col: U.pick(LEAF_COLS), size: U.rand(0.2, 0.34), age: 0 });
+    }
+    for (const l of this.leaves) {
+      const v = (0.25 + gust * 4.6) * l.k, sw = Math.sin(t * 2.3 + l.ph) * 0.5 * gust;
+      l.x += (wx * v - wy * sw) * dt; l.y += (wy * v + wx * sw) * dt;
+      l.rot += l.spin * dt * Math.min(1, v / 2); l.age += dt;
+    }
+    this.leaves = this.leaves.filter((l) => l.age < 40 && U.dist(l.x, l.y, s.x, s.y) < 36);
+  };
+  // riding into the car or the other rider? (moving away from them is always allowed)
+  Life.prototype.blocks = function (x, y, x0, y0) {
+    for (const n of this.npcs || []) {
+      for (const off of n.kind === 'car' ? [-0.9, 0.9] : [0]) {
+        const cx = n.x + Math.cos(n.h) * off, cy = n.y + Math.sin(n.h) * off, d1 = Math.hypot(x - cx, y - cy);
+        if (d1 < n.r + 0.5 && d1 <= Math.hypot(x0 - cx, y0 - cy)) return n.kind;
+      }
+    }
+    return null;
+  };
+
+  // a person seen from above, in a frame where +x is the way they face (1 unit = sc * 1.45 px, like the instructor)
+  function person(ctx, sx, sy, sc, face, o) {
+    const k = sc * 1.45, INK = ui.INK;
+    ctx.save(); ctx.translate(sx, sy);
+    ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(0.08 * k, 0.1 * k, 0.3 * k, 0.24 * k, 0, 0, 7); ctx.fill();
+    ctx.rotate(face); ctx.scale(k, k);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 0.025;
+    ctx.fillStyle = '#2a3550'; for (const sd of [-1, 1]) { ctx.beginPath(); ctx.ellipse(0.15, sd * 0.08, 0.08, 0.05, 0, 0, 7); ctx.fill(); }   // shoes
+    if (o.clip != null) {   // both arms forward, holding a clipboard; the right hand scribbles when the bike is near
+      for (const sd of [-1, 1]) { ctx.lineWidth = 0.085; ctx.strokeStyle = o.top; ctx.beginPath(); ctx.moveTo(0.02, sd * 0.22); ctx.lineTo(0.2, sd * 0.13); ctx.stroke(); }
+      ctx.lineWidth = 0.02; ctx.strokeStyle = INK; ctx.fillStyle = '#b98a54'; ui.rr(ctx, 0.17, -0.14, 0.24, 0.28, 0.03); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.fillRect(0.2, -0.11, 0.18, 0.22);
+      ctx.strokeStyle = '#9aa3b5'; ctx.lineWidth = 0.014; for (const lx of [0.24, 0.29, 0.34]) { ctx.beginPath(); ctx.moveTo(lx, -0.08); ctx.lineTo(lx, 0.08); ctx.stroke(); }
+      const hy = 0.1 + (o.clip > 0 ? Math.sin(o.t * 16) * 0.03 * o.clip : 0);
+      ctx.fillStyle = '#f2c79b'; ctx.strokeStyle = INK; ctx.lineWidth = 0.02;
+      ctx.beginPath(); ctx.arc(0.22, -0.13, 0.05, 0, 7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0.27, hy, 0.05, 0, 7); ctx.fill(); ctx.stroke();
+    } else {
+      for (const sd of [-1, 1]) { ctx.lineWidth = 0.085; ctx.strokeStyle = o.top; ctx.beginPath(); ctx.moveTo(0, sd * 0.21); ctx.lineTo(0.04, sd * 0.3); ctx.stroke(); }   // arms by the sides
+    }
+    ctx.lineWidth = 0.025; ctx.strokeStyle = INK;
+    ctx.fillStyle = o.top; ctx.beginPath(); ctx.ellipse(0, 0, 0.14, 0.26, 0, 0, 7); ctx.fill(); ctx.stroke();   // shoulders
+    if (o.vest) { ctx.fillStyle = o.vest; ctx.beginPath(); ctx.ellipse(-0.01, 0, 0.1, 0.17, 0, 0, 7); ctx.fill(); }
+    if (o.helmet) {   // crash helmet with a dark visor at the front
+      ctx.fillStyle = o.helmet; ctx.beginPath(); ctx.arc(0.02, 0, 0.15, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#2c2f36'; ctx.lineWidth = 0.05; ctx.beginPath(); ctx.arc(0.02, 0, 0.115, -0.75, 0.75); ctx.stroke();
+    } else {      // cap with its peak forward
+      ctx.fillStyle = o.cap; ctx.beginPath(); ctx.ellipse(0.15, 0, 0.09, 0.1, 0, -Math.PI / 2, Math.PI / 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0.01, 0, 0.14, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0.01, 0, 0.03, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+  }
+  // L plate: white square, red L (frame: +x forward, metres)
+  function lPlate(ctx, x, y, sz) {
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = ui.INK; ctx.lineWidth = sz * 0.08; ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz); ctx.strokeRect(x - sz / 2, y - sz / 2, sz, sz);
+    ctx.fillStyle = '#e8222f'; ctx.fillRect(x - sz * 0.28, y - sz * 0.26, sz * 0.5, sz * 0.16); ctx.fillRect(x - sz * 0.28, y - sz * 0.26, sz * 0.16, sz * 0.5);   // reads upright from behind the car
+  }
+
+  Life.prototype.drawMore = function (ctx, X, Y, sc, W, H) {
+    if (!this.npcs) return;
+    const t = this.t, INK = ui.INK, on = (x, y, pad = 80) => x > -pad && x < W + pad && y > -pad && y < H + pad;
+    // leaves (under everything that moves)
+    for (const l of this.leaves) {
+      const lx = X(l.x), ly = Y(l.y); if (!on(lx, ly, 20)) continue;
+      const r = Math.max(3.2, l.size * sc), flip = 0.35 + 0.65 * Math.abs(Math.cos(l.rot * 0.7 + l.ph));
+      ctx.save(); ctx.globalAlpha = Math.min(1, l.age * 2, (40 - l.age) * 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.beginPath(); ctx.ellipse(lx + 1.5, ly + 2, r * 0.8, r * 0.4, l.rot, 0, 7); ctx.fill();
+      ctx.translate(lx, ly); ctx.rotate(l.rot); ctx.scale(1, flip);
+      ctx.beginPath(); ctx.moveTo(-r, 0); ctx.quadraticCurveTo(0, -r * 0.75, r, 0); ctx.quadraticCurveTo(0, r * 0.75, -r, 0); ctx.closePath();
+      ctx.fillStyle = l.col; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(58,42,26,0.55)'; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-r * 0.8, 0); ctx.lineTo(r * 1.25, 0); ctx.stroke();   // midrib and stalk
+      ctx.restore();
+    }
+    // testers and the queue of learners
+    if (this.people) for (const p of this.testers) { const px = X(p.x), py = Y(p.y); if (on(px, py)) person(ctx, px, py, sc, p.face, { top: '#f4f1e8', cap: '#27364f', clip: p.note, t }); }
+    if (this.people) for (const p of this.queue) { const px = X(p.x), py = Y(p.y); if (on(px, py)) person(ctx, px, py, sc, p.face, { top: p.col[1], vest: '#ffe03a', helmet: p.col[0] }); }
+    // traffic
+    for (const n of this.npcs) {
+      const nx = X(n.x), ny = Y(n.y); if (!on(nx, ny, 120)) continue;
+      if (n.kind === 'rider') {
+        LR.bike.withModel(n.model, () => LR.bike.top(ctx, nx, ny, n.h, sc, { lean: n.lean || 0, steer: (n.lean || 0) * 0.3, helmet: n.helmet }));
+        if (!LR.bike.MODELS[n.model].lplate) { ctx.save(); ctx.translate(nx, ny); ctx.rotate(n.h); ctx.scale(sc, sc); lPlate(ctx, -1.02, 0, 0.26); ctx.restore(); }   // every learner shows an L plate
+        continue;
+      }
+      ctx.save(); ctx.translate(nx, ny); ctx.rotate(n.h); ctx.scale(sc, sc);
+      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ui.rr(ctx, -2.0, -0.78, 4.15, 1.8, 0.4); ctx.fill();
+      ctx.fillStyle = '#1b1d22'; for (const [wx, wy] of [[-1.25, -0.9], [-1.25, 0.72], [1.15, -0.9], [1.15, 0.72]]) ctx.fillRect(wx - 0.3, wy, 0.6, 0.18);   // tyres
+      ctx.lineWidth = 0.06; ctx.strokeStyle = INK; ctx.lineJoin = 'round';
+      ui.rr(ctx, -2.0, -0.85, 4.0, 1.7, 0.42); ctx.fillStyle = n.body; ctx.fill(); ctx.stroke();   // body
+      ctx.fillStyle = n.stripe; ctx.fillRect(-1.9, -0.85, 3.7, 0.16); ctx.fillRect(-1.9, 0.69, 3.7, 0.16);   // driving-school stripes
+      ui.rr(ctx, -2.0, -0.85, 4.0, 1.7, 0.42); ctx.stroke();
+      ctx.fillStyle = '#33485e'; ui.rr(ctx, 0.3, -0.68, 0.62, 1.36, 0.14); ctx.fill();   // windscreen
+      ui.rr(ctx, -1.5, -0.64, 0.42, 1.28, 0.12); ctx.fill();                               // rear window
+      ctx.fillStyle = '#ffffff'; ui.rr(ctx, -1.0, -0.62, 1.22, 1.24, 0.16); ctx.fill(); ctx.lineWidth = 0.04; ctx.stroke();   // roof
+      ctx.fillStyle = '#ffe680'; ctx.fillRect(1.86, -0.72, 0.12, 0.3); ctx.fillRect(1.86, 0.42, 0.12, 0.3);   // headlights
+      ctx.fillStyle = n.v < 0.3 ? '#ff2d3d' : '#b3202b'; ctx.fillRect(-1.98, -0.72, 0.1, 0.3); ctx.fillRect(-1.98, 0.42, 0.1, 0.3);   // tail lights, bright when stopped
+      ctx.fillStyle = INK; ctx.fillRect(0.55, -1.0, 0.16, 0.14); ctx.fillRect(0.55, 0.86, 0.16, 0.14);   // mirrors
+      lPlate(ctx, -0.4, 0, 0.62);   // L plate on the roof
+      ctx.restore();
     }
   };
 
@@ -473,9 +685,14 @@
     else if (brake) s.v = Math.max(0, s.v - BRAKE * dt);
     else if (s.v < target) s.v = Math.min(target, s.v + ACC * (0.35 + s.c) * dt);
     else s.v = Math.max(target, s.v - DRAG * dt * (1 + s.v / 6));
+    // TP Test: having to reverse and push the bike costs 20 demerit points, once per test; free inside the START area (owner's requests)
+    if (s.mode === 'test' && s.v < -0.05 && !s.pushed && !inStartArea(s.x, s.y)) {
+      s.pushed = true; s.dem += 20;
+      LR.audio.bad(); LR.vibrate([80, 40, 80]); LR.fx.show('PUSHED BACK!', '#ff5a3c', '+20 demerit points');
+    }
     const lean = U.clamp(I.tilt / 32, -1, 1);
     this.lean = lean;
-    const x0 = s.x, y0 = s.y;
+    const x0 = s.x, y0 = s.y; let hitNpc = null;
     this.move(dt, lean);
     // cones: a hard stop, no demerits; push back out
     if (inClosed(s.x, s.y)) {
@@ -486,6 +703,15 @@
     else if (wallDepth(s.x, s.y) > 0 && wallDepth(s.x, s.y) >= wallDepth(x0, y0)) {   // moving away from it is always allowed
       s.x = x0; s.y = y0; s.v = 0; s.c = 0;
       if (!this.coneT || s.time - this.coneT > 2) { this.coneT = s.time; LR.audio.bonk(); LR.vibrate(40); LR.fx.show('BLOCKED!', '#ff7a1a', 'Barrier · push back ◀'); }
+    }
+    // hitting a learner's car or bike is a crash, however slight the touch: the WASTED-style screen, but it says CRASHED (owner's request)
+    else if ((hitNpc = this.life.blocks(s.x, s.y, x0, y0))) {
+      const what = hitNpc === 'car' ? "a learner's car" : 'another rider';
+      s.x = x0; s.y = y0; s.v = 0; s.c = 0;
+      this.crash = { t: 0, spin: (Math.random() < 0.5 ? -1 : 1) * 5, title: 'CRASHED',
+        sub: `You hit ${what}`, warn: `You crashed into ${what}! Keep your distance from other learners.` };
+      LR.fx.clear(); LR.audio.engineStop(); LR.audio.bonk(); LR.audio.bad(); LR.vibrate([200, 80, 300]);
+      return;
     }
     LR.audio.engineSet(1300 + Math.max(0, s.v) * 380 + s.c * 900 + (brake ? -300 : 0), 0.06);
 
@@ -544,7 +770,7 @@
     if (c.t < 0.7) { s.h += c.spin * (1 - c.t / 0.7) * dt; this.lean = U.clamp((this.lean || 0) + Math.sign(c.spin) * 3 * dt, -1, 1); }
     if (c.t > 3.6 && !c.gone) {
       c.gone = true; this.leave(); LR.fx.clear();
-      LR.app.menu({ warn: `You hit the grass at ${c.kmh} km/h and crashed! Don't ride so fast: slow down below ${CRASH_KMH} km/h.` });
+      LR.app.menu({ warn: c.warn || `You hit the grass at ${c.kmh} km/h and crashed! Don't ride so fast: slow down below ${CRASH_KMH} km/h.` });
     }
   };
   CircuitScene.prototype.drawCrash = function (ctx) {
@@ -558,8 +784,8 @@
     const a = Math.min(1, (t - 0.9) / 0.35), y = H * 0.45, k = 1 + 0.25 * (1 - a);
     ctx.save(); ctx.globalAlpha = a;
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, y - 52, W, 112);
-    ctx.save(); ctx.translate(W / 2, y); ctx.scale(k, k); ui.text(ctx, 'WASTED', 0, 0, 58, '#e0342b'); ctx.restore();   // lands with a little zoom
-    ui.plain(ctx, `Too fast! Hit the grass at ${this.crash.kmh} km/h`, W / 2, y + 42, 15, '#fff', 'center', 800);
+    ctx.save(); ctx.translate(W / 2, y); ctx.scale(k, k); ui.text(ctx, this.crash.title || 'WASTED', 0, 0, this.crash.title ? 52 : 58, '#e0342b'); ctx.restore();   // lands with a little zoom
+    ui.plain(ctx, this.crash.sub || `Too fast! Hit the grass at ${this.crash.kmh} km/h`, W / 2, y + 42, 15, '#fff', 'center', 800);
     ctx.restore();
   };
 
@@ -765,14 +991,27 @@
     // traffic light heads at the box corners (north–south pair, east–west pair)
     const head = (x, y, axis, rot) => {
       const col = lightAt(s.lightT, axis);
-      ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(2.6 * K, 2.6 * K);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(2.34 * K, 2.34 * K);   // 90% of the first size (owner's request)
+      // the head lies along its road, red nearest the junction, and a short pole sticks out of its short green end, towards the riders it is for (owner's request)
+      ctx.lineCap = 'round'; ctx.strokeStyle = '#1b1d22'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(0, 7.6); ctx.stroke();
+      ctx.strokeStyle = '#aab0bb'; ctx.lineWidth = 0.75; ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(0, 7.6); ctx.stroke();
       ui.rr(ctx, -1.8, -4.6, 3.6, 9.2, 1); ctx.fillStyle = '#1b1d22'; ctx.fill();
       [['r', '#ff3b30', -1], ['a', '#ffb31a', 0], ['g', '#2fd35a', 1]].forEach(([k, c, i]) => { ctx.beginPath(); ctx.arc(0, i * 2.9, 1.2, 0, 7); ctx.fillStyle = col === k ? c : '#3a3d44'; ctx.fill(); });
       ctx.restore();
     };
     const o = 12 * K;
-    head(x1 + o, y1 + o * 1.4, 'ns', 0); head(x0 - o, y0 - o * 1.4, 'ns', Math.PI);
-    head(x1 + o * 1.4, y0 - o, 'ew', -Math.PI / 2); head(x0 - o * 1.4, y1 + o, 'ew', Math.PI / 2);
+    // each head stands on the rider's own (left) side of the road it controls, right at that road's edge, so nobody has to
+    // look across the junction (owner's requests). The edge is found once by walking from the corner towards the road.
+    if (!this.heads) {
+      const o = 12 * K, a = 20 * K;
+      this.heads = [[x0 - o, y1 + a, 1, 0, 'ns', 0], [x1 + o, y0 - a, -1, 0, 'ns', Math.PI],                 // northbound (south-west corner), southbound (north-east)
+        [x0 - a, y0 - o, 0, 1, 'ew', Math.PI / 2], [x1 + a, y1 + o, 0, -1, 'ew', -Math.PI / 2, 7 * K]].map(([x, y, dx, dy, axis, rot, nudge = 0]) => {   // eastbound (north-west), westbound (south-east)
+        let n = 0; while (n < 60 * K && !onRoad(m(x + dx * n), m(y + dy * n))) n++;
+        n = Math.max(0, n - 6.5 * K) + nudge;   // head centre 0.65 m back from the road edge; the east arm's light sits 0.7 m nearer still (owner's request)
+        return [x + dx * n, y + dy * n, axis, rot];
+      });
+    }
+    for (const [x, y, axis, rot] of this.heads) head(x, y, axis, rot);
 
     // START / END pad: a 3.2 m square (owner's request), painted as a white parking bay open to the north, the way the bike leaves (owner's request)
     const sx = START.x / M, sy = START.y / M, pw = 1.6 / M, ph = 1.6 / M;
@@ -866,10 +1105,11 @@
   // cream screen with the speed in big outlined numbers, a round gear badge, and a green-yellow-red rev bar
   CircuitScene.prototype.drawDash = function (ctx, x, y, w, h) {
     const s = this.s, k = w / 200, INK = ui.INK, kmh = Math.min(199, Math.round(Math.max(0, s.v) * 3.6)), push = s.v < -0.05;
-    // gears 1-4 (no 5th on the circuit; owner's request): a new gear every 9 km/h, 4th from 27 km/h up to the class's top speed
-    const gear = push ? 'R' : kmh < 1 ? 'N' : Math.min(4, 1 + Math.floor(kmh / 9));
-    const top = Math.max(36, (LR.P('circuit') || {}).vmax || VMAX * 3.6);
-    const inGear = gear === 'N' || gear === 'R' ? 0 : gear === 4 ? (kmh - 27) / (top - 27) : (kmh - (gear - 1) * 9) / 9;
+    // gears 1-4 (no 5th on the circuit; owner's request): 1st to 3rd share the range below the class's top speed,
+    // and 4th shows only once the bike is at that top speed (owner's request)
+    const top = Math.max(36, (LR.P('circuit') || {}).vmax || VMAX * 3.6), span = top / 3;
+    const gear = push ? 'R' : kmh < 1 ? 'N' : kmh >= Math.round(top) - 1 ? 4 : Math.min(3, 1 + Math.floor(kmh / span));
+    const inGear = gear === 'N' || gear === 'R' ? 0 : gear === 4 ? 0.55 : (kmh - (gear - 1) * span) / span;
     const rpm = U.clamp(gear === 'N' || gear === 'R' ? 0.12 + s.c * 0.5 : 0.2 + inGear * 0.62 + s.c * 0.15, 0, 1);
     ctx.save();
     // bezel, with a button-style drop shadow
