@@ -6,3 +6,9 @@ compatibility_date = "2026-01-01"
 GAME_SHORT_NAME = "licencerider"   # the short name from BotFather's /newgame
 GAME_URL = "https://alphaxie1988.github.io/moto/"
 ALLOW_ORIGIN = "https://alphaxie1988.github.io"
+
+# Global high scores: the free D1 database the relay keeps each player's best in (the id is not a secret)
+[[d1_databases]]
+binding = "DB"
+database_name = "licence-rider-scores"
+database_id = "88f5f2eb-1b45-4bda-a403-cd2f66968369"
