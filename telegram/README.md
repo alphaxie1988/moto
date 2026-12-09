@@ -4,8 +4,9 @@ Telegram's Games platform keeps a high-score table for every chat the game is sh
 GitHub Pages. This folder is the small relay that talks to Telegram with the bot's secret token. It runs on
 Cloudflare Workers' free plan (100,000 requests a day) and stores nothing.
 
-**Score:** a passed TP Test is worth 1000 × the class (2B = 1, 2A = 2, 2 = 3), plus 10 per star, minus the demerit
-points. A failed test still scores its stars. Telegram keeps each player's best.
+**High score:** a running total that goes up with every gain. Course stars share a pot per class (2B 400, 2A 500,
+Class 2 600; about 22 / 24 / 25 a star), and each class's best passed TP Test is worth 1000 / 1200 / 1300 minus the
+square of its demerit points. A failed test adds nothing itself. A perfect player has exactly 5000. It is sent whenever it rises.
 
 ## One-time setup
 

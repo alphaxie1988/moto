@@ -21,7 +21,7 @@
 const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-const PASS_HOURS = 24, MAX_SCORE = 100000;
+const PASS_HOURS = 24, MAX_SCORE = 5000;   // the game's highest possible total (see js/telegram.js)
 
 async function sign(secret, text) {
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);

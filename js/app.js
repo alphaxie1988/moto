@@ -202,7 +202,7 @@
       ${LR.levelOrder.map((id, i) => {
         const lv = LR.levels[id], open = P.unlocked(id), prev = LR.levelOrder[i - 1];
         return `<button class="lvl ${open ? '' : 'locked'} ${id === LR.level ? 'cur' : ''}" data-lv="${id}" ${open ? '' : 'aria-disabled="true"'}>
-          <div class="lvl-top"><span class="diff" style="background:${lv.color}">${lv.diff}</span><b>${lv.name}</b>${id === LR.level ? '<span class="cur-tag">current</span>' : ''}</div>
+          <div class="lvl-top"><span class="diff" style="background:${lv.color}">${lv.diff}</span><b>${lv.name}</b></div>
           <div class="lvl-mid"><canvas class="lvl-bike" data-bike="${lv.bike}"></canvas>
             <div><div class="bike-nm">${lv.bike}</div><small>${lv.cc}</small></div></div>
           ${open
@@ -413,6 +413,7 @@
     app.results[id] = res;
     const nxt = LR.progress.next(LR.level), wasOpen = nxt && LR.progress.unlocked(nxt), wasAll = LR.progress.licenceEarned();
     LR.progress.record(LR.level, id, res.stars);
+    if (LR.tg && LR.tg.on) LR.tg.sync();   // opened from Telegram: a new best star raises the high score straight away
     const grand = !wasAll && LR.progress.licenceEarned();
     if (grand) setTimeout(() => LR.audio.fanfare(), 1100);
     const unlocked = nxt && !wasOpen && LR.progress.unlocked(nxt) ? LR.levels[nxt] : null;
@@ -459,7 +460,8 @@
     const grand = !wasAll && LR.progress.licenceEarned();   // passing the last of the three TP Tests earns the licence card
     const unlocked = nxt && !wasOpen && LR.progress.unlocked(nxt) ? LR.levels[nxt] : null;
     pass ? LR.audio.fanfare() : LR.audio.sad();
-    const tgScore = LR.tg && LR.tg.on ? LR.tg.score({ pass, stars, demerits: dem, level: LR.level }) : null;   // opened from a Telegram chat: goes on its leaderboard
+    let tgScore = null, tgTest = null;   // opened from Telegram: this test's worth, and the player's high score with it counted
+    if (LR.tg && LR.tg.on) { tgTest = LR.tg.test({ pass, stars, demerits: dem, level: LR.level }); LR.tg.keepTest(LR.level, tgTest); tgScore = LR.tg.total(); }
     const today = new Date().toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
     show(`<div class="screen licence-screen">
       <h1 class="lic-h">Licence Test Result</h1>
@@ -482,18 +484,18 @@
       ${unlocked ? `<div class="unlock">🔓 <b>${unlocked.name} unlocked!</b><span>You can now ride the ${unlocked.bike}. Pick it from “Change class”.</span></div>` : ''}
       ${grand ? `<div class="unlock">🏆 <b>All 3 TP Tests passed!</b><span>You've earned your riding licence! Get ★ ${LR.progress.maxAll()} / ${LR.progress.maxAll()} for a golden one.</span>
         <button class="btn big green" id="bGrand">🪪 Collect licence</button></div>` : ''}
-      ${tgScore != null ? `<div class="unlock" id="tgBox">🏆 <b>Your score: ${tgScore}</b><span id="tgList">Sending your score…</span></div>` : ''}
+      ${tgScore != null ? `<div class="unlock" id="tgBox">🏆 <b>Your high score: ${tgScore}</b><span>${pass ? `This test: ${tgTest} points` : 'A failed test adds no test points'} · Stars: ${LR.tg.stars()} · Tests: ${LR.tg.tests()}</span><br><span id="tgList">Sending your score…</span></div>` : ''}
       <p class="tiny">Game rules: pass with 18 demerit points or fewer and no immediate-fail mistakes. Just for fun, not the official scoring.</p>
       <button class="btn big" id="bAgain">↻ Retake test</button>
       <div class="row"><button class="btn small alt" id="bShare">📤 Share result</button><button class="btn small alt" id="bHomeR">🏠 Home</button></div>
     </div>`);
     $('#bAgain').onclick = () => app.mapStart('test');
-    if (tgScore != null) LR.tg.submit(tgScore).then((r) => {
+    if (tgScore != null) LR.tg.sync(true).then((r) => {
       const el = $('#tgList'); if (!el) return;
       const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       const rows = (list) => list.slice(0, 5).map((x) => `${x.pos}. ${x.me ? '<b>' : ''}${esc(x.name)}${x.me ? '</b>' : ''} · ${x.score}`).join('<br>');
       el.innerHTML = !r.ok ? esc('Could not send it: ' + (r.error || 'try again'))
-        : (r.newBest ? 'New best! ' : 'Your best stays. ') + (r.global && r.global.rank ? `You are <b>#${r.global.rank}</b> of all riders.` : '')
+        : (r.newBest ? 'New high score! ' : '') + (r.global && r.global.rank ? `You are <b>#${r.global.rank}</b> of all riders.` : '')
           + (r.global && r.global.top.length ? '<br>🌍 Global high scores:<br>' + rows(r.global.top) : '');   // global only (owner's request)
     });
     shareSetup($('#bShare'), { lv, pass, stars, max: rows.length * 3, dem, today,
