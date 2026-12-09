@@ -697,6 +697,10 @@
       const t = U.clamp(((s.x - ax) * (bx - ax) + (s.y - ay) * (by - ay)) / L2, 0, 1), d = Math.hypot(s.x - ax - (bx - ax) * t, s.y - ay - (by - ay) * t);
       if (d < bd) { bd = d; bi = i; bt = t; }
     }
+    // distance left along the route in metres, for the "Next: ..." pill: to the route, then along it to the course
+    let left = Math.hypot(R[bi + 1][0] - R[bi][0], R[bi + 1][1] - R[bi][1]) * (1 - bt);
+    for (let i = bi + 1; i < R.length - 1; i++) left += Math.hypot(R[i + 1][0] - R[i][0], R[i + 1][1] - R[i][1]);
+    this.guideDist = bd + m(left);
     // faint dots with blurred edges along the road to the course (owner: dotted, soft, not an explicit line)
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(X(m(R[bi][0] + (R[bi + 1][0] - R[bi][0]) * bt)), Y(m(R[bi][1] + (R[bi + 1][1] - R[bi][1]) * bt)));
@@ -1049,7 +1053,7 @@
     drawWorld(ctx, s, 1 / (sc * M));
     ctx.restore();
     this.life.draw(ctx, X, Y, sc, W, H);
-    const guide = this.guideTarget();
+    const guide = this.guideTarget(); this.guideDist = null;
     this.drawGuideLine(ctx, X, Y, guide);
 
     // markers + labels (screen space so text stays readable)
@@ -1292,7 +1296,7 @@
     // where to go (test): the pill only; the owner had the middle arrow removed
     if (nxt) {
       const tx = nxt === 'end' ? START.x : STATIONS[nxt].x, ty = nxt === 'end' ? START.y : STATIONS[nxt].y;
-      const d = Math.round(U.dist(s.x, s.y, tx, ty));
+      const d = Math.round(this.guideDist != null ? this.guideDist : U.dist(s.x, s.y, tx, ty));   // along the drawn route when there is one, else straight-line
       const label = nxt === 'end' ? 'Back to START' : `Next: ${LR.games[nxt].title}`;
       ctx.font = `800 14px ${ui.FONT}`;
       const txt = `${label} · ${d} m`, tw = Math.min(W - this.mini.w - 40, ctx.measureText(txt).width + 22);
