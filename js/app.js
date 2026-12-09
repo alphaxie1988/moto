@@ -84,7 +84,7 @@
 
   function show(html) { const o = overlay(); o.innerHTML = html; o.classList.remove('hidden'); o.scrollTop = 0; }
   function hide() { overlay().classList.add('hidden'); overlay().innerHTML = ''; }
-  function quitBtn(on) { $('#quit').classList.toggle('hidden', !on); }
+  function quitBtn(on) { $('#quit').classList.toggle('hidden', !on); LR.ui.noQuit = !on; }   // noQuit: the top bar uses the cross's room
   const best = () => LR.progress.best(LR.level);
   const chip = (lv = LR.lvl()) => `<span class="cls-chip" style="background:${lv.color}">${lv.name} · ${lv.bike}</span>`;
   const starStr = (n, total = 3) => '★'.repeat(n) + '☆'.repeat(total - n);
@@ -94,7 +94,9 @@
   // The box is only in the page when LR.tg.on, so a normal visit does nothing here.
   function tgTop(sel) {
     if (!(LR.tg && LR.tg.on) || !$(sel)) return;
-    LR.tg.scores().then((r) => {
+    // Send the player's total first if it is higher than what was last sent (stars earned before the leaderboard
+    // existed, or a send that failed), then show the table.
+    LR.tg.sync().catch(() => null).then((sent) => (sent && sent.ok && sent.global ? sent : LR.tg.scores())).then((r) => {
       const el = $(sel); if (!el) return;
       const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       const rows = (list) => list.map((x) => `${x.pos}. ${x.me ? '<b>' : ''}${esc(x.name)}${x.me ? ' (you)</b>' : ''} · ${x.score}`).join('<br>');
@@ -102,8 +104,8 @@
       // global table only (owner's request; the chat's own table still lives in Telegram's chat): the top 3 show and the
       // rest opens like an accordion. No box at all until the relay has its database.
       const g = r.global, main = g ? g.top : [];
-      if (!g) { el.remove(); return; }
-      if (!main.length) { el.innerHTML = '🌍 No high scores yet. Finish a TP Test to set the first!'; return; }
+      if (!g) { if (r.globalError) el.innerHTML = '🌍 High scores: ' + esc(r.globalError); else el.remove(); return; }
+      if (!main.length) { el.innerHTML = '🌍 No high scores yet. Earn a star on any course to be the first!'; return; }
       const more = [];
       if (main.length > 3) more.push(rows(main.slice(3)));
       if (g.rank && g.rank > main.length) more.push(`… ${g.rank}. <b>You</b> · ${g.best}`);

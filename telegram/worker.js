@@ -91,7 +91,7 @@ async function webhook(env, up) {
   } else if (up.callback_query) {
     const q = up.callback_query;
     if (q.game_short_name !== game) { await tg(env, 'answerCallbackQuery', { callback_query_id: q.id }); return; }
-    const d = { u: q.from.id, t: Date.now() };
+    const d = { u: q.from.id, n: String(q.from.first_name || 'Rider').slice(0, 40), t: Date.now() };   // the name is for the global table
     if (q.inline_message_id) d.i = q.inline_message_id; else if (q.message) { d.c = q.message.chat.id; d.m = q.message.message_id; }
     // the pass rides in the #fragment: browsers never send that part to any server
     await tg(env, 'answerCallbackQuery', { callback_query_id: q.id, url: env.GAME_URL + '#tg=' + (await makePass(env, d)) });
@@ -116,20 +116,23 @@ export default {
       if (!d) return json({ ok: false, error: 'pass expired: open the game from Telegram again' }, 403);
       const score = Math.floor(Number(body.score));
       if (!(score >= 0 && score <= MAX_SCORE)) return json({ ok: false, error: 'bad score' }, 400);
-      const r = await tg(env, 'setGameScore', { user_id: d.u, score, ...place(d) });   // Telegram keeps the player's best: a lower score is refused
+      // The global table first, and on its own: it must not depend on Telegram's chat table accepting the score.
+      let global = null, globalError = null;
+      try { await saveGlobal(env, d.u, d.n, score); global = await globalList(env, d.u); } catch (e) { globalError = String((e && e.message) || e).slice(0, 200); }
+      const r = await tg(env, 'setGameScore', { user_id: d.u, score, ...place(d) }).catch((e) => ({ ok: false, description: String(e) }));   // Telegram keeps the player's best: a lower score is refused
       const best = !r.ok && /BOT_SCORE_NOT_MODIFIED/.test(r.description || '');
-      if (!r.ok && !best) return json({ ok: false, error: r.description || 'telegram refused' }, 502);
-      const scores = await topList(env, d), me = scores.find((x) => x.me);
-      let global = null;
-      try { await saveGlobal(env, d.u, me && me.name, me ? Math.max(score, me.score) : score); global = await globalList(env, d.u); } catch (e) { /* the chat table still works without the database */ }
-      return json({ ok: true, newBest: r.ok, scores, global });
+      const chatError = !r.ok && !best ? r.description || 'telegram refused' : null;
+      if (chatError && !global) return json({ ok: false, error: chatError, globalError }, 502);
+      let scores = []; try { scores = await topList(env, d); } catch (e) { /* the chat's table is optional */ }
+      return json({ ok: true, newBest: global ? global.best === score : r.ok, scores, global, globalError, chatError });
     }
     if (url.pathname === '/scores' && req.method === 'GET') {
       const d = await readPass(env, url.searchParams.get('token'));
       if (!d) return json({ ok: false, error: 'pass expired' }, 403);
-      let global = null;
-      try { global = await globalList(env, d.u); } catch (e) { /* no database: chat table only */ }
-      return json({ ok: true, scores: await topList(env, d), global });
+      let global = null, globalError = null;
+      try { global = await globalList(env, d.u); } catch (e) { globalError = String((e && e.message) || e).slice(0, 200); }
+      let scores = []; try { scores = await topList(env, d); } catch (e) { /* the chat's table is optional */ }
+      return json({ ok: true, scores, global, globalError });
     }
     // setup check, safe to open in a browser: is the bot token stored here valid, and which game is this relay for?
     if (url.pathname === '/health') {

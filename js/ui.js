@@ -40,9 +40,10 @@
     ctx.fillText(str, x, y);
   };
 
+  const MONO = '700 14px ui-monospace, SFMono-Regular, Menlo, Consolas, "Roboto Mono", monospace', roomW = {};
   // Top bar: course number/title on the left (after quit button), info on the right
   ui.topBar = function (ctx, num, title, right) {
-    const y = LR.safeTop + 10, h = 44, x = 62, w = LR.W - x - 10;
+    const y = LR.safeTop + 10, h = 44, x = ui.noQuit ? 10 : 62, w = LR.W - x - 10;   // no cross (TP Test courses): the bar takes its room (owner's request)
     ctx.save();
     ui.rr(ctx, x, y, w, h, 22);
     ctx.fillStyle = 'rgba(255,248,231,0.94)';
@@ -53,8 +54,17 @@
     ui.plain(ctx, String(num), x + 22, y + h / 2 + 1, 18, '#fff', 'center', 800);
     ui.plain(ctx, title, x + 44, y + h / 2 + 1, 19, INK, 'left', 800);
     const tw = ctx.measureText(title).width;
-    if (right) ui.plain(ctx, right, x + w - 16, y + h / 2 + 1, 18, INK, 'right', 800);
-    const rw = right ? ctx.measureText(right).width : 0;
+    // The readout on the right (seconds, cones, speed) is small and monospaced, and its room is fixed at the widest it
+    // has been (counting a one-digit number as two), so a changing number can't shift the class chip or shrink it to
+    // "2B" halfway through a ride (owner's request).
+    let rw = 0;
+    if (right) {
+      right = String(right);
+      ctx.font = MONO; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK;
+      ctx.fillText(right, x + w - 16, y + h / 2 + 1);
+      const key = title + '|' + Math.round(w);
+      rw = roomW[key] = Math.max(roomW[key] || 0, ctx.measureText(right.replace(/^(\D*)(\d)(?!\d)/, '$10$2')).width);
+    }
     // licence-class chip, e.g. "CLASS 2B" (just "2B" if space is tight); no bike model during play
     const lv = LR.lvl();
     ctx.font = `800 13px ${FONT}`;
