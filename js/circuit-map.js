@@ -117,7 +117,7 @@ LR.circuitMap = {
     '2A': [[1101,571.8],[630.6,521.9],[1164.6,467.3],[1214.5,510.6],[265.9,631.8],[267.1,460.2],[1101,113.9],[1247.1,110.9],[798.1,677]],
     '2': [[1101,571.8],[630.6,521.9],[1164.6,467.3],[1214.5,510.6],[265.9,631.8],[267.1,460.2],[1101,113.9],[1247.1,110.9],[798.1,677]],
   },
-  // black barriers [x, y, w, h] either side of the slope ramps (owner's request): a hard stop with no demerits, like the cones
+  // black barriers [x, y, w, h] either side of the slope ramps (owner's request): a hard stop that counts like the grass (+2 in the test, a crash when fast), like the cones
   walls: [[487, 460, 4, 233], [698, 453, 4, 240]],
   // slopes: herringbone ramp areas [x, y, w, h] (rideable), with the dashed line between the left pair
   ramps: [[491, 475, 100, 70], [491, 570, 100, 75], [643, 487, 55, 66], [643, 580, 55, 72]],   // each pair shares x and width

@@ -1005,15 +1005,24 @@
     this.lean = lean;
     const x0 = s.x, y0 = s.y; let hitNpc = null;
     this.move(dt, lean);
-    // cones: a hard stop, no demerits; push back out
-    if (inClosed(s.x, s.y)) {
+    // cones and the barriers by the slope ramps count the same as the grass (owner's request; they used to be a free hard
+    // stop): a hard stop, +2 in the test once per touch, and a crash above CRASH_KMH. Moving away from a barrier is always allowed.
+    const cone = inClosed(s.x, s.y);
+    if (cone || (wallDepth(s.x, s.y) > 0 && wallDepth(s.x, s.y) >= wallDepth(x0, y0))) {
+      const hitKmh = s.v * 3.6, what = cone ? 'the cones' : 'the barrier';
       s.x = x0; s.y = y0; s.v = 0; s.c = 0;
-      if (!this.coneT || s.time - this.coneT > 2) { this.coneT = s.time; LR.audio.bonk(); LR.vibrate(40); LR.fx.show('CONES!', '#ff7a1a', 'Closed off · push back ◀'); }
-    }
-    // barriers by the slope ramps: the same hard stop
-    else if (wallDepth(s.x, s.y) > 0 && wallDepth(s.x, s.y) >= wallDepth(x0, y0)) {   // moving away from it is always allowed
-      s.x = x0; s.y = y0; s.v = 0; s.c = 0;
-      if (!this.coneT || s.time - this.coneT > 2) { this.coneT = s.time; LR.audio.bonk(); LR.vibrate(40); LR.fx.show('BLOCKED!', '#ff7a1a', 'Barrier · push back ◀'); }
+      if (hitKmh > CRASH_KMH && !s.tut) {
+        this.crash = { t: 0, spin: (Math.random() < 0.5 ? -1 : 1) * 5, sub: `Too fast! Hit ${what} at ${Math.round(hitKmh)} km/h`,
+          warn: `You hit ${what} at ${Math.round(hitKmh)} km/h and fell off! Don't ride so fast: slow down below ${CRASH_KMH} km/h.` };
+        LR.fx.clear(); LR.audio.engineStop(); LR.audio.bonk(); LR.audio.bad(); LR.vibrate([200, 80, 300]);
+        return;
+      }
+      if (!this.coneT || s.time - this.coneT > 2) {
+        s.grass++; if (s.mode === 'test') s.dem += 2;
+        LR.audio.bonk(); LR.vibrate(60);
+        LR.fx.show(cone ? 'CONES!' : 'BARRIER!', '#ff9f3c', s.mode === 'test' ? '+2 demerit points · push back ◀' : 'Push back ◀');
+      }
+      this.coneT = s.time;
     }
     // hitting a learner's car or bike is a crash, however slight the touch: the WASTED-style screen, but it says CRASHED (owner's request)
     else if ((hitNpc = this.life.blocks(s.x, s.y, x0, y0))) {
@@ -1094,7 +1103,7 @@
     if (c.t < 0.7) { s.h += c.spin * (1 - c.t / 0.7) * dt; this.lean = U.clamp((this.lean || 0) + Math.sign(c.spin) * 3 * dt, -1, 1); }
     if (c.t > 3.6 && !c.gone) {
       c.gone = true; this.leave(); LR.fx.clear();
-      LR.app.menu({ warn: c.warn || `You hit the grass at ${c.kmh} km/h and crashed! Don't ride so fast: slow down below ${CRASH_KMH} km/h.` });
+      LR.app.menu({ warn: c.warn || `You fell off onto the grass at ${c.kmh} km/h! Don't ride so fast: slow down below ${CRASH_KMH} km/h.` });
     }
   };
   CircuitScene.prototype.drawCrash = function (ctx) {
@@ -1109,7 +1118,7 @@
     ctx.save(); ctx.globalAlpha = a;
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, y - 52, W, 112);
     ctx.save(); ctx.translate(W / 2, y); ctx.scale(k, k); ui.text(ctx, this.crash.title || 'WASTED', 0, 0, this.crash.title ? 52 : 58, '#e0342b'); ctx.restore();   // lands with a little zoom
-    ui.plain(ctx, this.crash.sub || `Too fast! Hit the grass at ${this.crash.kmh} km/h`, W / 2, y + 42, 15, '#fff', 'center', 800);
+    ui.plain(ctx, this.crash.sub || `Too fast! Fell off onto the grass at ${this.crash.kmh} km/h`, W / 2, y + 42, 15, '#fff', 'center', 800);
     ctx.restore();
   };
 
