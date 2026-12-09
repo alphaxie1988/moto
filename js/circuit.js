@@ -717,13 +717,36 @@
     for (const l of legs) { const old = (MAP.routes || {})[l.key]; l.pts = old ? old.slice(1, -1).map((p) => p.slice()) : []; }
     this.edit = { legs, i: 0 }; this.overview = true; this.s.tut = null;
   };
-  CircuitScene.prototype.editBtns = function () { const W = LR.W, y = LR.H - 58; return { undo: { x: 12, y, w: 100, h: 42 }, next: { x: W - 150, y, w: 138, h: 42 } }; };
-  CircuitScene.prototype.editTap = function (x, y) {
+  CircuitScene.prototype.editBtns = function () { const W = LR.W, y = LR.H - 58; return { undo: { x: 10, y, w: 92, h: 42 }, del: { x: 110, y, w: 122, h: 42 }, next: { x: W - 148, y, w: 138, h: 42 } }; };
+  // Touch a point and drag to shift it; touch the line between two points to add one there (drag it straight away);
+  // touch anywhere else to add a point at the end. The touched point is selected: Delete removes it.
+  CircuitScene.prototype.editPointer = function (type, x, y) {
     const E = this.edit, o = this.ov, b = this.editBtns(), leg = E.legs[E.i];
-    if (inRect(b.undo, x, y, 4)) { if (leg.pts.length) leg.pts.pop(); else if (E.i > 0) E.i--; LR.audio.tick(); return; }
-    if (inRect(b.next, x, y, 4)) { LR.audio.tick(); if (E.i < E.legs.length - 1) E.i++; else this.editDone(); return; }
+    const at = () => [Math.round(((x - o.x) / o.k) * 10) / 10, Math.round(((y - o.y) / o.k) * 10) / 10];
+    if (type !== 'down') {
+      if (E.drag != null && leg.pts[E.drag]) { if (type === 'move') leg.pts[E.drag] = at(); else E.drag = null; }
+      return;
+    }
+    if (inRect(b.undo, x, y, 4)) { if (leg.pts.length) leg.pts.pop(); else if (E.i > 0) E.i--; E.sel = null; LR.audio.tick(); return; }
+    if (inRect(b.del, x, y, 4)) { if (E.sel != null && leg.pts[E.sel]) { leg.pts.splice(E.sel, 1); LR.audio.tick(); } E.sel = null; return; }
+    if (inRect(b.next, x, y, 4)) { LR.audio.tick(); E.sel = null; if (E.i < E.legs.length - 1) E.i++; else this.editDone(); return; }
     if (y > b.undo.y - 8) return;
-    leg.pts.push([Math.round(((x - o.x) / o.k) * 10) / 10, Math.round(((y - o.y) / o.k) * 10) / 10]);
+    const SX = (p) => o.x + p[0] * o.k, SY = (p) => o.y + p[1] * o.k;
+    // an existing point under the finger?
+    let hit = -1, hd = 16;
+    leg.pts.forEach((p, k) => { const d = Math.hypot(SX(p) - x, SY(p) - y); if (d < hd) { hd = d; hit = k; } });
+    if (hit < 0) {
+      // on the line between two points: add one there; otherwise add at the end
+      const all = [leg.a, ...leg.pts, leg.b]; let seg = -1, sd = 9;
+      for (let k = 0; k < all.length - 1; k++) {
+        const ax = SX(all[k]), ay = SY(all[k]), bx = SX(all[k + 1]), by = SY(all[k + 1]), L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+        const t = U.clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2, 0, 1), d = Math.hypot(x - ax - (bx - ax) * t, y - ay - (by - ay) * t);
+        if (d < sd) { sd = d; seg = k; }
+      }
+      hit = seg >= 0 && leg.pts.length ? seg : leg.pts.length;
+      leg.pts.splice(hit, 0, at());
+    }
+    E.sel = E.drag = hit;
   };
   CircuitScene.prototype.editDone = function () {
     const out = Object.assign({}, MAP.routes || {});
@@ -745,12 +768,13 @@
       const pts = [l.a, ...l.pts, l.b], cur = i === E.i;
       ctx.beginPath(); pts.forEach((p, j) => (j ? ctx.lineTo(PX(p), PY(p)) : ctx.moveTo(PX(p), PY(p))));
       ctx.lineWidth = cur ? 3 : 2; ctx.strokeStyle = cur ? '#ff2d6f' : 'rgba(47,111,224,0.7)'; ctx.setLineDash(cur && !l.pts.length ? [4, 5] : []); ctx.stroke(); ctx.setLineDash([]);
-      if (cur) for (const p of l.pts) { ctx.beginPath(); ctx.arc(PX(p), PY(p), 3.5, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#ff2d6f'; ctx.stroke(); }
+      if (cur) l.pts.forEach((p, k) => { const sel = k === E.sel; ctx.beginPath(); ctx.arc(PX(p), PY(p), sel ? 6 : 3.5, 0, 7); ctx.fillStyle = sel ? '#ffd84d' : '#fff'; ctx.fill(); ctx.lineWidth = sel ? 2.5 : 1.5; ctx.strokeStyle = sel ? ui.INK : '#ff2d6f'; ctx.stroke(); });
     });
     for (const [p, c, t] of [[leg.a, '#3fbf5f', 'A'], [leg.b, '#ff2d6f', 'B']]) { ctx.beginPath(); ctx.arc(PX(p), PY(p), 9, 0, 7); ctx.fillStyle = c; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke(); ui.plain(ctx, t, PX(p), PY(p) + 1, 11, '#fff', 'center', 800); }
     ui.hint(ctx, `Leg ${E.i + 1}/${E.legs.length}: ${leg.label}`, W / 2, LR.safeTop + 84, W - 20);
-    ui.plain(ctx, 'Tap along the road from A to B, corner by corner', W / 2, LR.safeTop + 116, 12, '#fff', 'center', 800);
-    for (const [r, t, c] of [[b.undo, '↩ Undo', '#e9dfc8'], [b.next, E.i < E.legs.length - 1 ? 'Next leg ▶' : 'Finish ✓', '#3fbf5f']]) {
+    ui.plain(ctx, 'Tap to add a point · drag a point to shift it', W / 2, LR.safeTop + 116, 12, '#fff', 'center', 800);
+    ui.plain(ctx, 'Tap the line to add a point in the middle', W / 2, LR.safeTop + 133, 12, '#fff', 'center', 800);
+    for (const [r, t, c] of [[b.undo, '↩ Undo', '#e9dfc8'], [b.del, '✕ Delete pt', E.sel != null && leg.pts[E.sel] ? '#ff9a8a' : '#cfc8b8'], [b.next, E.i < E.legs.length - 1 ? 'Next leg ▶' : 'Finish ✓', '#3fbf5f']]) {
       ui.rr(ctx, r.x, r.y, r.w, r.h, 14); ctx.fillStyle = c; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = ui.INK; ctx.stroke();
       ui.plain(ctx, t, r.x + r.w / 2, r.y + r.h / 2 + 1, 15, ui.INK, 'center', 800);
     }
@@ -824,7 +848,7 @@
 
   CircuitScene.prototype.pointer = function (type, p) {
     const t = this.track, s = this.s;
-    if (this.edit) { if (type === 'down') this.editTap(p.x, p.y); return; }
+    if (this.edit) { this.editPointer(type, p.x, p.y); return; }
     if (type === 'down' && s.mode === 'free' && inRect(this.mapBtn, p.x, p.y, 6)) { this.overview = !this.overview; LR.audio.tick(); return; }
     if (this.overview) { if (type === 'down') this.overviewTap(p.x, p.y); return; }
     if (type === 'down' && s.tut && inRect(this.tutSkip(), p.x, p.y, 8)) { LR.audio.tick(); this.tutEnd(); return; }
