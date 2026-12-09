@@ -252,3 +252,7 @@ h2 { margin: 6px 0 0; font-size: 20px; }
 /* good-news and weather notes on the menu */
 .note-box { width: 100%; box-sizing: border-box; background: #e6f8df; border: 3px solid #3fa34d; border-radius: 16px; padding: 8px 12px; font-weight: 800; font-size: 15px; color: #1f5c2a; text-align: center; }
 .note-box.rain { background: #e1eefc; border-color: #3a7bd5; color: #1d4380; }
+
+/* 🏠 home button beside the settings gear on the Pick your licence screen */
+.gear.home { font-size: 22px; line-height: 1; padding: 0; }
+.gear + .gear { margin-left: 6px; }

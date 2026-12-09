@@ -146,7 +146,7 @@
       this.settle += dt;
       if (this.settle > 0.5) {
         LR.fx.pop('Upright!', LR.W / 2, this.gy - 2.2 * this.sR, '#3fbf5f', 38); LR.audio.good(); LR.vibrate(40);
-        this.phase = 'push'; this.hold = null; this.a = 0; this.w = 0;
+        this.phase = 'push'; this.hold = null; this.a = 0; this.w = 0; LR.tester.calm();   // new step, new view: no leftover reaction
       }
     } else this.settle = 0;
   };
@@ -192,7 +192,7 @@
     const inBox = Math.abs(this.x - START[0]) < 0.75 && Math.abs(this.y - START[1]) < 1.2;
     if (loops && inBox && Math.abs(this.v) < 0.15 && !this.target) {
       LR.fx.pop('Parked!', LR.W / 2, LR.H * 0.4, '#3fbf5f', 40); LR.audio.good();
-      this.phase = 'stand'; this.nt = 0;
+      this.phase = 'stand'; this.nt = 0; LR.tester.calm();
     }
   };
 
@@ -305,7 +305,7 @@
     ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
     eight(); ctx.lineWidth = 2 * LANEH * s + 6; ctx.strokeStyle = '#fff'; ctx.stroke();        // white edge lines (3 px each side)...
     eight(); ctx.lineWidth = 2 * LANEH * s - 6; ctx.strokeStyle = '#9aa0a8'; ctx.stroke();     // ...with road between them
-    for (const cx of [-C, C]) ui.cone(ctx, X(cx), Y(0), Math.max(9, 0.28 * s));
+    for (const cx of [-C, C]) ui.cone(ctx, X(cx), Y(0), ui.coneR(s));
     // start box on the far left (the bike starts and finishes here)
     ui.rr(ctx, X(START[0] - 0.7), Y(START[1] - 1.15), 1.4 * s, 2.3 * s, 6);
     ctx.fillStyle = 'rgba(255,111,181,0.5)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#ff6fb5'; ctx.stroke();

@@ -6,7 +6,7 @@
    Over-tilting = foot down. */
 (function () {
   const U = LR.util, ui = LR.ui;
-  const N_CONES = 7, CONE_R = 0.15, ROAD_HALF = 3, AXLE = 0.69;   // AXLE = tyre contact points ahead of/behind the bike's centre (m)
+  const N_CONES = 7, CONE_R = 0.165, ROAD_HALF = 3, AXLE = 0.69;   // AXLE = tyre contact points ahead of/behind the bike's centre (m)
   const MAX_TURN = 2.2, FOOT = 46, SHARP = 30, LIMIT_T = 40;      // SHARP = tilt (deg) that counts as a too-sharp turn
   let GAP, BIKE_HALF, SPEED; // set per licence class in create()
 
@@ -153,11 +153,9 @@
     // cones (green ring once passed on the right side)
     for (const c of this.cones) {
       ctx.save(); ctx.translate(X(c.x), Y(c.y)); ctx.rotate(c.rot);
-      const r = Math.max(11, 0.3 * sc);
+      const r = ui.coneR(sc);   // the same top-view cone as every other course (owner's request)
       if (c.side && !c.missed && !c.fly) { ctx.beginPath(); ctx.arc(0, 0, r + 6, 0, 7); ctx.strokeStyle = 'rgba(63,191,95,0.8)'; ctx.lineWidth = 3; ctx.stroke(); }
-      ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(r * 0.8, r * 0.7); ctx.lineTo(-r * 0.8, r * 0.7); ctx.closePath();
-      ctx.fillStyle = c.missed ? '#ff3b30' : '#ff7a1a'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = ui.INK; ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.fillRect(-r * 0.42, -r * 0.05, r * 0.84, r * 0.22);
+      ui.cone(ctx, 0, 0, r, c.missed ? '#ff3b30' : '#ff7a1a');
       ctx.restore();
     }
     // prediction dots (red where the bike would touch a cone or the grass)

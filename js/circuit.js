@@ -990,10 +990,7 @@
       const L = U.dist(x1, y1, x2, y2), n = Math.max(1, Math.round(L / (12 * K)));
       for (let i = 0; i <= n; i++) {
         const x = x1 + ((x2 - x1) * i) / n, y = y1 + ((y2 - y1) * i) / n;
-        ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.arc(x + 0.8 * K, y + 0.8 * K, 3.6 * K, 0, 7); ctx.fill();
-        ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.arc(x, y, 3.6 * K, 0, 7); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 2.2 * K, 0, 7); ctx.fill();
-        ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.arc(x, y, 1.2 * K, 0, 7); ctx.fill();
+        ui.cone(ctx, x, y, 3.96 * K);   // the courses' cone, 10% bigger than before (owner's request)
       }
     }
     // floor arrows

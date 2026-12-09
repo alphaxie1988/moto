@@ -15,7 +15,7 @@
   // its south side and east end, the top one along the old top road's north edge. Hitting a cone ends the run.
   // A stop line (paint only) crosses channel 2 just before the top road.
   const EDGE = 0.15;   // painted white edge line (m), as in the Figure 8; a tyre on it is a line touch
-  const CONE_Y = 3, CONE_X = 5.7, CONE_GAP = 0.7, CONE_HIT = 0.32;
+  const CONE_Y = 3.02, CONE_X = 5.72, CONE_GAP = 0.7, CONE_HIT = 0.34;   // rows moved 2 cm out when the cones grew 10%, so the room to ride is the same
 
   LR.games.crank = {
     id: 'crank', num: 3, title: 'Crank Course', icon: '⤴️', controls: 'tilt',
@@ -30,8 +30,8 @@
     for (let i = 1; i < PATH.length - 2; i++) segs.push([PATH[i], PATH[i + 1]]);   // the first and last legs are part of the aprons
     this.rects.push({ x0: -20, y0: -LANE / 2, x1: 20, y1: 12 });         // start apron: edge line only along its north edge (the rest is off screen)
     this.rects.push({ x0: -20, y0: YT - 30, x1: 20, y1: YT + LANE / 2 }); // top apron: edge line only along its south edge
-    const topY = YT - LANE / 2 - 0.1;
-    this.coneSegs = [[-14, CONE_Y, CONE_X, CONE_Y], [CONE_X, -LANE / 2 + 0.35, CONE_X, CONE_Y],
+    const topY = YT - LANE / 2 - 0.12;
+    this.coneSegs = [[-14, CONE_Y, CONE_X, CONE_Y], [CONE_X, -LANE / 2 + 0.37, CONE_X, CONE_Y],
       [FINISH_X, topY, X2 + 8, topY]];   // the top row starts at the finish line (owner: no cones past it)
     this.cones = ui.coneLine(this.coneSegs, CONE_GAP);
     for (const [[ax, ay], [bx, by]] of segs) {
@@ -179,15 +179,15 @@
     }
     // stop line across channel 2 (paint only, no rule)
     ctx.fillStyle = '#fff'; ctx.fillRect(X(X2 - LANE / 2), Y(YT + LANE / 2 + 1.2) - 1.5, LANE * sc, 3);
-    // cones closing off the apron (top-down: orange base, white band, orange tip)
-    const cr = Math.max(7, 0.2 * sc);
-    for (const [cx, cy] of this.cones) { const a = X(cx), b = Y(cy); if (a > -cr && a < W + cr && b > -cr && b < H + cr) ui.cone(ctx, a, b, cr); }
     // start & finish lines
     // start line (bottom road) and chequered finish across the top road
     ctx.fillStyle = '#fff'; ctx.fillRect(X(-0.4) - 2.5, Y(-LANE / 2), 5, LANE * sc);
     ui.text(ctx, 'START', X(-0.4), Y(LANE / 2) + 16, 16, '#fff');
     for (let k = 0; k < 8; k++) { ctx.fillStyle = k % 2 ? '#222' : '#fff'; ctx.fillRect(X(FINISH_X) - 6, Y(YT - LANE / 2) + (k * LANE * sc) / 8, 12, (LANE * sc) / 8); }
     ui.text(ctx, 'FINISH', X(FINISH_X), Y(YT + LANE / 2) + 18, 18, '#fff');   // below the road: the cones line its top
+    // cones closing off the apron (top-down: orange base, white band, orange tip), drawn after the lines so they sit on top of the finish line (owner's request)
+    const cr = ui.coneR(sc);
+    for (const [cx, cy] of this.cones) { const a = X(cx), b = Y(cy); if (a > -cr && a < W + cr && b > -cr && b < H + cr) ui.cone(ctx, a, b, cr); }
 
     // trails
     const line = (pts, color, w) => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.lineWidth = w; ctx.strokeStyle = color; ctx.stroke(); };

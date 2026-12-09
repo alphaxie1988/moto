@@ -136,13 +136,17 @@
   ui.shade = shade;
 
   // Tilt meter: little rear-view bike rotated by tilt, with danger zone
-  // a traffic cone seen from above (orange base, white band, orange tip), r = base radius in px
-  ui.cone = function (ctx, x, y, r) {
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.arc(x + 2, y + 2, r, 0, 7); ctx.fill();
-    ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke();
+  // THE traffic cone seen from above, the same in every top view (owner's request): orange base with an ink outline, white
+  // band, orange tip. r = base radius in whatever units the canvas is in; `base` recolours it (the slalom's missed cone).
+  // CONE_R is its radius in metres in the courses: 10% bigger than the first cones (owner's request).
+  ui.CONE_R = 0.22;
+  ui.coneR = (sc) => Math.max(7.7, ui.CONE_R * sc);
+  ui.cone = function (ctx, x, y, r, base = '#ff7a1a') {
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.arc(x + r * 0.22, y + r * 0.22, r, 0, 7); ctx.fill();
+    ctx.fillStyle = base; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    ctx.lineWidth = r * 0.2; ctx.strokeStyle = INK; ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, r * 0.6, 0, 7); ctx.fill();
-    ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.arc(x, y, r * 0.32, 0, 7); ctx.fill();
+    ctx.fillStyle = base; ctx.beginPath(); ctx.arc(x, y, r * 0.32, 0, 7); ctx.fill();
   };
   // cones every `gap` metres along segments [ax, ay, bx, by] (metres) → [[x, y], …]
   ui.coneLine = function (segs, gap) {
@@ -241,10 +245,13 @@
      `LR.tester.top` (seen from above) or `LR.tester.stand` (standing, seen from the side); both draw nothing outside the test. */
   LR.tester = {
     on: () => !!(LR.app && LR.app.mode === 'maptest'),
-    // reactions (owner's request): the tester flinches at a mistake and gives a thumbs-up for something done well.
+    // the tester only writes on the clipboard once the course is over (owner's request: the hand was too busy)
+    writing: () => !!(LR.scene && LR.scene.g && LR.scene.g.finished),
+    // reactions (owner's request): the tester flinches at a mistake and waves, with a green tick, for something done well.
     // The courses' own sounds drive it: good() = well done, bonk() = a slip, bad() = a fail.
     mood: null, moodT: -9,
     react(mood) { if (this.on()) { this.mood = mood; this.moodT = LR.time; } },
+    calm() { this.moodT = -9; },   // drop the reaction, e.g. when a course moves on to its next step and view
     feel() { const age = LR.time - this.moodT; return age >= 0 && age < 1.6 ? { mood: this.mood, age } : null; },
     // speech mark above the head: green tick, orange or red "!"
     bubble(ctx, x, y, r, f) {
@@ -261,13 +268,13 @@
     top(ctx, x, y, sc, bx, by) {
       if (!this.on() || !LR.person) return;
       const f = this.feel(), jolt = f && f.mood !== 'good' ? Math.sin(f.age * 40) * 2.5 * Math.max(0, 1 - f.age * 1.6) : 0;   // a start at a mistake
-      LR.person(ctx, x + jolt, y, sc, Math.atan2(by - y, bx - x), { top: '#f4f1e8', cap: '#27364f', clip: f ? 0 : 1, t: LR.time });
+      LR.person(ctx, x + jolt, y, sc, Math.atan2(by - y, bx - x), { top: '#f4f1e8', cap: '#27364f', clip: !f && this.writing() ? 0.6 : 0, t: LR.time * 0.6 });
       if (f) this.bubble(ctx, x, y - sc * 0.62, Math.max(8, sc * 0.2), f);
     },
     // standing: feet at (x, footY), h = height in px; dir = 1 faces screen-right, -1 screen-left
     stand(ctx, x, footY, h, dir = 1) {
       if (!this.on()) return;
-      const u = h / 1.72, INK = ui.INK, t = LR.time, f = this.feel(), good = f && f.mood === 'good', oops = f && !good;
+      const u = h / 1.72, INK = ui.INK, t = LR.time, w = this.writing() ? 1 : 0, f = this.feel(), good = f && f.mood === 'good', oops = f && !good;
       const hop = oops ? Math.abs(Math.sin(f.age * 11)) * 0.09 * u * Math.max(0, 1 - f.age * 1.4) : 0;   // a little jump at a mistake
       if (f) this.bubble(ctx, x, footY - h - 0.2 * u, Math.max(9, 0.17 * u), f);
       ctx.save(); ctx.translate(x, footY - hop);
@@ -287,11 +294,10 @@
       ctx.strokeStyle = '#9aa3b5'; ctx.lineWidth = 0.015; for (const ly of [-0.08, -0.02, 0.04]) { ctx.beginPath(); ctx.moveTo(-0.08, ly); ctx.lineTo(0.08, ly); ctx.stroke(); }
       ctx.fillStyle = '#5b606b'; ctx.fillRect(-0.05, -0.21, 0.1, 0.05);
       ctx.restore();
-      // pen hand: scribbling, or up with a thumb for "well done", or thrown up at a mistake
-      const px = good ? 0.4 : oops ? 0.36 : 0.24 + Math.sin(t * 15) * 0.03, py = good ? -1.52 : oops ? -1.66 : -1.08 + Math.cos(t * 11) * 0.02;
+      // pen hand: scribbling, or raised in a wave for "well done" (a thumb read as a rude finger at this size; owner's note), or thrown up at a mistake
+      const px = good ? 0.44 + Math.sin(t * 8) * 0.05 : oops ? 0.36 : 0.24 + Math.sin(t * 9) * 0.03 * w, py = good ? -1.6 : oops ? -1.66 : -1.08 + Math.cos(t * 6.5) * 0.02 * w;
       limb(0.19, -1.3, px, py, 0.11, '#f4f1e8');
-      ctx.strokeStyle = INK; ctx.lineWidth = 0.025; ctx.fillStyle = '#f2c79b'; ctx.beginPath(); ctx.arc(px, py, 0.06, 0, 7); ctx.fill(); ctx.stroke();
-      if (good) { ui.rr(ctx, px - 0.025, py - 0.15, 0.05, 0.11, 0.025); ctx.fill(); ctx.stroke(); }   // thumb up
+      ctx.strokeStyle = INK; ctx.lineWidth = 0.025; ctx.fillStyle = '#f2c79b'; ctx.beginPath(); ctx.arc(px, py, good ? 0.075 : 0.06, 0, 7); ctx.fill(); ctx.stroke();   // open hand when waving
       // head, cap with its peak forward
       ctx.beginPath(); ctx.arc(0, -1.56, 0.15, 0, 7); ctx.fill(); ctx.stroke();
       ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(0.09, -1.55, 0.02, 0, 7); ctx.fill();

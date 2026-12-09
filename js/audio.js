@@ -115,7 +115,19 @@
     return noise;
   }
 
-  const ENGINE_LOUD = 1.8;   // every bike's engine, on top of the per-course volumes (owner asked for louder engines)
+  // Every bike's engine, on top of the per-course volumes. The owner asked for louder engines twice: 1.8 was still very
+  // soft on a phone, because most of an engine's energy sits below what a phone speaker can play. So besides the level,
+  // a presence boost lifts the 500-1500 Hz harmonics a small speaker does reproduce, and a limiter keeps it from clipping.
+  const ENGINE_LOUD = 3.4;
+  function engineBus() {
+    if (!A.engBus) {
+      const c = A.ctx, comp = c.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 8; comp.ratio.value = 8; comp.attack.value = 0.004; comp.release.value = 0.16;
+      const makeup = c.createGain(); makeup.gain.value = 1.6;   // the limiter leaves headroom: use it
+      comp.connect(makeup); makeup.connect(A.master); A.engBus = comp;
+    }
+    return A.engBus;
+  }
   A.engineStart = function () {
     if (!ok() || A.eng) return;
     const c = A.ctx, t = c.currentTime;
@@ -128,7 +140,8 @@
     const res = c.createBiquadFilter(); res.type = 'peaking'; res.frequency.value = spec.res; res.Q.value = 1.3; res.gain.value = 9;
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.9; lp.frequency.value = 900;
     const body = c.createGain(); body.gain.value = spec.tone;
-    pulse.connect(pre); pre.connect(shaper); shaper.connect(res); res.connect(lp); lp.connect(body); body.connect(out);
+    const phone = c.createBiquadFilter(); phone.type = 'peaking'; phone.frequency.value = 850; phone.Q.value = 0.6; phone.gain.value = 9;   // presence for small speakers
+    pulse.connect(pre); pre.connect(shaper); shaper.connect(res); res.connect(lp); lp.connect(phone); phone.connect(body); body.connect(out);
     // exhaust rasp: noise that only sounds on each firing (gated by the pulse wave itself)
     const ns = c.createBufferSource(); ns.buffer = getNoise(); ns.loop = true;
     const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 0.8;
@@ -137,7 +150,7 @@
     const rasp = c.createGain(); rasp.gain.value = spec.rasp * 0.4;
     pulse.connect(depth); depth.connect(gate.gain);
     ns.connect(bp); bp.connect(gate); gate.connect(rasp); rasp.connect(out);
-    out.connect(A.master);
+    out.connect(engineBus());
     pulse.start(); ns.start();
     A.eng = { out, pulse, lp, rasp, ns, spec, rpm: 1400 * spec.rpmK, peak: 0, last: t, pop: 0, blipUntil: t + 0.7 };
     // start-up "vroom": quick blip of the throttle, then settle to idle
@@ -145,7 +158,7 @@
     pulse.frequency.setValueAtTime(idle * 0.6, t);
     pulse.frequency.linearRampToValueAtTime(idle * 2.6, t + 0.22);
     pulse.frequency.setTargetAtTime(idle, t + 0.25, 0.15);
-    lp.frequency.setValueAtTime(800, t); lp.frequency.linearRampToValueAtTime(3200, t + 0.22); lp.frequency.setTargetAtTime(900, t + 0.25, 0.15);
+    lp.frequency.setValueAtTime(1100, t); lp.frequency.linearRampToValueAtTime(3600, t + 0.22); lp.frequency.setTargetAtTime(1500, t + 0.25, 0.15);
     out.gain.setTargetAtTime(LR.settings.sound ? 0.14 * ENGINE_LOUD : 0, t, 0.03);
   };
 
@@ -156,7 +169,7 @@
     const r = Math.max(700, rpm) * sp.rpmK;
     if (t > e.blipUntil) {
       e.pulse.frequency.setTargetAtTime(r / 120, t, 0.05);
-      e.lp.frequency.setTargetAtTime(Math.min(5200, 500 + r * 0.42), t, 0.06);
+      e.lp.frequency.setTargetAtTime(Math.min(5600, 900 + r * 0.46), t, 0.06);   // a little brighter, so it carries on a phone
       e.out.gain.setTargetAtTime(LR.settings.sound ? vol * 1.7 * ENGINE_LOUD : 0, t, 0.05);
     }
     // more rasp when revving up (on the throttle), less when coasting

@@ -170,6 +170,7 @@
     const P = LR.progress;
     show(`<div class="screen class-screen">
       <div class="menu-head">${coach('smile', 70)}<div><h1>Pick your licence</h1><p class="tiny left">Pass the licence test, or get ★★★ on every course, to unlock the next class.</p></div>
+        <button class="gear home" id="bHome" aria-label="Home: helmet colour and stickers" title="Home: helmet colour and stickers">🏠</button>
         <button class="gear" id="bGear" aria-label="Settings"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.500 7.500 0 0 0-1.700-1l-.4-2.500h-4l-.4 2.500a7.500 7.500 0 0 0-1.700 1l-2.400-1-2 3.400 2 1.600a7.600 7.600 0 0 0 0 2l-2 1.600 2 3.400 2.400-1a7.500 7.500 0 0 0 1.700 1l.4 2.500h4l.4-2.500a7.500 7.500 0 0 0 1.700-1l2.400 1 2-3.400zM12 15.500a3.500 3.500 0 1 1 0-7 3.500 3.500 0 0 1 0 7z"/></svg></button></div>
       ${P.licenceEarned() ? '<button class="btn big green" id="bGrand">🪪 My riding licence</button>' : ''}
       ${P.allPerfect() ? '' : `<p class="gold-tip">🏆 ${P.licenceEarned() ? 'Turn your licence gold: get' : 'Pass all 3 TP Tests to earn your licence. Get'} <b>★ ${P.maxAll()} / ${P.maxAll()}</b> on every course for a special <b>golden licence</b>! <span>(You have ★ ${LR.levelOrder.reduce((t, lv) => t + P.total(lv), 0)})</span></p>`}
@@ -192,6 +193,7 @@
     });
     if ($('#bGrand')) $('#bGrand').onclick = () => { LR.audio.good(); app.grandLicence(); };
     $('#bGear').onclick = () => { LR.audio.init(); app.settings(); };
+    $('#bHome').onclick = () => { LR.audio.init(); LR.audio.tick(); app.title(); };   // back to the title screen, where the helmet colour and stickers are picked (owner's request)
     document.querySelectorAll('.lvl').forEach((el) => {
       el.onclick = () => {
         if (!LR.setLevel(el.dataset.lv)) { LR.audio.bonk(); LR.vibrate(40); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); return; }
@@ -208,7 +210,7 @@
       <div class="pill gyro-pill">${gyro}</div>
       ${opts.warn ? `<div class="warn-box">⚠️ ${opts.warn}</div>` : ''}
       ${LR.weather.rain ? '<div class="note-box rain">🌧️ Rainy day! The roads are wet: brake earlier.</div>' : ''}
-      ${fresh.length ? `<div class="note-box">🎉 New helmet sticker${fresh.length > 1 ? 's' : ''}: ${fresh.map((k) => k.name).join(', ')}! Tap your rider on the title screen to wear it.</div>` : ''}
+      ${fresh.length ? `<div class="note-box">🎉 New helmet sticker${fresh.length > 1 ? 's' : ''}: ${fresh.map((k) => k.name).join(', ')}! Tap 🏠 on the Change class screen, then tap your rider to wear it.</div>` : ''}
       <div class="cls-row"><button class="btn small alt" id="bClass">🔙 Change class</button>${chip()}</div>
       <h2>Practice courses</h2>
       <div class="courses">

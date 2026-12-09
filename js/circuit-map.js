@@ -92,7 +92,7 @@ LR.circuitMap = {
     { p: [1249, 838, 1325, 759, 1334, 766, 1257, 845], r: 0 },
   ],
   // closed off by cones (owner's request): cone lines [x1, y1, x2, y2], and the area behind them that riders can't enter
-  cones: [[1402, 459, 1500, 386], [916, 785, 1075, 785]],
+  cones: [[1402.3, 459.4, 1500.3, 386.4], [916, 785.4, 1075, 785.4]],   // nudged 0.4 px into the closed side when the cones grew 10%
   closed: [1398, 462, 1402, 459, 1505, 382, 1505, 1005, 1466, 1002, 916, 813, 916, 785, 1075, 785, 1095, 753, 1105, 748],
   // black barriers [x, y, w, h] either side of the slope ramps (owner's request): a hard stop with no demerits, like the cones
   walls: [[487, 460, 4, 233], [698, 453, 4, 240]],

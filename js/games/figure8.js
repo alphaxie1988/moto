@@ -18,7 +18,7 @@
   const EXIT = [[R, R], [R, R + 3.5], [R + 5, R + 3.5]];  // bottom lane out of the right ring, then east
   const FINISH_X = R + 3.2, LIMIT = 11;   // test time limit (seconds on the scaled "test clock")
   const EDGE = 0.15;      // painted white edge line width (m) each side of the lane; beyond it is grass
-  const CONE_GAP = 0.7, CONE_HIT = 0.32;
+  const CONE_GAP = 0.7, CONE_HIT = 0.34;   // rows moved 2 cm out when the cones grew 10%, so the room to ride is the same
   let LANE, SPEED, SLACK; // set per licence class in create()
 
   LR.games.figure8 = {
@@ -44,8 +44,8 @@
     Object.assign(this, { x: START_X, y: TOPY, h: Math.PI, v: 0, idx: 0, faults: 0, onLine: false, cool: 0,
       footT: 0, time: 0, trailF: [], trailR: [], trailT: 0, hitF: false, hitR: false, finished: false, done: null, lean: 0 });
     this.camX = this.x - 2; this.camY = this.y + 1;
-    const cy = TOPY - LANE / 2 - 0.1, cx = TOP[0][0] - 0.1;
-    const by = EXIT[1][1] + LANE / 2 + 0.3;   // under the exit road
+    const cy = TOPY - LANE / 2 - 0.12, cx = TOP[0][0] - 0.12;
+    const by = EXIT[1][1] + LANE / 2 + 0.32;   // under the exit road
     this.coneSegs = [[cx, cy, TOP[1][0], cy], [cx, cy, cx, TOPY + LANE / 2], [R - 4.3, by, FINISH_X, by]];   // the exit row stops at the finish line (owner: no cones past it)
     this.cones = ui.coneLine(this.coneSegs, CONE_GAP);
     this.layout();
@@ -191,7 +191,7 @@
     lanes((LANE + 2 * EDGE) * sc, '#e9ecef');
     lanes(LANE * sc, '#9aa0a8');
 
-    const cr = Math.max(7, 0.2 * sc);
+    const cr = ui.coneR(sc);
     for (const [cx, cy] of this.cones) { const a = X(cx), b = Y(cy); if (a > -cr && a < W + cr && b > -cr && b < H + cr) ui.cone(ctx, a, b, cr); }
 
     // direction chevrons along the route
