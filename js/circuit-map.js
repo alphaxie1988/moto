@@ -94,6 +94,21 @@ LR.circuitMap = {
   // closed off by cones (owner's request): cone lines [x1, y1, x2, y2], and the area behind them that riders can't enter
   cones: [[1402.3, 459.4, 1500.3, 386.4], [916, 785.4, 1075, 785.4]],   // nudged 0.4 px into the closed side when the cones grew 10%
   closed: [1398, 462, 1402, 459, 1505, 382, 1505, 1005, 1466, 1002, 916, 813, 916, 785, 1075, 785, 1095, 753, 1105, 748],
+  // The way to ride from one course to the next, as the owner drew it in the route editor (`?routeedit`): one polyline per
+  // leg in map px, keyed 'from>to' with course ids, 'start' and 'end'. A leg with no entry shows only the arrow, never a
+  // guessed line: a wrong route would teach the wrong thing.
+  routes: {   // Class 2B legs, drawn by the owner (2026-12-09); 'figure8>crank' and 'plank>slalom' were left undrawn (arrow only)
+    'start>figure8': [[975,590],[975.1,532.6],[889.6,529.7],[890.8,703.1],[1052.9,704.3],[1308.9,448.3],[1106.4,437],[1110,441]],
+    'crank>slope': [[1220,441],[671.6,443.5],[673,520]],
+    'slope>plank': [[668,672],[665.7,727.4],[367.5,742.3],[312.9,736.3],[299.2,706.7],[300,640]],
+    'slalom>ebrake': [[348,270],[403.1,208.3],[478,165.6],[561.1,141.8],[622.3,130.5],[685,129]],   // redrawn with the 2A set
+    // Class 2A legs, drawn by the owner (2026-12-09); 'figure8>crank', 'plank>slalom' and 'ebrake>bumpy' left undrawn
+    'start>slope': [[975,590],[930,534.4],[891.4,533.2],[890.8,573],[864,675.2],[854.5,728],[779.7,726.8],[520.1,748.2],[342,728.6],[325.9,646.7],[325.3,466.7],[339,342.6],[396.6,245.7],[464.3,198.8],[616.4,156.1],[790.4,148.9],[863.4,149.5],[865.8,353.8],[856.3,382.4],[837.3,416.8],[805.8,422.1],[788.6,423.3],[744.6,447.1],[700.1,444.7],[672.2,448.3],[673,520]],
+    'slope>figure8': [[668,672],[681.7,704.9],[829.6,706.1],[1020.2,703.7],[1060.6,696],[1089.7,672.2],[1307.1,444.7],[1110,441]],
+    'crank>plank': [[1220,441],[914.5,440.6],[891.9,456],[892.5,508.9],[891.4,559.9],[865.8,672.8],[862.8,682.9],[854.5,727.4],[742.3,728.6],[495.2,746.4],[353.2,741.1],[314,731],[299.2,691.8],[300,640]],
+    'bumpy>end': [[1340,129],[1368.9,144.8],[1425.9,153.1],[1465.1,215.5],[1467.5,277.2],[1465.7,366.9],[1383.7,456],[1224,608.1],[1139,700.1],[1089.7,745.9],[851,747.6],[846.8,611.6],[925.8,615.8],[977.5,616.4],[975,590]],
+    'ebrake>end': [[1185,129],[1340.4,128.1],[1389.7,150.1],[1443.1,179.2],[1468.7,242.8],[1463.9,381.2],[1220.4,608.1],[1083.8,744.1],[847.4,749.4],[842.7,618.7],[973.9,618.7],[975,590]],
+  },
   // black barriers [x, y, w, h] either side of the slope ramps (owner's request): a hard stop with no demerits, like the cones
   walls: [[487, 460, 4, 233], [698, 453, 4, 240]],
   // slopes: herringbone ramp areas [x, y, w, h] (rideable), with the dashed line between the left pair

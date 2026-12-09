@@ -595,8 +595,12 @@
     // a course was finished: carry on riding from its exit
     exit(id) {
       const s = C.state; init();
-      const e = EXITS[id] || STATIONS[id]; if (!s || !e) return;
+      // Class 2's TP Test begins with Bike Handling right at START (owner's request), so afterwards the rider is still at START
+      // and the rest of the test follows Class 2A's route exactly, starting with its START -> Slope leg
+      const atStart = s && s.mode === 'test' && id === 'handling';
+      const e = atStart ? START : EXITS[id] || STATIONS[id]; if (!s || !e) return;
       s.x = e.x; s.y = e.y; if (e.h != null) s.h = e.h; s.v = 0; s.c = 0;
+      s.from = atStart ? null : id;   // the route guide's next leg starts here
     },
     // the course the test wants next ('end' = back to START), or null in free ride
     next() {
@@ -614,6 +618,7 @@
     this.s.safe = [{ x: this.s.x, y: this.s.y, h: this.s.h }];
     // first visit to Self Practice: a short guided ride through the controls (owner's request). Not on the ?mapview preview.
     if (this.s.tut === undefined) this.s.tut = this.s.mode === 'free' && !C.preview && !LR.store.get('circuitTut', false) ? { step: 0, t: 0, acc: 0 } : null;
+    if (C.routeEdit) this.editStart();
     this.hold = this.markerAt();   // back from a course on its marker: no auto start until you ride off it
     this.life = new Life();
     this.resize();
@@ -647,6 +652,110 @@
     return this.overview || U.dist(x, y, bb.x, bb.y) < bb.r * 1.4 || (x > t.x - 50 && y > t.y1 - 40 && y < t.y0 + 30) || (this.play && this.inPlayBtn(x, y))
       || inRect(this.pb, x, y, 8) || (this.s.mode === 'free' && inRect(this.mapBtn, x, y, 6)) || (this.s.tut && inRect(this.tutSkip(), x, y, 8));
   };
+  /* ---------- route guide (TP Test only; owner's request): the test's arrow to the next course, and a dotted line along the road for every leg the
+     owner has drawn in the route editor (MAP.routes). Nothing is guessed: no drawn leg, no line. ---------- */
+  const legKey = (from, to) => `${from || 'start'}>${to}`;
+  // the legs of a class's test, in order: START -> first course, each course's exit -> the next, the last exit -> START
+  function legsFor(order) {
+    order = order.filter((id) => id !== 'handling');   // Class 2's test does Bike Handling at START, so it has no legs of its own
+    const pt = (o) => [o.x / M, o.y / M], out = [];
+    order.forEach((id, i) => { const prev = order[i - 1]; out.push({ key: legKey(prev, id), label: `${prev ? LR.games[prev].title : 'START'} → ${LR.games[id].title}`, a: pt(prev ? EXITS[prev] || STATIONS[prev] : START), b: pt(STATIONS[id]) }); });
+    const last = order[order.length - 1];
+    out.push({ key: legKey(last, 'end'), label: `${LR.games[last].title} → START`, a: pt(EXITS[last] || STATIONS[last]), b: pt(START) });
+    return out;
+  }
+  // the owner's tapped corners, each rounded off within 3 m so the line flows but still follows the road. Cached per route.
+  const SMOOTH = new Map();
+  function smoothRoute(R) {
+    if (!SMOOTH.has(R)) {
+      const P = [R[0]], RAD = 30;   // map px
+      for (let i = 1; i < R.length - 1; i++) {
+        const v = R[i], a = R[i - 1], b = R[i + 1], la = Math.hypot(a[0] - v[0], a[1] - v[1]), lb = Math.hypot(b[0] - v[0], b[1] - v[1]);
+        const da = Math.min(RAD, la / 2) / (la || 1), db = Math.min(RAD, lb / 2) / (lb || 1);
+        const p0 = [v[0] + (a[0] - v[0]) * da, v[1] + (a[1] - v[1]) * da], p1 = [v[0] + (b[0] - v[0]) * db, v[1] + (b[1] - v[1]) * db];
+        for (let k = 0; k <= 6; k++) { const t = k / 6, u = 1 - t; P.push([u * u * p0[0] + 2 * u * t * v[0] + t * t * p1[0], u * u * p0[1] + 2 * u * t * v[1] + t * t * p1[1]]); }
+      }
+      P.push(R[R.length - 1]);
+      SMOOTH.set(R, P);
+    }
+    return SMOOTH.get(R);
+  }
+  // where the guide points: the first course not done yet, or back to START when all are
+  CircuitScene.prototype.guideTarget = function () {
+    const s = this.s; if (s.mode !== 'test' || s.finished) return null;   // TP Test only: Self Practice has no guide (owner's request)
+    const id = LR.order.find((i) => !s.done[i]);
+    const to = id || 'end', p = id ? STATIONS[id] : START, route = (MAP.routes || {})[legKey(s.from, to)];
+    return { to, x: p.x, y: p.y, route: route && smoothRoute(route), label: id ? LR.games[id].title : 'START' };
+  };
+  CircuitScene.prototype.drawGuideLine = function (ctx, X, Y, g) {
+    if (!g || !g.route || g.route.length < 2) return;
+    const s = this.s, R = g.route;
+    // start drawing from the point of the route nearest the bike, so the part already ridden disappears
+    let bi = 0, bt = 0, bd = 1e9;
+    for (let i = 0; i < R.length - 1; i++) {
+      const ax = m(R[i][0]), ay = m(R[i][1]), bx = m(R[i + 1][0]), by = m(R[i + 1][1]), L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+      const t = U.clamp(((s.x - ax) * (bx - ax) + (s.y - ay) * (by - ay)) / L2, 0, 1), d = Math.hypot(s.x - ax - (bx - ax) * t, s.y - ay - (by - ay) * t);
+      if (d < bd) { bd = d; bi = i; bt = t; }
+    }
+    // faint dots with blurred edges along the road to the course (owner: dotted, soft, not an explicit line)
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(X(m(R[bi][0] + (R[bi + 1][0] - R[bi][0]) * bt)), Y(m(R[bi][1] + (R[bi + 1][1] - R[bi][1]) * bt)));
+    for (let i = bi + 1; i < R.length; i++) ctx.lineTo(X(m(R[i][0])), Y(m(R[i][1])));
+    // the dots stay put on the road (owner's request): the pattern is anchored to the start of the route, not to the bike
+    let gone = 0;
+    for (let i = 0; i < bi; i++) gone += Math.hypot(X(m(R[i + 1][0])) - X(m(R[i][0])), Y(m(R[i + 1][1])) - Y(m(R[i][1])));
+    gone += Math.hypot(X(m(R[bi + 1][0])) - X(m(R[bi][0])), Y(m(R[bi + 1][1])) - Y(m(R[bi][1]))) * bt;
+    ctx.setLineDash([0.1, 17]); ctx.lineDashOffset = gone;
+    ctx.shadowColor = 'rgba(255,216,77,0.75)'; ctx.shadowBlur = 9;            // the glow is the dot's soft edge
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,226,120,0.38)'; ctx.stroke();
+    ctx.restore();
+  };
+  /* ---------- route editor (`?routeedit[=2B|2A|2]`, for the owner): on the whole map, tap along the road for each leg in turn;
+     Undo and Next are on screen; at the end the routes come out as text to copy into `routes` in js/circuit-map.js ---------- */
+  CircuitScene.prototype.editStart = function () {
+    const legs = legsFor(LR.order);
+    for (const l of legs) { const old = (MAP.routes || {})[l.key]; l.pts = old ? old.slice(1, -1).map((p) => p.slice()) : []; }
+    this.edit = { legs, i: 0 }; this.overview = true; this.s.tut = null;
+  };
+  CircuitScene.prototype.editBtns = function () { const W = LR.W, y = LR.H - 58; return { undo: { x: 12, y, w: 100, h: 42 }, next: { x: W - 150, y, w: 138, h: 42 } }; };
+  CircuitScene.prototype.editTap = function (x, y) {
+    const E = this.edit, o = this.ov, b = this.editBtns(), leg = E.legs[E.i];
+    if (inRect(b.undo, x, y, 4)) { if (leg.pts.length) leg.pts.pop(); else if (E.i > 0) E.i--; LR.audio.tick(); return; }
+    if (inRect(b.next, x, y, 4)) { LR.audio.tick(); if (E.i < E.legs.length - 1) E.i++; else this.editDone(); return; }
+    if (y > b.undo.y - 8) return;
+    leg.pts.push([Math.round(((x - o.x) / o.k) * 10) / 10, Math.round(((y - o.y) / o.k) * 10) / 10]);
+  };
+  CircuitScene.prototype.editDone = function () {
+    const out = Object.assign({}, MAP.routes || {});
+    for (const l of this.edit.legs) if (l.pts.length) out[l.key] = [l.a.map(Math.round), ...l.pts, l.b.map(Math.round)];
+    const text = 'routes: {\n' + Object.entries(out).map(([k, v]) => `    '${k}': ${JSON.stringify(v)},`).join('\n') + '\n  },';
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(30,42,58,0.92);display:flex;flex-direction:column;gap:10px;padding:16px;box-sizing:border-box';
+    box.innerHTML = '<b style="color:#fff;font:800 18px sans-serif">Routes for ' + LR.lvl().name + ': copy this and send it to Claude</b><textarea style="flex:1;font:12px monospace" readonly></textarea><div style="display:flex;gap:10px"><button class="btn small" id="rtCopy">Copy</button><button class="btn small alt" id="rtClose">Back to editing</button></div>';
+    box.querySelector('textarea').value = text;
+    document.body.appendChild(box);
+    box.querySelector('#rtCopy').onclick = () => { box.querySelector('textarea').select(); try { navigator.clipboard.writeText(text); } catch (e) { document.execCommand('copy'); } box.querySelector('#rtCopy').textContent = 'Copied ✓'; };
+    box.querySelector('#rtClose').onclick = () => box.remove();
+  };
+  CircuitScene.prototype.drawEdit = function (ctx) {
+    const E = this.edit, o = this.ov, W = LR.W, leg = E.legs[E.i], b = this.editBtns();
+    const PX = (p) => o.x + p[0] * o.k, PY = (p) => o.y + p[1] * o.k;
+    E.legs.forEach((l, i) => {
+      if (i !== E.i && !l.pts.length) return;
+      const pts = [l.a, ...l.pts, l.b], cur = i === E.i;
+      ctx.beginPath(); pts.forEach((p, j) => (j ? ctx.lineTo(PX(p), PY(p)) : ctx.moveTo(PX(p), PY(p))));
+      ctx.lineWidth = cur ? 3 : 2; ctx.strokeStyle = cur ? '#ff2d6f' : 'rgba(47,111,224,0.7)'; ctx.setLineDash(cur && !l.pts.length ? [4, 5] : []); ctx.stroke(); ctx.setLineDash([]);
+      if (cur) for (const p of l.pts) { ctx.beginPath(); ctx.arc(PX(p), PY(p), 3.5, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#ff2d6f'; ctx.stroke(); }
+    });
+    for (const [p, c, t] of [[leg.a, '#3fbf5f', 'A'], [leg.b, '#ff2d6f', 'B']]) { ctx.beginPath(); ctx.arc(PX(p), PY(p), 9, 0, 7); ctx.fillStyle = c; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke(); ui.plain(ctx, t, PX(p), PY(p) + 1, 11, '#fff', 'center', 800); }
+    ui.hint(ctx, `Leg ${E.i + 1}/${E.legs.length}: ${leg.label}`, W / 2, LR.safeTop + 84, W - 20);
+    ui.plain(ctx, 'Tap along the road from A to B, corner by corner', W / 2, LR.safeTop + 116, 12, '#fff', 'center', 800);
+    for (const [r, t, c] of [[b.undo, '↩ Undo', '#e9dfc8'], [b.next, E.i < E.legs.length - 1 ? 'Next leg ▶' : 'Finish ✓', '#3fbf5f']]) {
+      ui.rr(ctx, r.x, r.y, r.w, r.h, 14); ctx.fillStyle = c; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = ui.INK; ctx.stroke();
+      ui.plain(ctx, t, r.x + r.w / 2, r.y + r.h / 2 + 1, 15, ui.INK, 'center', 800);
+    }
+  };
+
   /* ---------- first-ride tutorial: five short lessons, each finished by doing the thing (or Skip) ---------- */
   const TUT = [
     { text: () => ['Slide THROTTLE up', 'to ride off'], at: 'track', done: (me, s) => s.v > 2.5 },
@@ -715,6 +824,7 @@
 
   CircuitScene.prototype.pointer = function (type, p) {
     const t = this.track, s = this.s;
+    if (this.edit) { if (type === 'down') this.editTap(p.x, p.y); return; }
     if (type === 'down' && s.mode === 'free' && inRect(this.mapBtn, p.x, p.y, 6)) { this.overview = !this.overview; LR.audio.tick(); return; }
     if (this.overview) { if (type === 'down') this.overviewTap(p.x, p.y); return; }
     if (type === 'down' && s.tut && inRect(this.tutSkip(), p.x, p.y, 8)) { LR.audio.tick(); this.tutEnd(); return; }
@@ -915,6 +1025,8 @@
     drawWorld(ctx, s, 1 / (sc * M));
     ctx.restore();
     this.life.draw(ctx, X, Y, sc, W, H);
+    const guide = this.guideTarget();
+    this.drawGuideLine(ctx, X, Y, guide);
 
     // markers + labels (screen space so text stays readable)
     const nxt = C.next();
@@ -969,6 +1081,7 @@
     ui.plain(ctx, 'START', X(START.x), Y(START.y) + 14, 10, '#fff', 'center', 800);
     ctx.beginPath(); ctx.arc(X(s.x), Y(s.y), 6, 0, 7); ctx.fillStyle = '#ff3b30'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
     ui.topBar(ctx, '🗺', 'Whole map', LR.lvl().name);
+    if (this.edit) return this.drawEdit(ctx);
     ui.hint(ctx, 'Tap a course or a road to jump there', W / 2, H - 40, W - 30);
     this.drawMapBtn(ctx, '🛵 Back to riding');
   };
@@ -1152,20 +1265,16 @@
       [['r', '#ff3b30'], ['a', '#ffb31a'], ['g', '#2fd35a']].forEach(([k, c], i) => { ctx.beginPath(); ctx.arc(x + 17, y + 16 + i * 28, 10, 0, 7); ctx.fillStyle = col === k ? c : '#3a3d44'; ctx.fill(); });
     }
 
-    // where to go (test): pill + arrow
+    // where to go (test): the pill only; the owner had the middle arrow removed
     if (nxt) {
       const tx = nxt === 'end' ? START.x : STATIONS[nxt].x, ty = nxt === 'end' ? START.y : STATIONS[nxt].y;
-      const d = Math.round(U.dist(s.x, s.y, tx, ty)), a = Math.atan2(ty - s.y, tx - s.x);
+      const d = Math.round(U.dist(s.x, s.y, tx, ty));
       const label = nxt === 'end' ? 'Back to START' : `Next: ${LR.games[nxt].title}`;
       ctx.font = `800 14px ${ui.FONT}`;
       const txt = `${label} · ${d} m`, tw = Math.min(W - this.mini.w - 40, ctx.measureText(txt).width + 22);
       ui.rr(ctx, 10, LR.safeTop + 62, tw, 28, 14); ctx.fillStyle = 'rgba(255,248,231,0.95)'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = ui.INK; ctx.stroke();
       ctx.save(); ctx.beginPath(); ctx.rect(10, LR.safeTop + 62, tw, 28); ctx.clip();
       ui.plain(ctx, txt, 21, LR.safeTop + 77, 14, ui.INK, 'left', 800); ctx.restore();
-      ctx.save(); ctx.translate(W / 2, H * 0.52 - 70); ctx.rotate(a);
-      ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(-8, -13); ctx.lineTo(-2, 0); ctx.lineTo(-8, 13); ctx.closePath();
-      ctx.fillStyle = 'rgba(255,216,77,0.95)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = ui.INK; ctx.stroke();
-      ctx.restore();
       if (s.mode === 'test') ui.text(ctx, `Demerits ${s.dem}`, 12, LR.safeTop + 106, 15, '#fff', 'left');
     }
 

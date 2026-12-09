@@ -331,6 +331,9 @@
   const inMap = () => app.mode === 'mapfree' || app.mode === 'maptest';
   app.mapStart = function (mode) {
     LR.circuit.fresh(mode); app.mode = mode === 'test' ? 'maptest' : 'mapfree'; app.results = {};
+    // Class 2's TP Test begins with Bike Handling straight away, before the circuit is shown at all (owner's request).
+    // Afterwards the rider is at START (see LR.circuit.exit). If the player quits it, the marker below Figure 8 still starts it.
+    if (mode === 'test' && LR.order[0] === 'handling') { app.queue = ['handling']; app.idx = 0; return app.intro(); }
     app.mapResume();
   };
   app.mapResume = function () {
@@ -361,7 +364,7 @@
   };
 
   app.play = function (id) {
-    hide(); quitBtn(true);
+    hide(); quitBtn(app.mode !== 'maptest');   // no cross button inside a course during the TP Test (owner's request); the circuit keeps it
     const def = LR.games[id];
     LR.input.tiltMode = def.controls === 'tilt';
     LR.fx.clear();
@@ -640,6 +643,13 @@
     { const q = new URLSearchParams(location.search), r = q.get('rain'), n = q.get('night');
       LR.weather.rain = r !== null ? r !== '0' : LR.rainyDay(new Date()); LR.weather.nightForced = n !== null ? n !== '0' : null; LR.setNight(); }
     // testing: ?mapview[=2B|2A|2] opens the Circuit Map overview straight away (Self Practice)
+    // owner's tool: ?routeedit[=2B|2A|2] opens the route editor on the whole map (see MAP.routes)
+    const re = new URLSearchParams(location.search).get('routeedit');
+    if (re !== null) {
+      if (LR.levels[re]) { LR.level = re; LR.bike.setModel(LR.levels[re].bike); }
+      LR.circuit.preview = true; LR.circuit.routeEdit = true;
+      app.mapStart('free');
+    }
     const mv = new URLSearchParams(location.search).get('mapview');
     if (mv !== null) {
       if (LR.levels[mv]) { LR.level = mv; LR.bike.setModel(LR.levels[mv].bike); }   // just for this visit, not saved

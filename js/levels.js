@@ -56,6 +56,8 @@
   const old = LR.store.get('best', null);
   if (old && !LR.store.get('best_2B', null)) LR.store.set('best_2B', old);
 
+  // testing: `?unlock` in the address opens every class and every helmet sticker for that visit; nothing is saved (owner's request)
+  const UNLOCK_ALL = typeof location !== 'undefined' && /[?&]unlock\b/.test(location.search || '');
   const prog = (LR.progress = {
     best: (lv) => LR.store.get('best_' + lv, {}),
     record(lv, id, stars) {
@@ -70,7 +72,7 @@
     cleared: (lv) => prog.perfect(lv) || prog.passed(lv),          // either route unlocks the next class
     unlocked(lv) {
       const i = LR.levelOrder.indexOf(lv);
-      return i <= 0 || prog.cleared(LR.levelOrder[i - 1]);
+      return UNLOCK_ALL || i <= 0 || prog.cleared(LR.levelOrder[i - 1]);
     },
     allPerfect: () => LR.levelOrder.every((lv) => prog.perfect(lv)),
     maxAll: () => LR.levelOrder.reduce((s, lv) => s + prog.max(lv), 0),   // stars across all classes
@@ -85,9 +87,10 @@
       { id: 'flame', name: 'Flame', how: 'get ★★★ on every course of one class', got: LR.levelOrder.some((lv) => prog.perfect(lv)) },
       { id: 'crown', name: 'Crown', how: 'earn your riding licence', got: prog.licenceEarned() },
       { id: 'flag', name: 'Chequered flag', how: 'earn the golden licence', got: prog.allPerfect() },
-    ],
+    ].map((k) => (UNLOCK_ALL ? Object.assign(k, { got: true }) : k)),
     // stickers earned since the player was last told about them
     newStickers() {
+      if (UNLOCK_ALL) return [];   // a test visit must not mark stickers as announced
       const seen = LR.store.get('stickersSeen', []), fresh = prog.stickers().filter((s) => s.got && !seen.includes(s.id));
       if (fresh.length) LR.store.set('stickersSeen', seen.concat(fresh.map((s) => s.id)));
       return fresh;
