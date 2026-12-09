@@ -31,6 +31,27 @@ points. A failed test still scores its stars. Telegram keeps each player's best.
 6. **Tell the game where the relay is.** Put the address in `API` at the top of `js/telegram.js`, bump the `?v=` in
    `index.html`, commit and push.
 
+## Global high scores (optional)
+
+Telegram keeps one table per chat. For a table across all players, give the relay a free Cloudflare D1 database:
+
+```bash
+npx wrangler d1 create licence-rider-scores   # answer "yes" when it offers to add it to wrangler.toml, with the binding name DB
+npx wrangler deploy
+```
+
+If it doesn't offer, add this to `wrangler.toml` with the id it printed, then deploy:
+
+```toml
+[[d1_databases]]
+binding = "DB"
+database_name = "licence-rider-scores"
+database_id = "<the id>"
+```
+
+`/health` then shows `"global_scores_db": true`. The table makes itself on first use. It stores each player's Telegram
+user id, first name and best score, and nothing else. First names are shown to other players in the global list.
+
 ## If the bot stays silent
 
 - Open `https://<your relay>/health` in a browser. `bot_token_ok` must be `true` and `game_short_name` must match BotFather's.

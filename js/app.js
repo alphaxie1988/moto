@@ -90,6 +90,30 @@
   const starStr = (n, total = 3) => '★'.repeat(n) + '☆'.repeat(total - n);
 
   /* ---------- screens ---------- */
+  // Opened from Telegram: fill a box with this chat's top five (owner asked for a place to see the high scores).
+  // The box is only in the page when LR.tg.on, so a normal visit does nothing here.
+  function tgTop(sel) {
+    if (!(LR.tg && LR.tg.on) || !$(sel)) return;
+    LR.tg.scores().then((r) => {
+      const el = $(sel); if (!el) return;
+      const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      const rows = (list) => list.map((x) => `${x.pos}. ${x.me ? '<b>' : ''}${esc(x.name)}${x.me ? ' (you)</b>' : ''} · ${x.score}`).join('<br>');
+      if (!r.ok) { el.innerHTML = '🏆 High scores: ' + esc(r.error || 'not available'); return; }
+      // global table only (owner's request; the chat's own table still lives in Telegram's chat): the top 3 show and the
+      // rest opens like an accordion. No box at all until the relay has its database.
+      const g = r.global, main = g ? g.top : [];
+      if (!g) { el.remove(); return; }
+      if (!main.length) { el.innerHTML = '🌍 No high scores yet. Finish a TP Test to set the first!'; return; }
+      const more = [];
+      if (main.length > 3) more.push(rows(main.slice(3)));
+      if (g.rank && g.rank > main.length) more.push(`… ${g.rank}. <b>You</b> · ${g.best}`);
+      el.innerHTML = `🌍 <b>Global high scores</b><br>${rows(main.slice(0, 3))}`
+        + (more.length ? `<div class="tg-more hidden">${more.join('<br>')}</div><button class="tg-toggle" type="button">▼ Show more</button>` : '');
+      const tog = el.querySelector('.tg-toggle');
+      if (tog) tog.onclick = () => { LR.audio.tick(); const open = el.querySelector('.tg-more').classList.toggle('hidden'); tog.textContent = open ? '▼ Show more' : '▲ Show less'; };
+    });
+  }
+  const tgBox = (id) => (LR.tg && LR.tg.on ? `<div class="note-box tg" id="${id}">🌍 Loading the high scores…</div>` : '');
   app.title = function () {
     LR.setScene(null); quitBtn(false);
     show(`<div class="screen title-screen">
@@ -102,11 +126,12 @@
       <p class="tiny" id="helmetTip">👆 Tap the rider to pick your helmet colour</p>
       <div class="bubble-row">${coach('happy', 90)}<div class="bubble">Ready for your riding test? Let's go!</div></div>
       <button class="btn big" id="bStart">Start!</button>
+      ${tgBox('tgHome')}
       <p class="tiny">Best in portrait. Tilt games use your phone's gyroscope.</p>
       <div id="installSlot"></div>
       <p class="tiny disclaimer">The circuit map is modelled on the ComfortDelGro Driving Centre circuit. This app is not affiliated with or endorsed by ComfortDelGro Driving Centre.</p>
     </div>`);
-    drawTitleBike(); renderInstall();
+    drawTitleBike(); renderInstall(); tgTop('#tgHome');
     // tap the rider to open the helmet colours (owner's request)
     if ($('#paintBubble')) $('#paintBubble').onclick = () => $('#titleBike').onclick();   // the 🎨 bubble by the helmet opens them too
     $('#titleBike').onclick = () => { LR.audio.init(); LR.audio.tick(); $('#helmetRow').classList.toggle('hidden'); $('#stickerRow').classList.toggle('hidden'); $('#helmetTip').classList.add('hidden'); };
@@ -457,22 +482,24 @@
       ${unlocked ? `<div class="unlock">🔓 <b>${unlocked.name} unlocked!</b><span>You can now ride the ${unlocked.bike}. Pick it from “Change class”.</span></div>` : ''}
       ${grand ? `<div class="unlock">🏆 <b>All 3 TP Tests passed!</b><span>You've earned your riding licence! Get ★ ${LR.progress.maxAll()} / ${LR.progress.maxAll()} for a golden one.</span>
         <button class="btn big green" id="bGrand">🪪 Collect licence</button></div>` : ''}
-      ${tgScore != null ? `<div class="unlock" id="tgBox">🏆 <b>Telegram score: ${tgScore}</b><span id="tgList">Sending your score…</span></div>` : ''}
+      ${tgScore != null ? `<div class="unlock" id="tgBox">🏆 <b>Your score: ${tgScore}</b><span id="tgList">Sending your score…</span></div>` : ''}
       <p class="tiny">Game rules: pass with 18 demerit points or fewer and no immediate-fail mistakes. Just for fun, not the official scoring.</p>
       <button class="btn big" id="bAgain">↻ Retake test</button>
-      <div class="row"><button class="btn small alt" id="bShare">📤 Share result</button><button class="btn small alt" id="bMenu">Menu</button></div>
+      <div class="row"><button class="btn small alt" id="bShare">📤 Share result</button><button class="btn small alt" id="bHomeR">🏠 Home</button></div>
     </div>`);
     $('#bAgain').onclick = () => app.mapStart('test');
     if (tgScore != null) LR.tg.submit(tgScore).then((r) => {
       const el = $('#tgList'); if (!el) return;
       const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      const rows = (list) => list.slice(0, 5).map((x) => `${x.pos}. ${x.me ? '<b>' : ''}${esc(x.name)}${x.me ? '</b>' : ''} · ${x.score}`).join('<br>');
       el.innerHTML = !r.ok ? esc('Could not send it: ' + (r.error || 'try again'))
-        : (r.newBest ? 'New best! ' : 'Your best stays. ') + 'Top riders in this chat:<br>' + r.scores.slice(0, 5).map((x) => `${x.pos}. ${x.me ? '<b>' : ''}${esc(x.name)}${x.me ? '</b>' : ''} · ${x.score}`).join('<br>');
+        : (r.newBest ? 'New best! ' : 'Your best stays. ') + (r.global && r.global.rank ? `You are <b>#${r.global.rank}</b> of all riders.` : '')
+          + (r.global && r.global.top.length ? '<br>🌍 Global high scores:<br>' + rows(r.global.top) : '');   // global only (owner's request)
     });
     shareSetup($('#bShare'), { lv, pass, stars, max: rows.length * 3, dem, today,
       rows: rows.map((x) => ({ title: x.g.title, stars: x.r ? x.r.stars : 0, dem: x.r ? x.r.demerits : null, fail: !!(x.r && x.r.fail) })) });
     if (grand) $('#bGrand').onclick = () => { LR.audio.good(); app.grandLicence(() => app.menu()); };
-    $('#bMenu').onclick = () => app.menu();
+    $('#bHomeR').onclick = () => { LR.audio.tick(); app.title(); };   // back to the title screen; the Menu button was removed (owner's requests)
   };
 
   /* ---------- share the TP Test result as a picture (owner's request): the phone's share sheet, or a download ---------- */

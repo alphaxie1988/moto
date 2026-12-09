@@ -6,7 +6,7 @@
                    - inline query (@yourbot in any chat): offers the game card
                    - "Play" pressed: opens the game with a signed pass in the address (#tg=...)
    POST /score     { token, score } from the game: saves the score for that player in that chat, returns the chat's top list
-   GET  /scores    ?token=... : the chat's top list
+   GET  /scores    ?token=... : the chat's top list (both also return the global top 10 when the DB binding exists)
 
    Settings (wrangler.toml [vars], and `wrangler secret put` for the two secrets):
      BOT_TOKEN (secret)       the token BotFather gave you
@@ -58,6 +58,28 @@ async function topList(env, d) {
   return r.result.map((x) => ({ pos: x.position, name: x.user.first_name || 'Rider', score: x.score, me: x.user.id === d.u }));
 }
 
+/* Global high scores (owner's request). Telegram only keeps a table per chat, so the all-players table lives in a free
+   Cloudflare D1 database bound as DB: one row per player with their best score and first name. Without the binding the
+   relay works as before and returns no global list. */
+let tableReady = false;
+async function db(env) {
+  if (!env.DB) return null;
+  if (!tableReady) { await env.DB.prepare('CREATE TABLE IF NOT EXISTS scores (uid INTEGER PRIMARY KEY, name TEXT, score INTEGER, at INTEGER)').run(); tableReady = true; }
+  return env.DB;
+}
+async function saveGlobal(env, uid, name, score) {
+  const d = await db(env); if (!d) return;
+  await d.prepare('INSERT INTO scores (uid, name, score, at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(uid) DO UPDATE SET name = excluded.name, score = excluded.score, at = excluded.at WHERE excluded.score > scores.score')
+    .bind(uid, String(name || 'Rider').slice(0, 40), score, Date.now()).run();
+}
+async function globalList(env, uid) {
+  const d = await db(env); if (!d) return null;
+  const top = await d.prepare('SELECT uid, name, score FROM scores ORDER BY score DESC, at ASC LIMIT 10').all();
+  const mine = await d.prepare('SELECT score FROM scores WHERE uid = ?1').bind(uid).first();
+  const rank = mine ? (await d.prepare('SELECT COUNT(*) AS n FROM scores WHERE score > ?1').bind(mine.score).first()).n + 1 : null;
+  return { top: (top.results || []).map((x, i) => ({ pos: i + 1, name: x.name, score: x.score, me: x.uid === uid })), rank, best: mine ? mine.score : null };
+}
+
 async function webhook(env, up) {
   const game = env.GAME_SHORT_NAME;
   if (up.message && /^\/(start|play)\b/.test(up.message.text || '')) {
@@ -97,18 +119,23 @@ export default {
       const r = await tg(env, 'setGameScore', { user_id: d.u, score, ...place(d) });   // Telegram keeps the player's best: a lower score is refused
       const best = !r.ok && /BOT_SCORE_NOT_MODIFIED/.test(r.description || '');
       if (!r.ok && !best) return json({ ok: false, error: r.description || 'telegram refused' }, 502);
-      return json({ ok: true, newBest: r.ok, scores: await topList(env, d) });
+      const scores = await topList(env, d), me = scores.find((x) => x.me);
+      let global = null;
+      try { await saveGlobal(env, d.u, me && me.name, me ? Math.max(score, me.score) : score); global = await globalList(env, d.u); } catch (e) { /* the chat table still works without the database */ }
+      return json({ ok: true, newBest: r.ok, scores, global });
     }
     if (url.pathname === '/scores' && req.method === 'GET') {
       const d = await readPass(env, url.searchParams.get('token'));
       if (!d) return json({ ok: false, error: 'pass expired' }, 403);
-      return json({ ok: true, scores: await topList(env, d) });
+      let global = null;
+      try { global = await globalList(env, d.u); } catch (e) { /* no database: chat table only */ }
+      return json({ ok: true, scores: await topList(env, d), global });
     }
     // setup check, safe to open in a browser: is the bot token stored here valid, and which game is this relay for?
     if (url.pathname === '/health') {
       const me = await tg(env, 'getMe', {});
       return json({ bot_token_ok: !!me.ok, bot: me.ok ? '@' + me.result.username : null, telegram_says: me.ok ? null : me.description || null,
-        webhook_secret_set: !!env.WEBHOOK_SECRET, game_short_name: env.GAME_SHORT_NAME, game_url: env.GAME_URL });
+        webhook_secret_set: !!env.WEBHOOK_SECRET, global_scores_db: !!env.DB, game_short_name: env.GAME_SHORT_NAME, game_url: env.GAME_URL });
     }
     return new Response('Licence Rider leaderboard', { headers: cors });
   },
