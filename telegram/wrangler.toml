@@ -1,0 +1,8 @@
+name = "licence-rider-scores"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+GAME_SHORT_NAME = "licencerider"   # the short name from BotFather's /newgame
+GAME_URL = "https://alphaxie1988.github.io/moto/"
+ALLOW_ORIGIN = "https://alphaxie1988.github.io"

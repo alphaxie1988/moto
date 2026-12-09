@@ -2,14 +2,19 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-KTJTR3X63V"></script>
+  <!-- Opened from Telegram: keep the leaderboard pass out of the address before anything else runs -->
+  <script>var LR_TG=false;try{var m=location.hash.match(/tg=([\w.-]+)/);if(m){sessionStorage.setItem('lr_tg',m[1]);history.replaceState(null,'',location.pathname+location.search);}LR_TG=!!sessionStorage.getItem('lr_tg');}catch(e){}</script>
+  <!-- Google tag (gtag.js), G-KTJTR3X63V. Not loaded when the game is opened from Telegram: Telegram's rules for game
+       pages forbid cookies and passing its users' data to third parties, and this tag does both. -->
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
+    if (!LR_TG) {
+      var gt = document.createElement('script'); gt.async = true; gt.src = 'https://www.googletagmanager.com/gtag/js?id=G-KTJTR3X63V'; document.head.appendChild(gt);
+      gtag('js', new Date());
 
-    gtag('config', 'G-KTJTR3X63V');
+      gtag('config', 'G-KTJTR3X63V');
+    }
   </script>
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <meta name="theme-color" content="#ffd84d">
@@ -24,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261214x">
+  <link rel="stylesheet" href="css/style.css?v=20261215c">
 </head>
 <body>
   <div id="safe-probe"></div>
@@ -33,23 +38,24 @@
   <div id="overlay" class="hidden"></div>
   <div id="rotate"><div>📱↻<br>Please turn your phone upright</div></div>
 
-  <script src="js/core.js?v=20261214x"></script>
-  <script src="js/levels.js?v=20261214x"></script>
-  <script src="js/input.js?v=20261214x"></script>
-  <script src="js/audio.js?v=20261214x"></script>
-  <script src="js/ui.js?v=20261214x"></script>
-  <script src="js/bike.js?v=20261214x"></script>
-  <script src="js/games/handling.js?v=20261214x"></script>
-  <script src="js/games/slope.js?v=20261214x"></script>
-  <script src="js/games/figure8.js?v=20261214x"></script>
-  <script src="js/games/crank.js?v=20261214x"></script>
-  <script src="js/games/plank.js?v=20261214x"></script>
-  <script src="js/games/slalom.js?v=20261214x"></script>
-  <script src="js/games/ebrake.js?v=20261214x"></script>
-  <script src="js/games/bumpy.js?v=20261214x"></script>
-  <script src="js/circuit-map.js?v=20261214x"></script>
-  <script src="js/circuit.js?v=20261214x"></script>
-  <script src="js/app.js?v=20261214x"></script>
+  <script src="js/core.js?v=20261215c"></script>
+  <script src="js/levels.js?v=20261215c"></script>
+  <script src="js/input.js?v=20261215c"></script>
+  <script src="js/audio.js?v=20261215c"></script>
+  <script src="js/ui.js?v=20261215c"></script>
+  <script src="js/bike.js?v=20261215c"></script>
+  <script src="js/games/handling.js?v=20261215c"></script>
+  <script src="js/games/slope.js?v=20261215c"></script>
+  <script src="js/games/figure8.js?v=20261215c"></script>
+  <script src="js/games/crank.js?v=20261215c"></script>
+  <script src="js/games/plank.js?v=20261215c"></script>
+  <script src="js/games/slalom.js?v=20261215c"></script>
+  <script src="js/games/ebrake.js?v=20261215c"></script>
+  <script src="js/games/bumpy.js?v=20261215c"></script>
+  <script src="js/circuit-map.js?v=20261215c"></script>
+  <script src="js/circuit.js?v=20261215c"></script>
+  <script src="js/telegram.js?v=20261215c"></script>
+  <script src="js/app.js?v=20261215c"></script>
   <script>
     // Offline + home-screen install (needs HTTPS or localhost)
     if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

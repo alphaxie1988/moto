@@ -369,6 +369,7 @@
   KEEP.push(...QUEUE);
   const CAR_COLS = ['#f4f1e8', '#ffd84d', '#ffb3c7', '#a9d8ff', '#c9f0c0', '#d9d2ff'], CAR_STRIPES = ['#19b3a6', '#e8473f', '#2f6fe0', '#ff9f1a'];
   const NPC_HELMETS = ['#ffd84d', '#ff8fb1', '#5ad1e6', '#b7f06a', '#ff9f3c', '#c9a6ff'];
+  const TOWERS = [[330, 300], [600, 250], [960, 290], [1400, 250], [420, 600], [800, 600], [1060, 650], [1400, 560], [1250, 850]];   // map px: about where the floodlight towers go (each is moved to the nearest grass)
   const START_TESTER = [790, 670];   // map px: the solid car park block south-west of START
   const LEAF_COLS = ['#7ab648', '#a8c64a', '#e0b23a', '#d9822b', '#9c6b3a'];
 
@@ -411,6 +412,15 @@
     if (!placed) { const [px, py] = START_TESTER; this.testers.push({ x: m(px), y: m(py), sx: START.x, sy: START.y, face: Math.atan2(START.y - m(py), START.x - m(px)), note: 0 }); KEEP.push(START_TESTER); }
     this.queue = QUEUE.map(([px, py], i) => ({ x: m(px), y: m(py), face: -Math.PI / 2, col: QUEUE_COLS[i % QUEUE_COLS.length], ph: i * 1.7 }));
     this.leaves = []; this.wind = 0.35;
+    // floodlight towers (owner's request: the real circuit is lit by stadium lights): tall masts on the grass round the
+    // circuit, there by day too; at night each throws a wide pool of light (drawNight)
+    this.towers = [];
+    for (const [cx, cy] of TOWERS) {
+      search: for (let r = 0; r <= 70; r += 7) for (let a = 0; a < (r ? 12 : 1); a++) {
+        const px = cx + Math.cos((a / 12) * 2 * Math.PI) * r, py = cy + Math.sin((a / 12) * 2 * Math.PI) * r;
+        if (grassSpot(px, py) && wallDepth(m(px), m(py)) <= 0) { this.towers.push([m(px), m(py)]); KEEP.push([px, py]); break search; }
+      }
+    }
     // night ride: street lamps on the grass beside the main roads, about every 16 m
     this.lamps = [];
     if (LR.weather.night) for (let d = 4; d < LAP.len; d += 16) {
@@ -536,6 +546,16 @@
   Life.prototype.drawMore = function (ctx, X, Y, sc, W, H) {
     if (!this.npcs) return;
     const t = this.t, INK = ui.INK, on = (x, y, pad = 80) => x > -pad && x < W + pad && y > -pad && y < H + pad;
+    // floodlight towers: a lattice mast seen from above with a bar of four lamps, lit at night
+    for (const [lx, ly] of this.towers || []) {
+      const px = X(lx), py = Y(ly); if (!on(px, py, 40)) continue;
+      const b = Math.max(5, 0.42 * sc), lit = LR.weather.night;
+      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(px + b * 1.5, py + b * 0.9, b * 2.4, b * 0.55, 0.5, 0, 7); ctx.fill();   // the mast's long shadow
+      ctx.fillStyle = '#8b93a3'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.fillRect(px - b, py - b, b * 2, b * 2); ctx.strokeRect(px - b, py - b, b * 2, b * 2);
+      ctx.beginPath(); ctx.moveTo(px - b, py - b); ctx.lineTo(px + b, py + b); ctx.moveTo(px + b, py - b); ctx.lineTo(px - b, py + b); ctx.stroke();
+      ctx.fillStyle = '#4a5162'; ui.rr(ctx, px - b * 2.1, py - b * 0.42, b * 4.2, b * 0.84, b * 0.3); ctx.fill(); ctx.stroke();
+      for (let k = -1.5; k <= 1.5; k++) { ctx.beginPath(); ctx.arc(px + k * b * 0.95, py, b * 0.3, 0, 7); ctx.fillStyle = lit ? '#fffbe0' : '#dfe5ee'; ctx.fill(); }
+    }
     // street lamps (night): a post seen from above with its lit head
     for (const [lx, ly] of this.lamps) {
       const px = X(lx), py = Y(ly); if (!on(px, py, 20)) continue;
@@ -901,6 +921,7 @@
     const lights = (c, a, clear) => {   // a = strength; clear = cutting the dark (true) or adding warm light (false)
       const on = (k) => (clear ? `rgba(0,0,0,${(k * a).toFixed(3)})` : `rgba(255,228,150,${(k * a).toFixed(3)})`), off = clear ? 'rgba(0,0,0,0)' : 'rgba(255,228,150,0)';
       for (const [lx, ly] of this.life.lamps || []) glow(c, X(lx), Y(ly), 7 * sc, on(0.85), off);
+      for (const [lx, ly] of this.life.towers || []) glow(c, X(lx), Y(ly), 17 * sc, on(0.9), off);   // floodlight towers: a wide pool each
       for (const np of this.life.npcs || []) { beam(c, X(np.x), Y(np.y), np.h, 9 * sc, 0.4, on(0.75), off); glow(c, X(np.x), Y(np.y), 2.4 * sc, on(0.6), off); }
       if (clear) {
         for (const id of LR.order) { const st = STATIONS[id]; if (st) glow(c, X(st.x), Y(st.y) - NEAR * sc * 0.6, NEAR * 2.6 * sc, on(0.7), off); }   // markers and their labels stay readable

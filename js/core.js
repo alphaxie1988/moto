@@ -37,7 +37,13 @@
   // night rides follow the player's own clock: 7 pm to 7 am is night (owner's request); looks only, no change to the riding.
   // `?night=1` / `?night=0` forces it. LR.setNight() re-reads the clock (called at boot and whenever the menu opens).
   LR.isNight = (d) => { const h = d.getHours(); return h >= 19 || h < 7; };
-  LR.setNight = () => { LR.weather.night = LR.weather.nightForced != null ? LR.weather.nightForced : LR.isNight(new Date()); };
+  // The player can also pick them in Settings (owner's request): LR.settings.rain = 'auto' | 'dry' | 'wet' and
+  // LR.settings.daytime = 'auto' | 'day' | 'night'. Order: the address (`?rain=`, `?night=`), then Settings, then the date and clock.
+  LR.setNight = () => {
+    const w = LR.weather, st = LR.settings, now = new Date();
+    w.night = w.nightForced != null ? w.nightForced : st.daytime === 'night' ? true : st.daytime === 'day' ? false : LR.isNight(now);
+    w.rain = w.rainForced != null ? w.rainForced : st.rain === 'wet' ? true : st.rain === 'dry' ? false : LR.rainyDay(now);
+  };
   LR.rainyDay = (d) => { const n = d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate(); let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return ((h >>> 0) % 3) === 0; };
 
   // Buzz. iPhone Safari has no navigator.vibrate, but toggling a hidden switch (<input type="checkbox" switch>) gives a

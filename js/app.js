@@ -210,7 +210,7 @@
       <div class="pill gyro-pill">${gyro}</div>
       ${opts.warn ? `<div class="warn-box">⚠️ ${opts.warn}</div>` : ''}
       ${LR.weather.night ? '<div class="note-box night">🌙 Night ride: lights on!</div>' : ''}
-      ${LR.weather.rain ? '<div class="note-box rain">🌧️ Rainy day! The roads are wet: brake earlier.</div>' : ''}
+      ${LR.weather.rain ? `<div class="note-box rain">🌧️ ${LR.settings.rain === 'wet' ? 'Wet roads today' : 'Rainy day'}! Brake earlier.</div>` : ''}
       ${fresh.length ? `<div class="note-box">🎉 New helmet sticker${fresh.length > 1 ? 's' : ''}: ${fresh.map((k) => k.name).join(', ')}! Tap 🏠 on the Change class screen, then tap your rider to wear it.</div>` : ''}
       <div class="cls-row"><button class="btn small alt" id="bClass">🔙 Change class</button>${chip()}</div>
       <h2>Practice courses</h2>
@@ -248,6 +248,14 @@
         </div>
       </div>
       <div class="card set-card">
+        <h2>Weather and time</h2>
+        <div class="row">
+          <button class="btn small alt" id="bRain">${{ dry: '☀️ Always dry', wet: '🌧️ Always wet' }[LR.settings.rain] || '🌦️ Weather: auto'}</button>
+          <button class="btn small alt" id="bDay">${{ day: '🌞 Always day', night: '🌙 Always night' }[LR.settings.daytime] || '🕒 Time: auto'}</button>
+        </div>
+        <p class="tiny">Auto: it rains on some days, and it is night from 7 pm to 7 am.</p>
+      </div>
+      <div class="card set-card">
         <h2>Tilt control</h2>
         ${gyro ? `
           <div class="gauge" id="gauge"><i class="g-full l"></i><i class="g-full r"></i><i class="g-mid"></i><b class="g-dot" id="gDot"></b></div>
@@ -265,6 +273,9 @@
     </div>`);
     $('#bSound').onclick = () => { LR.settings.sound = !LR.settings.sound; LR.saveSettings(); app.settings(); };
     $('#bHap').onclick = () => { LR.settings.haptics = !LR.settings.haptics; LR.saveSettings(); LR.vibrate(40); app.settings(); };
+    const cycle = (key, list) => { LR.settings[key] = list[(list.indexOf(LR.settings[key] || 'auto') + 1) % list.length]; LR.saveSettings(); LR.setNight(); LR.audio.tick(); app.settings(); };
+    $('#bRain').onclick = () => cycle('rain', ['auto', 'dry', 'wet']);
+    $('#bDay').onclick = () => cycle('daytime', ['auto', 'day', 'night']);
     $('#bReset').onclick = () => { LR.audio.bonk(); app.resetConfirm(); };
     $('#bBack').onclick = () => { LR.audio.good(); app.classes(); };
     if ($('#bAsk')) $('#bAsk').onclick = async () => { await I.requestPermission(); setTimeout(app.settings, 400); };
@@ -423,6 +434,7 @@
     const grand = !wasAll && LR.progress.licenceEarned();   // passing the last of the three TP Tests earns the licence card
     const unlocked = nxt && !wasOpen && LR.progress.unlocked(nxt) ? LR.levels[nxt] : null;
     pass ? LR.audio.fanfare() : LR.audio.sad();
+    const tgScore = LR.tg && LR.tg.on ? LR.tg.score({ pass, stars, demerits: dem, level: LR.level }) : null;   // opened from a Telegram chat: goes on its leaderboard
     const today = new Date().toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
     show(`<div class="screen licence-screen">
       <h1 class="lic-h">Licence Test Result</h1>
@@ -445,11 +457,18 @@
       ${unlocked ? `<div class="unlock">🔓 <b>${unlocked.name} unlocked!</b><span>You can now ride the ${unlocked.bike}. Pick it from “Change class”.</span></div>` : ''}
       ${grand ? `<div class="unlock">🏆 <b>All 3 TP Tests passed!</b><span>You've earned your riding licence! Get ★ ${LR.progress.maxAll()} / ${LR.progress.maxAll()} for a golden one.</span>
         <button class="btn big green" id="bGrand">🪪 Collect licence</button></div>` : ''}
+      ${tgScore != null ? `<div class="unlock" id="tgBox">🏆 <b>Telegram score: ${tgScore}</b><span id="tgList">Sending your score…</span></div>` : ''}
       <p class="tiny">Game rules: pass with 18 demerit points or fewer and no immediate-fail mistakes. Just for fun, not the official scoring.</p>
       <button class="btn big" id="bAgain">↻ Retake test</button>
       <div class="row"><button class="btn small alt" id="bShare">📤 Share result</button><button class="btn small alt" id="bMenu">Menu</button></div>
     </div>`);
     $('#bAgain').onclick = () => app.mapStart('test');
+    if (tgScore != null) LR.tg.submit(tgScore).then((r) => {
+      const el = $('#tgList'); if (!el) return;
+      const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      el.innerHTML = !r.ok ? esc('Could not send it: ' + (r.error || 'try again'))
+        : (r.newBest ? 'New best! ' : 'Your best stays. ') + 'Top riders in this chat:<br>' + r.scores.slice(0, 5).map((x) => `${x.pos}. ${x.me ? '<b>' : ''}${esc(x.name)}${x.me ? '</b>' : ''} · ${x.score}`).join('<br>');
+    });
     shareSetup($('#bShare'), { lv, pass, stars, max: rows.length * 3, dem, today,
       rows: rows.map((x) => ({ title: x.g.title, stars: x.r ? x.r.stars : 0, dem: x.r ? x.r.demerits : null, fail: !!(x.r && x.r.fail) })) });
     if (grand) $('#bGrand').onclick = () => { LR.audio.good(); app.grandLicence(() => app.menu()); };
@@ -517,7 +536,7 @@
       LR.audio.good();
       const text = `I ${d.pass ? 'passed' : 'took'} the ${d.lv.name} TP Test on Licence Rider! ★ ${d.stars}/${d.max}, ${d.dem} demerit points.`;
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: 'Licence Rider', text: `${text} https://${SITE}/` }); }
+        try { await navigator.share({ files: [file], title: 'Licence Rider', text: window.LR_TG ? text : `${text} https://${SITE}/` }); }   // from Telegram: no link out (its rules for game pages)
         catch (e) { if (e && e.name !== 'AbortError') save(); }   // closing the share sheet is not an error
       } else save();
     };
@@ -641,7 +660,7 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawTitleBike);
     // rain on about one day in three; ?rain=1 or ?rain=0 forces it
     { const q = new URLSearchParams(location.search), r = q.get('rain'), n = q.get('night');
-      LR.weather.rain = r !== null ? r !== '0' : LR.rainyDay(new Date()); LR.weather.nightForced = n !== null ? n !== '0' : null; LR.setNight(); }
+      LR.weather.rainForced = r !== null ? r !== '0' : null; LR.weather.nightForced = n !== null ? n !== '0' : null; LR.setNight(); }
     // testing: ?mapview[=2B|2A|2] opens the Circuit Map overview straight away (Self Practice)
     // owner's tool: ?routeedit[=2B|2A|2] opens the route editor on the whole map (see MAP.routes)
     const re = new URLSearchParams(location.search).get('routeedit');
