@@ -191,9 +191,6 @@
     lanes((LANE + 2 * EDGE) * sc, '#e9ecef');
     lanes(LANE * sc, '#9aa0a8');
 
-    const cr = ui.coneR(sc);
-    for (const [cx, cy] of this.cones) { const a = X(cx), b = Y(cy); if (a > -cr && a < W + cr && b > -cr && b < H + cr) ui.cone(ctx, a, b, cr); }
-
     // direction chevrons along the route
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
     for (let i = 70; i < this.pts.length - 5; i += 110) {
@@ -208,6 +205,9 @@
     ui.text(ctx, 'START', sx, Y(TOPY + LANE / 2) + 16, 16, '#fff');   // below the road: the cones line its top
     for (let k = 0; k < 8; k++) { ctx.fillStyle = k % 2 ? '#222' : '#fff'; ctx.fillRect(X(FINISH_X) - 6, Y(EXIT[2][1] - LANE / 2) + (k * LANE * sc) / 8, 12, (LANE * sc) / 8); }
     ui.text(ctx, 'FINISH', X(FINISH_X), Y(EXIT[2][1] - LANE / 2) - 16, 16, '#fff');   // above the road: the cones line its bottom
+    // cones after the lines, so they sit on top of the start and finish lines (owner's request, as in the Crank)
+    const cr = ui.coneR(sc);
+    for (const [cx, cy] of this.cones) { const a = X(cx), b = Y(cy); if (a > -cr && a < W + cr && b > -cr && b < H + cr) ui.cone(ctx, a, b, cr); }
     // completed route highlight
     ctx.beginPath();
     for (let i = 0; i <= this.idx; i++) { const p = this.pts[i]; i ? ctx.lineTo(X(p.x), Y(p.y)) : ctx.moveTo(X(p.x), Y(p.y)); }
