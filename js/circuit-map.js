@@ -109,6 +109,14 @@ LR.circuitMap = {
     'bumpy>end': [[1340,129],[1368.9,144.8],[1425.9,153.1],[1465.1,215.5],[1467.5,277.2],[1465.7,366.9],[1383.7,456],[1224,608.1],[1139,700.1],[1082.6,750],[1000.6,751.8],[916.9,726.8],[843.8,727.4],[849.2,618.2],[925.8,615.8],[977.5,616.4],[975,590]],
     'ebrake>end': [[1185,129],[1340.4,128.1],[1389.7,150.1],[1447.9,179.8],[1468.7,242.8],[1463.9,381.2],[1225.2,611],[1084.4,752.4],[1007.2,750],[917.5,729.2],[843.8,728],[844.4,618.2],[975.1,618.7],[975,590]],
   },
+  // Where the testers stand on the map (map px), per class, placed by the owner in the editor's tester mode (2026-12-09).
+  // Each watches the nearest course (its marker or its exit) or START; one beside a course the class doesn't have stays away
+  // (so 2A drops the Bike Handling tester of the list it shares with Class 2). A class with no list gets the automatic placement.
+  testers: {
+    '2B': [[1169.3,466.1],[1223.4,512.4],[627,527.9],[271.3,634.8],[273.1,430.5],[1120.6,114.5],[790,670]],
+    '2A': [[1101,571.8],[630.6,521.9],[1164.6,467.3],[1214.5,510.6],[265.9,631.8],[267.1,460.2],[1101,113.9],[1247.1,110.9],[798.1,677]],
+    '2': [[1101,571.8],[630.6,521.9],[1164.6,467.3],[1214.5,510.6],[265.9,631.8],[267.1,460.2],[1101,113.9],[1247.1,110.9],[798.1,677]],
+  },
   // black barriers [x, y, w, h] either side of the slope ramps (owner's request): a hard stop with no demerits, like the cones
   walls: [[487, 460, 4, 233], [698, 453, 4, 240]],
   // slopes: herringbone ramp areas [x, y, w, h] (rideable), with the dashed line between the left pair

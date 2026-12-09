@@ -386,7 +386,17 @@
     });
     for (const n of this.npcs) Object.assign(n, lapAt(n.d));
     this.testers = []; KEEP.length = 2 + QUEUE.length;   // drop the testers of an earlier class
-    for (const id of LR.order) {   // a tester stands on the nearest bit of grass beside each of this class's courses
+    // Where the owner has placed the testers in the editor (MAP.testers, map px), they stand exactly there, each watching the
+    // nearest course marker or START; one beside a course this class doesn't have stays away. Otherwise they are placed below.
+    const placed = (MAP.testers || {})[LR.level];
+    if (placed) for (const [px, py] of placed) {
+      let best = { x: START.x, y: START.y }, bd = U.dist(m(px), m(py), START.x, START.y), mine = true;
+      // nearest course, by its marker or its exit (the E-brake tester stands by the stop zone, far from the marker)
+      for (const id in STATIONS) for (const st of [STATIONS[id], EXITS[id]]) { const d = st ? U.dist(m(px), m(py), st.x, st.y) : 1e9; if (d < bd) { bd = d; best = st; mine = LR.order.includes(id); } }
+      if (!mine) continue;
+      this.testers.push({ x: m(px), y: m(py), sx: best.x, sy: best.y, face: Math.atan2(best.y - m(py), best.x - m(px)), note: 0 }); KEEP.push([px, py]);
+    }
+    for (const id of placed ? [] : LR.order) {   // a tester stands on the nearest bit of grass beside each of this class's courses
       const st = STATIONS[id]; if (!st) continue;
       let spot = null;
       for (let r = 26; r <= 90 && !spot; r += 6) for (let a = 0; a < 20 && !spot; a++) {
@@ -396,7 +406,7 @@
       if (spot) { this.testers.push({ x: m(spot[0]), y: m(spot[1]), sx: st.x, sy: st.y, face: Math.atan2(st.y - m(spot[1]), st.x - m(spot[0])), note: 0 }); KEEP.push(spot); }
     }
     // plus one the owner placed: on the big grass block at 8 o'clock from START (south-west, across the road), watching the START box
-    { const [px, py] = START_TESTER; this.testers.push({ x: m(px), y: m(py), sx: START.x, sy: START.y, face: Math.atan2(START.y - m(py), START.x - m(px)), note: 0 }); KEEP.push(START_TESTER); }
+    if (!placed) { const [px, py] = START_TESTER; this.testers.push({ x: m(px), y: m(py), sx: START.x, sy: START.y, face: Math.atan2(START.y - m(py), START.x - m(px)), note: 0 }); KEEP.push(START_TESTER); }
     this.queue = QUEUE.map(([px, py], i) => ({ x: m(px), y: m(py), face: -Math.PI / 2, col: QUEUE_COLS[i % QUEUE_COLS.length], ph: i * 1.7 }));
     this.leaves = []; this.wind = 0.35;
     // night ride: street lamps on the grass beside the main roads, about every 16 m
@@ -618,9 +628,9 @@
     this.s.safe = [{ x: this.s.x, y: this.s.y, h: this.s.h }];
     // first visit to Self Practice: a short guided ride through the controls (owner's request). Not on the ?mapview preview.
     if (this.s.tut === undefined) this.s.tut = this.s.mode === 'free' && !C.preview && !LR.store.get('circuitTut', false) ? { step: 0, t: 0, acc: 0 } : null;
-    if (C.routeEdit) this.editStart();
     this.hold = this.markerAt();   // back from a course on its marker: no auto start until you ride off it
     this.life = new Life();
+    if (C.routeEdit) this.editStart();   // after Life: the editor starts from the testers it placed
     this.resize();
     LR.input.tiltMode = true; LR.input.calibrate();
     LR.input.dragIgnore = (p) => this.onControl(p.sx, p.sy);
@@ -705,11 +715,12 @@
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(X(m(R[bi][0] + (R[bi + 1][0] - R[bi][0]) * bt)), Y(m(R[bi][1] + (R[bi + 1][1] - R[bi][1]) * bt)));
     for (let i = bi + 1; i < R.length; i++) ctx.lineTo(X(m(R[i][0])), Y(m(R[i][1])));
-    // the dots stay put on the road (owner's request): the pattern is anchored to the start of the route, not to the bike
+    // the dots drift along the road towards the course at a steady pace (owner asked for the animation back): the pattern
+    // is anchored to the start of the route, so the bike's own movement doesn't speed it up or slow it down
     let gone = 0;
     for (let i = 0; i < bi; i++) gone += Math.hypot(X(m(R[i + 1][0])) - X(m(R[i][0])), Y(m(R[i + 1][1])) - Y(m(R[i][1])));
     gone += Math.hypot(X(m(R[bi + 1][0])) - X(m(R[bi][0])), Y(m(R[bi + 1][1])) - Y(m(R[bi][1]))) * bt;
-    ctx.setLineDash([0.1, 17]); ctx.lineDashOffset = gone;
+    ctx.setLineDash([0.1, 17]); ctx.lineDashOffset = gone - LR.time * 14;
     ctx.shadowColor = 'rgba(255,216,77,0.75)'; ctx.shadowBlur = 9;            // the glow is the dot's soft edge
     ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,226,120,0.38)'; ctx.stroke();
     ctx.restore();
@@ -719,14 +730,30 @@
   CircuitScene.prototype.editStart = function () {
     const legs = legsFor(LR.order);
     for (const l of legs) { const old = (MAP.routes || {})[l.key]; l.pts = old ? old.slice(1, -1).map((p) => p.slice()) : []; }
-    this.edit = { legs, i: 0 }; this.overview = true; this.s.tut = null;
+    // testers: the owner's saved list, or (first time) where the game put them for this class
+    this.life.more();   // builds the testers (it normally waits for the first update)
+    const testers = ((MAP.testers || {})[LR.level] || this.life.testers.map((t) => [t.x / M, t.y / M])).map((p) => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]);
+    this.edit = { legs, i: 0, testers, mode: 'route' }; this.overview = true; this.s.tut = null;
   };
-  CircuitScene.prototype.editBtns = function () { const W = LR.W, y = LR.H - 58; return { undo: { x: 10, y, w: 92, h: 42 }, del: { x: 110, y, w: 122, h: 42 }, next: { x: W - 148, y, w: 138, h: 42 } }; };
+  CircuitScene.prototype.editBtns = function () { const W = LR.W, y = LR.H - 58; return { mode: { x: W / 2 - 92, y: LR.safeTop + 146, w: 184, h: 34 }, undo: { x: 10, y, w: 92, h: 42 }, del: { x: 110, y, w: 122, h: 42 }, next: { x: W - 148, y, w: 138, h: 42 } }; };
   // Touch a point and drag to shift it; touch the line between two points to add one there (drag it straight away);
   // touch anywhere else to add a point at the end. The touched point is selected: Delete removes it.
   CircuitScene.prototype.editPointer = function (type, x, y) {
     const E = this.edit, o = this.ov, b = this.editBtns(), leg = E.legs[E.i];
     const at = () => [Math.round(((x - o.x) / o.k) * 10) / 10, Math.round(((y - o.y) / o.k) * 10) / 10];
+    if (type === 'down' && inRect(b.mode, x, y, 4)) { E.mode = E.mode === 'route' ? 'testers' : 'route'; E.sel = E.drag = null; LR.audio.tick(); return; }
+    if (E.mode === 'testers') {   // tap to add a tester, drag one to move it, Delete removes the selected one
+      const T = E.testers;
+      if (type !== 'down') { if (E.drag != null && T[E.drag]) { if (type === 'move') T[E.drag] = at(); else E.drag = null; } return; }
+      if (inRect(b.undo, x, y, 4)) { T.pop(); E.sel = null; LR.audio.tick(); return; }
+      if (inRect(b.del, x, y, 4)) { if (E.sel != null && T[E.sel]) { T.splice(E.sel, 1); LR.audio.tick(); } E.sel = null; return; }
+      if (inRect(b.next, x, y, 4)) { LR.audio.tick(); this.editDone(); return; }
+      if (y > b.undo.y - 8) return;
+      let hit = -1, hd = 16;
+      T.forEach((p, k) => { const d = Math.hypot(o.x + p[0] * o.k - x, o.y + p[1] * o.k - y); if (d < hd) { hd = d; hit = k; } });
+      if (hit < 0) { T.push(at()); hit = T.length - 1; }
+      E.sel = E.drag = hit; return;
+    }
     if (type !== 'down') {
       if (E.drag != null && leg.pts[E.drag]) { if (type === 'move') leg.pts[E.drag] = at(); else E.drag = null; }
       return;
@@ -755,10 +782,10 @@
   CircuitScene.prototype.editDone = function () {
     const out = Object.assign({}, MAP.routes || {});
     for (const l of this.edit.legs) if (l.pts.length) out[l.key] = [l.a.map(Math.round), ...l.pts, l.b.map(Math.round)];
-    const text = 'routes: {\n' + Object.entries(out).map(([k, v]) => `    '${k}': ${JSON.stringify(v)},`).join('\n') + '\n  },';
+    const text = 'routes: {\n' + Object.entries(out).map(([k, v]) => `    '${k}': ${JSON.stringify(v)},`).join('\n') + '\n  },\n  testers: {\n' + Object.entries(Object.assign({}, MAP.testers, { [LR.level]: this.edit.testers })).map(([k, v]) => `    '${k}': ${JSON.stringify(v)},`).join('\n') + '\n  },';
     const box = document.createElement('div');
     box.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(30,42,58,0.92);display:flex;flex-direction:column;gap:10px;padding:16px;box-sizing:border-box';
-    box.innerHTML = '<b style="color:#fff;font:800 18px sans-serif">Routes for ' + LR.lvl().name + ': copy this and send it to Claude</b><textarea style="flex:1;font:12px monospace" readonly></textarea><div style="display:flex;gap:10px"><button class="btn small" id="rtCopy">Copy</button><button class="btn small alt" id="rtClose">Back to editing</button></div>';
+    box.innerHTML = '<b style="color:#fff;font:800 18px sans-serif">Routes and testers (' + LR.lvl().name + '): copy this and send it to Claude</b><textarea style="flex:1;font:12px monospace" readonly></textarea><div style="display:flex;gap:10px"><button class="btn small" id="rtCopy">Copy</button><button class="btn small alt" id="rtClose">Back to editing</button></div>';
     box.querySelector('textarea').value = text;
     document.body.appendChild(box);
     box.querySelector('#rtCopy').onclick = () => { box.querySelector('textarea').select(); try { navigator.clipboard.writeText(text); } catch (e) { document.execCommand('copy'); } box.querySelector('#rtCopy').textContent = 'Copied ✓'; };
@@ -767,6 +794,25 @@
   CircuitScene.prototype.drawEdit = function (ctx) {
     const E = this.edit, o = this.ov, W = LR.W, leg = E.legs[E.i], b = this.editBtns();
     const PX = (p) => o.x + p[0] * o.k, PY = (p) => o.y + p[1] * o.k;
+    const tm = E.mode === 'testers';
+    { const r = b.mode; ui.rr(ctx, r.x, r.y, r.w, r.h, 14); ctx.fillStyle = '#7fb6ff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = ui.INK; ctx.stroke();
+      ui.plain(ctx, tm ? 'Switch to routes' : 'Switch to testers', r.x + r.w / 2, r.y + r.h / 2 + 1, 14, ui.INK, 'center', 800); }
+    // testers: clipboard-blue dots (bigger and selectable in tester mode)
+    E.testers.forEach((p, k) => {
+      const sel = tm && k === E.sel, r = tm ? (sel ? 8 : 6.5) : 3.5;
+      ctx.beginPath(); ctx.arc(PX(p), PY(p), r, 0, 7); ctx.fillStyle = sel ? '#ffd84d' : '#27364f'; ctx.fill(); ctx.lineWidth = tm ? 2 : 1.2; ctx.strokeStyle = '#fff'; ctx.stroke();
+      if (tm) ui.plain(ctx, 'T', PX(p), PY(p) + 1, 9, sel ? ui.INK : '#fff', 'center', 800);
+    });
+    if (tm) {
+      ui.hint(ctx, `Testers: ${E.testers.length}`, W / 2, LR.safeTop + 84, W - 20);
+      ui.plain(ctx, 'Tap the map to add a tester · drag one to move it', W / 2, LR.safeTop + 116, 12, '#fff', 'center', 800);
+      ui.plain(ctx, 'Tap one, then Delete to remove it', W / 2, LR.safeTop + 133, 12, '#fff', 'center', 800);
+      for (const [r, t, c] of [[b.undo, '↩ Undo', '#e9dfc8'], [b.del, '✕ Delete', E.sel != null && E.testers[E.sel] ? '#ff9a8a' : '#cfc8b8'], [b.next, 'Finish ✓', '#3fbf5f']]) {
+        ui.rr(ctx, r.x, r.y, r.w, r.h, 14); ctx.fillStyle = c; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = ui.INK; ctx.stroke();
+        ui.plain(ctx, t, r.x + r.w / 2, r.y + r.h / 2 + 1, 15, ui.INK, 'center', 800);
+      }
+      return;
+    }
     E.legs.forEach((l, i) => {
       if (i !== E.i && !l.pts.length) return;
       const pts = [l.a, ...l.pts, l.b], cur = i === E.i;
