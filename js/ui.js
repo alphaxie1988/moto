@@ -245,6 +245,16 @@
      `LR.tester.top` (seen from above) or `LR.tester.stand` (standing, seen from the side); both draw nothing outside the test. */
   LR.tester = {
     on: () => !!(LR.app && LR.app.mode === 'maptest'),
+    // where the map's tester stands beside this course ({ along, side } in metres, see LR.circuit.testerRel), or null
+    rel: (id) => (LR.app && LR.app.mode === 'maptest' && LR.circuit && LR.circuit.testerRel ? LR.circuit.testerRel(id) : null),
+    // top-down courses: the nearest spot to (x, y) that `clear(x, y)` accepts, within 2.5 m; null if there is none
+    snap(x, y, clear) {
+      for (let r = 0; r <= 2.5; r += 0.25) for (let a = 0; a < (r ? 16 : 1); a++) {
+        const px = x + Math.cos((a / 16) * 2 * Math.PI) * r, py = y + Math.sin((a / 16) * 2 * Math.PI) * r;
+        if (clear(px, py)) return [px, py];
+      }
+      return null;
+    },
     // the tester only writes on the clipboard once the course is over (owner's request: the hand was too busy)
     writing: () => !!(LR.scene && LR.scene.g && LR.scene.g.finished),
     // reactions (owner's request): the tester flinches at a mistake and waves, with a green tick, for something done well.

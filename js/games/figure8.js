@@ -48,6 +48,10 @@
     const by = EXIT[1][1] + LANE / 2 + 0.32;   // under the exit road
     this.coneSegs = [[cx, cy, TOP[1][0], cy], [cx, cy, cx, TOPY + LANE / 2], [R - 4.3, by, FINISH_X, by]];   // the exit row stops at the finish line (owner: no cones past it)
     this.cones = ui.coneLine(this.coneSegs, CONE_GAP);
+    // the tester stands where the map's tester does (owner's request): the start faces west, so "ahead" is -x and "left" is +y;
+    // moved onto the nearest grass if that lands on the road. With no placed tester: on the apron behind the cones.
+    const tr = LR.tester.rel('figure8');
+    this.testerAt = (tr && LR.tester.snap(START_X - tr.along, TOPY + tr.side, (x, y) => laneDist(x, y) > LANE / 2 + 0.6)) || [START_X + 1.6, TOPY - LANE / 2 - 1.1];
     this.layout();
   }
   function onC(c, aDeg) { const a = U.deg(aDeg); return { x: c[0] + R * Math.cos(a), y: c[1] + R * Math.sin(a) }; }
@@ -228,7 +232,7 @@
       ctx.globalAlpha = 1;
     }
 
-    LR.tester.top(ctx, X(START_X + 1.6), Y(TOPY - LANE / 2 - 1.1), sc, X(this.x), Y(this.y));   // on the apron behind the cones
+    LR.tester.top(ctx, X(this.testerAt[0]), Y(this.testerAt[1]), sc, X(this.x), Y(this.y));
     LR.bike.top(ctx, X(this.x), Y(this.y), this.h, sc, { lean: this.lean, steer: this.lean * 0.25 });
     // tyre contact markers
     const [tfx, tfy, trx, try_] = tyres(this.x, this.y, this.h);

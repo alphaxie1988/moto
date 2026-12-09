@@ -104,7 +104,8 @@
     for (let px = 0; px <= W; px += 20) ctx.lineTo(px, gy - 70 - 30 * Math.sin(px / 80 + this.x * 0.15));
     ctx.lineTo(W, gy); ctx.fill();
     ctx.fillStyle = '#7cc95d'; ctx.fillRect(0, gy - 26, W, 26);
-    LR.tester.stand(ctx, X(START - 1.2), gy - 8, 1.6 * sc, -1);   // the tester, on the grass just before the start line (in view from GO)
+    // the tester, on the grass by the start line: as far along as the map's tester stands (owner's request), else just before it. The bike starts 4 m back, so the tester comes into view as it rolls up
+    { const tr = LR.tester.rel('bumpy'); LR.tester.stand(ctx, X(START + (tr ? U.clamp(tr.along, -1.5, 3) : -1.2)), gy - 8, 1.6 * sc, -1); }
     // bumpy road (bumps get yellow paint so you can see them coming)
     ctx.beginPath(); ctx.moveTo(0, H);
     for (let px = 0; px <= W; px += 3) { const wx = this.x + (px - bx) / sc; ctx.lineTo(px, gy - this.h(wx) * sc); }

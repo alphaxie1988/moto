@@ -168,7 +168,9 @@
       dots(pr.F, 4, '#fff'); dots(pr.R, 4.5, '#ff9628');
       ctx.globalAlpha = 1;
     }
-    LR.tester.top(ctx, X(-ROAD_HALF - 0.42), Y(this.startY - 3), sc * 0.8, X(this.x), Y(this.y));   // on the grass verge
+    // on the grass verge, on the side and as far along as the map's tester stands (owner's request); 3 m in on the left otherwise
+    { const tr = LR.tester.rel('slalom'), side = tr && tr.side < 0 ? 1 : -1, along = tr ? U.clamp(tr.along, 0.5, this.startY - this.finishY - 1) : 3;
+      LR.tester.top(ctx, X(side * (ROAD_HALF + 0.42)), Y(this.startY - along), sc * 0.8, X(this.x), Y(this.y)); }
     LR.bike.top(ctx, X(this.x), Y(this.y), this.h, sc, { lean: this.lean, steer: this.lean * 0.25 });
     // tyre contact markers
     const [tfx, tfy, trx, try_] = tyres(this.x, this.y, this.h);

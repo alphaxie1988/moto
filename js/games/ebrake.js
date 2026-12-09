@@ -133,7 +133,10 @@
     ctx.lineWidth = 3; ctx.strokeStyle = ui.INK; ctx.stroke();
     ui.plain(ctx, 'BRAKE', X(0), gy - 2.6 * sc - 7, 15, ui.INK, 'center', 800);
 
-    LR.tester.stand(ctx, X((YELLOW + RED) / 2), gy - 8, 1.7 * sc, -1);   // the tester waits on the grass beside the stop zone
+    // the tester waits on the grass beside the stop zone; with a tester placed on the map, the same share of the way along
+    // (the map's course runs 50 m from its marker to the stop; owner's request)
+    { const tr = LR.tester.rel('ebrake'), stop = (YELLOW + RED) / 2;
+      LR.tester.stand(ctx, X(tr ? U.clamp(-APPROACH + (stop + APPROACH) * (tr.along / 50), -APPROACH + 2, RED + 2) : stop), gy - 8, 1.7 * sc, -1); }
     LR.bike.side(ctx, X(this.x), gy + 0.35 * sc, sc, { wheelRot: this.wheel, pitch: this.pitch, riderLean: -this.pitch * 2 });
 
     // HUD

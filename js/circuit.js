@@ -144,6 +144,8 @@
     bumpy: [1240, 129, 'BUMPY ROAD'],
   };
   // where the rider comes out after finishing each course (map px, heading: 0 east, 90 south; owner's placements).
+  // the way the rider goes through each course on the map (degrees: 0 east, 90 south), for testerRel
+  const COURSE_HEAD = { slope: 90, figure8: 180, crank: 0, plank: -90, slalom: -90, ebrake: 0, bumpy: 0 };
   const EXIT_PX = {
     handling: [1100, 545, 180],      // Bike Handling ends where it started, facing west (owner's request)
     slope: [668, 672, 90],           // 6pm: at the bottom of the ramp, heading down it
@@ -602,6 +604,27 @@
         done: {}, fail: null, finished: false, time: 0, left: false, safe: [] };
       return C.state;
     },
+    // Where this class's tester stands beside a course on the map, relative to the course's marker and the way the rider
+    // goes through it: { along: metres ahead of the marker (negative = behind), side: metres to the rider's left (negative =
+    // right) }. The courses use it to put their own tester in the matching place (owner's request). null = no placed tester.
+    testerRel(id) {
+      init();
+      const list = (MAP.testers || {})[LR.level], st = STATIONS[id], hd = COURSE_HEAD[id];
+      if (!list || !st || hd == null) return null;
+      // pair testers with courses, closest pair first (by the course's marker or exit, within 12 m), one tester per course:
+      // the Crank's exit and the Figure 8's entrance share a road, so "nearest" alone would hand one tester to both
+      const pairs = [];
+      for (const cid in STATIONS) list.forEach((t, k) => {
+        const a = STATIONS[cid], e = EXITS[cid], d = Math.min(U.dist(m(t[0]), m(t[1]), a.x, a.y), e ? U.dist(m(t[0]), m(t[1]), e.x, e.y) : 1e9);
+        if (d < 12) pairs.push([d, cid, k]);
+      });
+      const got = {}, used = new Set();
+      for (const [, cid, k] of pairs.sort((a, b) => a[0] - b[0])) if (!(cid in got) && !used.has(k)) { got[cid] = k; used.add(k); }
+      if (!(id in got)) return null;
+      const best = [m(list[got[id]][0]), m(list[got[id]][1])];
+      const h = (hd * Math.PI) / 180, dx = best[0] - st.x, dy = best[1] - st.y;
+      return { along: dx * Math.cos(h) + dy * Math.sin(h), side: dx * Math.sin(h) - dy * Math.cos(h) };
+    },
     // a course was finished: carry on riding from its exit
     exit(id) {
       const s = C.state; init();
@@ -1030,8 +1053,18 @@
       if (this.safeT > 0.25) { this.safeT = 0; s.safe.push({ x: s.x, y: s.y, h: s.h }); if (s.safe.length > 5) s.safe.shift(); }
     }
 
-    // the traffic light at the yellow box is for show: a red light is ignored in every mode (owner's request)
+    // Riding into the yellow box on a red light (owner's request; it used to be ignored): in the TP Test it costs 20 demerit
+    // points each time, in Self Practice it is only a warning. Amber is allowed. Not during the first-ride lessons.
+    const wasIn = this.inBox;
     this.inBox = inBoxAt(s.x, s.y);
+    if (this.inBox && wasIn === false && s.v > 0.3 && !s.tut && !s.finished) {
+      const axis = Math.abs(Math.cos(s.h)) > Math.abs(Math.sin(s.h)) ? 'ew' : 'ns';
+      if (lightAt(s.lightT, axis) === 'r') {
+        const test = s.mode === 'test';
+        if (test) s.dem += 20;
+        LR.audio.bad(); LR.vibrate([80, 40, 80]); LR.fx.show('RED LIGHT!', '#ff5a3c', test ? '+20 demerit points' : 'Stop and wait for green');
+      }
+    }
     if (s.finished) return;
 
     // course markers
@@ -1125,6 +1158,7 @@
 
     if (LR.weather.night) this.drawNight(ctx, X, Y, sc);
     this.drawHUD(ctx, nxt);
+    LR.fx.draw(ctx);   // the notices (RED LIGHT!, PUSHED BACK!, ON THE GRASS! ...): they were set but never drawn on the circuit
     if (s.tut && !this.crash) this.drawTut(ctx);
     if (this.crash) this.drawCrash(ctx);
   };

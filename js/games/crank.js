@@ -43,6 +43,10 @@
     Object.assign(this, { rx: -1.6, ry: 0, th: 0, d: 0, v: 0, time: 0, touches: 0, cool: 0, hitF: false, hitR: false,
       footT: 0, trailF: [], trailR: [], trailT: 0, done: null, finished: false });
     this.camX = this.rx + 0.69 + 2; this.camY = this.ry;
+    // the tester stands where the map's tester does (owner's request): the start heads east, so "ahead" is +x and "left" is -y;
+    // moved onto the nearest grass if that lands on the road. With no placed tester: on the grass beside the start.
+    const tr = LR.tester.rel('crank');
+    this.testerAt = (tr && LR.tester.snap(tr.along, -tr.side, (x, y) => this.depth(x, y) > 0.6)) || [0.6, -LANE / 2 - 0.8];
     this.layout();
   }
 
@@ -207,7 +211,7 @@
 
     const [fx, fy] = this.front();
     const mx = (this.rx + fx) / 2, my = (this.ry + fy) / 2;
-    LR.tester.top(ctx, X(0.6), Y(-LANE / 2 - 0.8), sc, X(mx), Y(my));   // on the grass beside the start
+    LR.tester.top(ctx, X(this.testerAt[0]), Y(this.testerAt[1]), sc, X(mx), Y(my));
     LR.bike.top(ctx, X(mx), Y(my), this.th, sc, { steer: this.d, lean: this.d / MAX_STEER });
     // tyre contact markers
     ctx.beginPath(); ctx.arc(X(this.rx), Y(this.ry), 5, 0, 7); ctx.fillStyle = this.hitR ? '#ff2d3d' : '#ff9628'; ctx.fill();
