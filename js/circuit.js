@@ -198,6 +198,7 @@
   }
   // a small flock lands somewhere on the grass (away from the bike, if given)
   Life.prototype.flock = function (bike) {
+    if (LR.weather.night) return;   // the birds are asleep on a night ride (owner's request)
     const [vx0, vy0, vx1, vy1] = MAP.view;
     for (let k = 0; k < 200; k++) {
       const px = U.rand(vx0, vx1), py = U.rand(vy0, vy1);
@@ -398,6 +399,15 @@
     { const [px, py] = START_TESTER; this.testers.push({ x: m(px), y: m(py), sx: START.x, sy: START.y, face: Math.atan2(START.y - m(py), START.x - m(px)), note: 0 }); KEEP.push(START_TESTER); }
     this.queue = QUEUE.map(([px, py], i) => ({ x: m(px), y: m(py), face: -Math.PI / 2, col: QUEUE_COLS[i % QUEUE_COLS.length], ph: i * 1.7 }));
     this.leaves = []; this.wind = 0.35;
+    // night ride: street lamps on the grass beside the main roads, about every 16 m
+    this.lamps = [];
+    if (LR.weather.night) for (let d = 4; d < LAP.len; d += 16) {
+      const p = lapAt(d);
+      search: for (const side of d % 32 < 16 ? [1, -1] : [-1, 1]) for (let off = 2.5; off <= 9; off += 0.5) {
+        const x = p.x - Math.sin(p.h) * off * side, y = p.y + Math.cos(p.h) * off * side;
+        if (grassSpot(x / M, y / M) && wallDepth(x, y) <= 0) { this.lamps.push([x, y]); break search; }
+      }
+    }
     // rainy day: puddles here and there along the main roads (looks and a splash; the longer braking is everywhere)
     this.puddles = [];
     if (LR.weather.rain) for (let i = 0; i < 60 && this.puddles.length < 14; i++) {
@@ -514,6 +524,13 @@
   Life.prototype.drawMore = function (ctx, X, Y, sc, W, H) {
     if (!this.npcs) return;
     const t = this.t, INK = ui.INK, on = (x, y, pad = 80) => x > -pad && x < W + pad && y > -pad && y < H + pad;
+    // street lamps (night): a post seen from above with its lit head
+    for (const [lx, ly] of this.lamps) {
+      const px = X(lx), py = Y(ly); if (!on(px, py, 20)) continue;
+      const r = Math.max(3, 0.22 * sc);
+      ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fillStyle = '#3b4252'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = INK; ctx.stroke();
+      ctx.beginPath(); ctx.arc(px, py, r * 0.55, 0, 7); ctx.fillStyle = '#fff3b0'; ctx.fill();
+    }
     // puddles: a darker wet patch with a pale rim, rain rings, and a burst of ripples when the bike splashes through
     for (const p of this.puddles) {
       const px = X(p.x), py = Y(p.y); if (!on(px, py, 40)) continue;
@@ -595,6 +612,8 @@
     Object.assign(this, { brakeOn: false, pushOn: false, ptrT: null, msg: '', msgT: 0, inBox: false, arrive: 0, endT: -1, play: null, safeT: 0,
       overview: !!C.preview && this.s.mode === 'free' });
     this.s.safe = [{ x: this.s.x, y: this.s.y, h: this.s.h }];
+    // first visit to Self Practice: a short guided ride through the controls (owner's request). Not on the ?mapview preview.
+    if (this.s.tut === undefined) this.s.tut = this.s.mode === 'free' && !C.preview && !LR.store.get('circuitTut', false) ? { step: 0, t: 0, acc: 0 } : null;
     this.hold = this.markerAt();   // back from a course on its marker: no auto start until you ride off it
     this.life = new Life();
     this.resize();
@@ -626,8 +645,70 @@
   CircuitScene.prototype.onControl = function (x, y) {
     const t = this.track, bb = this.bb;
     return this.overview || U.dist(x, y, bb.x, bb.y) < bb.r * 1.4 || (x > t.x - 50 && y > t.y1 - 40 && y < t.y0 + 30) || (this.play && this.inPlayBtn(x, y))
-      || inRect(this.pb, x, y, 8) || (this.s.mode === 'free' && inRect(this.mapBtn, x, y, 6));
+      || inRect(this.pb, x, y, 8) || (this.s.mode === 'free' && inRect(this.mapBtn, x, y, 6)) || (this.s.tut && inRect(this.tutSkip(), x, y, 8));
   };
+  /* ---------- first-ride tutorial: five short lessons, each finished by doing the thing (or Skip) ---------- */
+  const TUT = [
+    { text: () => ['Slide THROTTLE up', 'to ride off'], at: 'track', done: (me, s) => s.v > 2.5 },
+    { text: () => (LR.input.hasGyro ? ['Tilt your phone', 'left and right to steer'] : ['Drag left and right', '(or ← → keys) to steer']), at: null,
+      done: (me, s, T, dt) => { if (Math.abs(me.lean || 0) > 0.25 && s.v > 1) T.acc += dt; return T.acc > 0.8; } },
+    { text: () => ['Hold BRAKE', 'to stop the bike'], at: 'bb', done: (me, s, T) => T.t > 0.5 && me.brakeOn && s.v < 0.2 },
+    { text: () => ['Hold PUSH to walk', 'the bike backwards'], at: 'pb', done: (me, s, T, dt) => { if (s.v < -0.3) T.acc += dt; return T.acc > 0.8; } },
+    { text: () => ['Ride onto a course marker to play it.', 'Whole map jumps you to any course.'], at: 'mapBtn', tap: true, done: (me, s, T) => T.t > 9 },
+  ];
+  CircuitScene.prototype.tutEnd = function () { this.s.tut = null; LR.store.set('circuitTut', true); this.say('Ride safe!', 3); };
+  CircuitScene.prototype.tutUpdate = function (dt) {
+    const T = this.s.tut; T.t += dt;
+    if (!TUT[T.step].done(this, this.s, T, dt)) return;
+    T.step++; T.t = 0; T.acc = 0; LR.audio.good(); LR.vibrate(30);
+    if (T.step >= TUT.length) this.tutEnd();
+  };
+  CircuitScene.prototype.tutBox = function () { const W = LR.W, w = Math.min(330, W - 24); return { x: (W - w) / 2, y: this.mapBtn.y + this.mapBtn.h + 14, w, h: 78 }; };
+  CircuitScene.prototype.tutSkip = function () { const b = this.tutBox(); return { x: b.x + b.w - 62, y: b.y + 6, w: 54, h: 24 }; };
+  CircuitScene.prototype.drawTut = function (ctx) {
+    const T = this.s.tut, st = TUT[T.step], b = this.tutBox(), k = 0.5 + 0.5 * Math.sin(LR.time * 6), lines = st.text();
+    // pulsing ring round the control this lesson is about
+    ctx.save(); ctx.lineWidth = 5; ctx.strokeStyle = `rgba(255,216,77,${(0.55 + 0.45 * k).toFixed(2)})`; ctx.setLineDash([10, 7]); ctx.lineDashOffset = -LR.time * 30;
+    if (st.at === 'bb') { ctx.beginPath(); ctx.arc(this.bb.x, this.bb.y, this.bb.r + 10 + k * 4, 0, 7); ctx.stroke(); }
+    else if (st.at === 'track') { const t = this.track; ui.rr(ctx, t.x - 26 - k * 3, t.y1 - 34, 52 + k * 6, t.y0 - t.y1 + 62, 22); ctx.stroke(); }
+    else if (st.at) { const r = this[st.at]; ui.rr(ctx, r.x - 7 - k * 3, r.y - 7 - k * 3, r.w + 14 + k * 6, r.h + 14 + k * 6, 16); ctx.stroke(); }
+    ctx.restore();
+    // lesson card
+    ui.rr(ctx, b.x, b.y + 4, b.w, b.h, 18); ctx.fillStyle = ui.INK; ctx.fill();
+    ui.rr(ctx, b.x, b.y, b.w, b.h, 18); ctx.fillStyle = '#fff8e7'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = ui.INK; ctx.stroke();
+    ui.plain(ctx, `LESSON ${T.step + 1} OF ${TUT.length}`, b.x + 16, b.y + 18, 11, '#b0703a', 'left', 800);
+    ctx.font = `800 17px ${ui.FONT}`;
+    const size = Math.min(17, (17 * (b.w - 28)) / Math.max(...lines.map((l) => ctx.measureText(l).width)));
+    lines.forEach((l, i) => ui.plain(ctx, l, b.x + b.w / 2, b.y + 40 + i * 20, size, ui.INK, 'center', 800));
+    const sk = this.tutSkip();
+    ui.rr(ctx, sk.x, sk.y, sk.w, sk.h, 12); ctx.fillStyle = '#e9dfc8'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = ui.INK; ctx.stroke();
+    ui.plain(ctx, st.tap ? 'Got it' : 'Skip', sk.x + sk.w / 2, sk.y + sk.h / 2 + 1, 12, ui.INK, 'center', 800);
+  };
+
+  /* ---------- night ride (LR.weather.night; looks only): darkness with the headlamp beam, street lamps and lit markers cut out of it ---------- */
+  CircuitScene.prototype.drawNight = function (ctx, X, Y, sc) {
+    const W = Math.ceil(LR.W), H = Math.ceil(LR.H), s = this.s;
+    if (!this.nc || this.nc.width !== W || this.nc.height !== H) { this.nc = document.createElement('canvas'); this.nc.width = W; this.nc.height = H; }
+    const n = this.nc.getContext('2d');
+    const glow = (c, x, y, r, col0, col1) => { if (x < -r || x > W + r || y < -r || y > H + r) return; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col0); g.addColorStop(1, col1); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
+    const beam = (c, x, y, h, len, half, col0, col1) => { if (x < -len || x > W + len || y < -len || y > H + len) return; const g = c.createRadialGradient(x, y, 0, x, y, len); g.addColorStop(0, col0); g.addColorStop(0.55, col0); g.addColorStop(1, col1); c.fillStyle = g; c.beginPath(); c.moveTo(x, y); c.arc(x, y, len, h - half, h + half); c.closePath(); c.fill(); };
+    const lights = (c, a, clear) => {   // a = strength; clear = cutting the dark (true) or adding warm light (false)
+      const on = (k) => (clear ? `rgba(0,0,0,${(k * a).toFixed(3)})` : `rgba(255,228,150,${(k * a).toFixed(3)})`), off = clear ? 'rgba(0,0,0,0)' : 'rgba(255,228,150,0)';
+      for (const [lx, ly] of this.life.lamps || []) glow(c, X(lx), Y(ly), 7 * sc, on(0.85), off);
+      for (const np of this.life.npcs || []) { beam(c, X(np.x), Y(np.y), np.h, 9 * sc, 0.4, on(0.75), off); glow(c, X(np.x), Y(np.y), 2.4 * sc, on(0.6), off); }
+      if (clear) {
+        for (const id of LR.order) { const st = STATIONS[id]; if (st) glow(c, X(st.x), Y(st.y) - NEAR * sc * 0.6, NEAR * 2.6 * sc, on(0.7), off); }   // markers and their labels stay readable
+        glow(c, X(START.x), Y(START.y), 5 * sc, on(0.6), off);
+        glow(c, X(((BOXPX[0] + BOXPX[2]) / 2) * M), Y(((BOXPX[1] + BOXPX[3]) / 2) * M), 13 * sc, on(0.55), off);   // the junction is lit
+      }
+      beam(c, X(s.x), Y(s.y), s.h, 15 * sc, 0.46, on(0.95), off); glow(c, X(s.x), Y(s.y), 3.4 * sc, on(0.8), off);
+    };
+    n.globalCompositeOperation = 'source-over'; n.clearRect(0, 0, W, H); n.fillStyle = 'rgba(6,10,38,0.26)'; n.fillRect(0, 0, W, H);   // not very dark: the place is floodlit (owner's note)
+    n.globalCompositeOperation = 'destination-out'; lights(n, 1, true);
+    ctx.drawImage(this.nc, 0, 0, LR.W, LR.H);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; lights(ctx, 0.13, false); ctx.restore();
+  };
+
   CircuitScene.prototype.inPlayBtn = function (x, y) { return inRect(this.playBtn, x, y); };
   CircuitScene.prototype.say = function (msg, t = 2.4) { this.msg = msg; this.msgT = t; };
   CircuitScene.prototype.leave = function () { LR.input.dragIgnore = null; LR.input.tiltMode = false; LR.audio.engineStop(); };
@@ -636,6 +717,7 @@
     const t = this.track, s = this.s;
     if (type === 'down' && s.mode === 'free' && inRect(this.mapBtn, p.x, p.y, 6)) { this.overview = !this.overview; LR.audio.tick(); return; }
     if (this.overview) { if (type === 'down') this.overviewTap(p.x, p.y); return; }
+    if (type === 'down' && s.tut && inRect(this.tutSkip(), p.x, p.y, 8)) { LR.audio.tick(); this.tutEnd(); return; }
     if (type === 'down' && p.x > t.x - 50 && p.y > t.y1 - 40 && p.y < t.y0 + 30) this.ptrT = p.id;
     if ((type === 'up' || type === 'cancel') && p.id === this.ptrT) this.ptrT = null;
     if (type === 'down' && this.play && this.inPlayBtn(p.x, p.y)) this.launch(this.play);
@@ -681,6 +763,7 @@
     if (this.overview) { LR.audio.engineSet(1100, 0.03); return; }
     if (this.crash) return this.updateCrash(dt);
     s.time += dt;
+    if (s.tut) this.tutUpdate(dt);
 
     // controls
     let brake = I.keys.has(' ');
@@ -729,10 +812,13 @@
     else if ((hitNpc = this.life.blocks(s.x, s.y, x0, y0))) {
       const what = hitNpc === 'car' ? "a learner's car" : 'another rider';
       s.x = x0; s.y = y0; s.v = 0; s.c = 0;
+      if (s.tut) { if (!this.coneT || s.time - this.coneT > 2) { this.coneT = s.time; LR.audio.bonk(); LR.fx.show('CAREFUL!', '#ff7a1a', 'Keep clear of other learners'); } }   // lessons: no crash yet
+      else {
       this.crash = { t: 0, spin: (Math.random() < 0.5 ? -1 : 1) * 5, title: 'CRASHED',
         sub: `You hit ${what}`, warn: `You crashed into ${what}! Keep your distance from other learners.` };
       LR.fx.clear(); LR.audio.engineStop(); LR.audio.bonk(); LR.audio.bad(); LR.vibrate([200, 80, 300]);
       return;
+      }
     }
     LR.audio.engineSet(1300 + Math.max(0, s.v) * 380 + s.c * 900 + (brake ? -300 : 0), 0.06);
 
@@ -744,7 +830,7 @@
         const back = s.safe[0] || { x: START.x, y: START.y, h: START.h };
         s.x = back.x; s.y = back.y; s.h = back.h; s.v = 0; s.c = 0; s.safe = [back];
       }
-      if (hitKmh > CRASH_KMH) {   // too fast: crash
+      if (hitKmh > CRASH_KMH && !s.tut) {   // too fast: crash (not during the first-ride lessons: there it is just a stop)
         this.crash = { t: 0, kmh: Math.round(hitKmh), spin: (Math.random() < 0.5 ? -1 : 1) * 5 };
         LR.fx.clear(); LR.audio.engineStop(); LR.audio.bonk(); LR.audio.bad(); LR.vibrate([200, 80, 300]);
         return;
@@ -851,7 +937,9 @@
     LR.bike.top(ctx, X(s.x), Y(s.y), s.h, sc, { lean: walking ? 0 : this.lean || 0, steer: U.clamp((this.lean || 0) * 0.5, -0.4, 0.4), rider: walking ? false : undefined });
     if (walking) LR.bike.walker(ctx, X(s.x), Y(s.y), s.h, sc, this.walk || 0);
 
+    if (LR.weather.night) this.drawNight(ctx, X, Y, sc);
     this.drawHUD(ctx, nxt);
+    if (s.tut && !this.crash) this.drawTut(ctx);
     if (this.crash) this.drawCrash(ctx);
   };
 

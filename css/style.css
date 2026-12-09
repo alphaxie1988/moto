@@ -256,3 +256,4 @@ h2 { margin: 6px 0 0; font-size: 20px; }
 /* 🏠 home button beside the settings gear on the Pick your licence screen */
 .gear.home { font-size: 22px; line-height: 1; padding: 0; }
 .gear + .gear { margin-left: 6px; }
+.note-box.night { background: #232b52; border-color: #0f1430; color: #ffe9a8; }

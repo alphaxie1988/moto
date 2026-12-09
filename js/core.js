@@ -33,7 +33,11 @@
   LR.saveSettings = () => LR.store.set('settings', LR.settings);
   // weather: it rains on about one day in three, picked from the date so the whole day is the same (owner's request).
   // Wet roads mean longer braking on the circuit and in the E-brake. `?rain=1` / `?rain=0` forces it for testing.
-  LR.weather = { rain: false };
+  LR.weather = { rain: false, night: false };
+  // night rides follow the player's own clock: 7 pm to 7 am is night (owner's request); looks only, no change to the riding.
+  // `?night=1` / `?night=0` forces it. LR.setNight() re-reads the clock (called at boot and whenever the menu opens).
+  LR.isNight = (d) => { const h = d.getHours(); return h >= 19 || h < 7; };
+  LR.setNight = () => { LR.weather.night = LR.weather.nightForced != null ? LR.weather.nightForced : LR.isNight(new Date()); };
   LR.rainyDay = (d) => { const n = d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate(); let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return ((h >>> 0) % 3) === 0; };
 
   // Buzz. iPhone Safari has no navigator.vibrate, but toggling a hidden switch (<input type="checkbox" switch>) gives a

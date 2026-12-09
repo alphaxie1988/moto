@@ -325,4 +325,11 @@
     }
     ctx.stroke(); ctx.restore();
   };
+
+  // night over a course (LR.weather.night): dark blue, lightest round the middle where the bike is, as if lit by its lamp. Looks only.
+  ui.night = function (ctx) {
+    const W = LR.W, H = LR.H, g = ctx.createRadialGradient(W / 2, H * 0.56, H * 0.16, W / 2, H * 0.56, H * 0.78);
+    g.addColorStop(0, 'rgba(8,14,44,0.06)'); g.addColorStop(1, 'rgba(8,14,44,0.25)');   // floodlit, so only gently dark (owner's note)
+    ctx.save(); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+  };
 })();

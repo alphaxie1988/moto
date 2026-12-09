@@ -203,12 +203,13 @@
   };
 
   app.menu = function (opts = {}) {
-    LR.setScene(null); quitBtn(false);
+    LR.setScene(null); quitBtn(false); LR.setNight();   // 7 pm to 7 am on the player's clock is a night ride
     const b = best(), lastLic = LR.store.get('lastLicence_' + LR.level, null), fresh = LR.progress.newStickers();
     const gyro = LR.input.hasGyro ? '📱 Gyro ready' : LR.input.permission === 'denied' ? '⚠️ Gyro blocked: drag to tilt' : '🖱️ No gyro: drag or ← → keys';
     show(`<div class="screen menu-screen">
       <div class="pill gyro-pill">${gyro}</div>
       ${opts.warn ? `<div class="warn-box">⚠️ ${opts.warn}</div>` : ''}
+      ${LR.weather.night ? '<div class="note-box night">🌙 Night ride: lights on!</div>' : ''}
       ${LR.weather.rain ? '<div class="note-box rain">🌧️ Rainy day! The roads are wet: brake earlier.</div>' : ''}
       ${fresh.length ? `<div class="note-box">🎉 New helmet sticker${fresh.length > 1 ? 's' : ''}: ${fresh.map((k) => k.name).join(', ')}! Tap 🏠 on the Change class screen, then tap your rider to wear it.</div>` : ''}
       <div class="cls-row"><button class="btn small alt" id="bClass">🔙 Change class</button>${chip()}</div>
@@ -612,6 +613,7 @@
   };
   PlayScene.prototype.draw = function (ctx) {
     this.g.draw(ctx);
+    if (LR.weather.night) LR.ui.night(ctx);
     LR.fx.draw(ctx);
     if (this.state === 'count') {
       ctx.fillStyle = 'rgba(58,42,26,0.25)'; ctx.fillRect(0, 0, LR.W, LR.H);
@@ -635,7 +637,8 @@
     app.title();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawTitleBike);
     // rain on about one day in three; ?rain=1 or ?rain=0 forces it
-    { const r = new URLSearchParams(location.search).get('rain'); LR.weather.rain = r !== null ? r !== '0' : LR.rainyDay(new Date()); }
+    { const q = new URLSearchParams(location.search), r = q.get('rain'), n = q.get('night');
+      LR.weather.rain = r !== null ? r !== '0' : LR.rainyDay(new Date()); LR.weather.nightForced = n !== null ? n !== '0' : null; LR.setNight(); }
     // testing: ?mapview[=2B|2A|2] opens the Circuit Map overview straight away (Self Practice)
     const mv = new URLSearchParams(location.search).get('mapview');
     if (mv !== null) {
