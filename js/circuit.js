@@ -1330,8 +1330,8 @@
     const LEAD = NEAR * 0.75 + 0.3;
     const along = (a, b, d) => { const L = U.dist(a.x, a.y, b.x, b.y); return { x: a.x + ((b.x - a.x) * d) / L, y: a.y + ((b.y - a.y) * d) / L, h: Math.atan2(b.y - a.y, b.x - a.x) }; };
     const px = (p) => [p.x / M, p.y / M, p.h];
-    const pl = STATIONS.plank, pe = EXITS.plank;   // the plank runs from its start line to its exit (shorter than the game's 15 m, so the slalom fits on the straight)
-    if (pl && pe) { const s0 = along(pl, pe, LEAD); PROPS.lines.push(px(s0)); PROPS.plank = { x: pl.x / M, y0: s0.y / M - 3 * K, y1: pe.y / M }; }
+    const pl = STATIONS.plank, pe = EXITS.plank;   // the plank runs from its start line to 1.5 m short of its exit (shorter than the game's 15 m, so the slalom fits on the straight)
+    if (pl && pe) { const s0 = along(pl, pe, LEAD); PROPS.lines.push(px(s0)); PROPS.plank = { x: pl.x / M, y0: s0.y / M - 3 * K, y1: pe.y / M + 15 * K }; }   // ends 1.5 m short of the exit (owner's request)
     const a = STATIONS.slalom, e = EXITS.slalom;
     if (a && e) {   // a straight course: start line, 7 cones evenly along the lane, end line at the exit
       const s0 = along(a, e, LEAD), L = U.dist(s0.x, s0.y, e.x, e.y);
