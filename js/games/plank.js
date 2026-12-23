@@ -11,6 +11,7 @@
   // dizzy spell: the rider sways one way, back, and the first way again, fading out over DIZ_DUR seconds
   const DIZ_DUR = 1.4, DIZ_KICK = 0.16, DIZ_FORCE = 2.0, DIZ_NOISE = 1.2, DIZ_ROLL = 0.05;
   const swayAt = (u) => Math.sin(u * Math.PI * 3) * (1 - u);          // u = 0..1 through the spell
+  const WARN = 0.9;   // s of warning before a spell: an arrow shows which way it will push (owner's request)
 
   LR.games.plank = {
     id: 'plank', num: 4, title: 'Plank', icon: '🪵', controls: 'tilt',
@@ -20,7 +21,7 @@
   };
 
   function Plank() {
-    Object.assign(this, { phi: 0, om: 0, x: 0, dist: 0, time: 0, nextDiz: 1.2, dizT: -1, dizDir: 0, sway: 0, woozy: 0, absSum: 0, n: 0,
+    Object.assign(this, { phi: 0, om: 0, x: 0, dist: 0, time: 0, nextDiz: 1.2, dizT: -1, dizDir: 0, nextDir: 0, sway: 0, woozy: 0, absSum: 0, n: 0,
       done: null, finished: false, wobble: 0, fallT: 0 });
   }
 
@@ -41,8 +42,9 @@
 
     // random disturbances: dizzy spells + continuous wobble
     this.nextDiz -= dt;
+    if (this.nextDiz <= WARN && !this.nextDir) this.nextDir = Math.random() < 0.5 ? -1 : 1;   // picked early for the warning
     if (this.nextDiz <= 0) {
-      this.dizDir = Math.random() < 0.5 ? -1 : 1;
+      this.dizDir = this.nextDir || 1; this.nextDir = 0;
       this.dizT = 0;
       this.nextDiz = DIZ_DUR + U.rand(0.4, 1.3);
       this.om += this.dizDir * U.rand(0.7, 1.3) * DIZ_KICK * DIZZY;
@@ -116,6 +118,7 @@
     // HUD
     const barB = ui.topBar(ctx, LR.num('plank'), 'Plank', this.time.toFixed(1) + 's');
     this.drawLevel(ctx, W / 2, barB + 34);
+    if (this.nextDir && !this.done) this.drawWarn(ctx, this.nextDir, 1 - Math.max(0, this.nextDiz) / WARN);
     ui.tiltMeter(ctx, 62, H - 46, LR.input.tilt);   // how far the phone is tilted (Settings → Tilt guide)
     // progress strip
     const px = W - 24, py0 = barB + 70, py1 = H * 0.8;
@@ -208,6 +211,22 @@
     ctx.closePath();
     ctx.fillStyle = '#ffd84d'; ctx.fill(); ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.strokeStyle = ui.INK; ctx.stroke();
   }
+
+  // the coming dizzy spell: purple chevrons sweeping the way it will push the bike, growing stronger as it nears
+  Plank.prototype.drawWarn = function (ctx, dir, u) {
+    const W = LR.W, x = W / 2 + dir * Math.min(W * 0.3, 130), y = LR.H * 0.44, pulse = 0.5 + 0.5 * Math.sin(this.time * 14);
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, 0.35 + u * 0.9);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+      const sx = x + dir * (i - 1) * 22 + dir * ((this.time * 40) % 22) * 0.6, s = 14 + i * 3;
+      ctx.beginPath(); ctx.moveTo(sx - dir * s * 0.6, y - s); ctx.lineTo(sx + dir * s * 0.5, y); ctx.lineTo(sx - dir * s * 0.6, y + s);
+      ctx.lineWidth = 11; ctx.strokeStyle = ui.INK; ctx.stroke();
+      ctx.lineWidth = 6; ctx.strokeStyle = i === 2 ? '#f4e6ff' : '#b47ae8'; ctx.stroke();
+    }
+    ctx.restore();
+    ui.text(ctx, dir > 0 ? 'DIZZY →' : '← DIZZY', x, y + 40 + pulse * 2, 18, '#e3c4ff', 'center');
+  };
 
   Plank.prototype.drawLevel = function (ctx, x, y) {
     const w = Math.min(260, LR.W - 80), h = 30;

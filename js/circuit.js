@@ -218,11 +218,16 @@
   function wearTextures() {
     if (WEAR_TEX) return true;
     const W = wearParts(); if (!W) return false;
+    // paint sharp, then blur the finished picture in one pass: a filter set while painting would blur every one of the
+    // hundreds of fills over the whole canvas, which took seconds on the first frame of the map
     const mk = (blur, paint) => {
-      const c = document.createElement('canvas'); c.width = MW; c.height = MH;
-      const x = c.getContext('2d');
-      if ('filter' in x) x.filter = `blur(${blur}px)`;   // where canvas filters are missing, scaling the picture up still softens it
+      const raw = document.createElement('canvas'); raw.width = MW; raw.height = MH;
+      const x = raw.getContext('2d');
       for (const k in W) paint(x, W[k]);
+      const c = document.createElement('canvas'); c.width = MW; c.height = MH;
+      const y = c.getContext('2d');
+      if ('filter' in y) y.filter = `blur(${blur}px)`;   // where canvas filters are missing, scaling the picture up still softens it
+      y.drawImage(raw, 0, 0);
       return c;
     };
     WEAR_TEX = mk(1.1, (x, c) => {
@@ -950,6 +955,15 @@
     LR.audio.engineStart();
   }
   C.Scene = CircuitScene;
+  // Build the map's heavy one-off pictures (drivable mask, road wear, bushes) in idle moments on the title screen,
+  // one step per idle slot, so the first trip onto the circuit doesn't stall (owner's request). Kept in memory after.
+  C.preload = function () {
+    const flush = (c) => c && c.getContext('2d').getImageData(0, 0, 1, 1);   // makes the browser actually paint it now
+    const steps = [init, wearParts, () => { wearTextures(); flush(WEAR_TEX); flush(CHIP_TEX); }, bushList, headSpots];
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 60));
+    const next = () => { const f = steps.shift(); if (!f) return; try { f(); } catch (e) { return; } idle(next, { timeout: 2000 }); };
+    idle(next, { timeout: 2000 });
+  };
 
   CircuitScene.prototype.resize = function () {
     const W = LR.W, H = LR.H;

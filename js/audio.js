@@ -197,21 +197,40 @@
   };
 
   // BRAKE pressed while moving (owner's request): a short brake-pad squeal with a little tyre scrub. k 0..1 = how fast the bike was going
+  // Brake (owner asked for a nicer one than the first squeal): built like a real disc brake, in layers.
+  // A soft pad clunk, the pads' hiss on the disc that falls in pitch as the bike slows, a low tyre scrub, and on hard
+  // braking (k near 1) a gentle rounded squeal that swells late, not a piercing whistle. k = speed / top speed.
   A.brake = function (k = 1) {
     if (!ok()) return;
     k = Math.max(0.25, Math.min(1, k));
-    const c = A.ctx, t = c.currentTime, dur = 0.25 + 0.3 * k;
-    const o = c.createOscillator(), lfo = c.createOscillator(), lg = c.createGain(), g = c.createGain();
-    o.type = 'triangle'; o.frequency.setValueAtTime(2900 + Math.random() * 300, t); o.frequency.exponentialRampToValueAtTime(2300, t + dur);
-    lfo.frequency.value = 23; lg.gain.value = 60; lfo.connect(lg); lg.connect(o.frequency);   // the squeal's wobble
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09 * k, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(A.master);
-    const src = c.createBufferSource(); src.buffer = getNoise();
-    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1700; f.Q.value = 0.9;
-    const ng = c.createGain();
-    ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(0.22 * k, t + 0.02); ng.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.8);
-    src.connect(f); f.connect(ng); ng.connect(A.master);
-    for (const n of [o, lfo, src]) { n.start(t, n === src ? Math.random() : undefined); n.stop(t + dur + 0.05); }
+    const c = A.ctx, t = c.currentTime, dur = 0.4 + 0.5 * k;
+    const out = c.createGain(); out.gain.value = 1.6; out.connect(A.master);
+    const env = (g, peak, a, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.setTargetAtTime(0.0001, t + a, d); };
+    const noise = (type, freq, q, peak, a, d, sweepTo) => {
+      const src = c.createBufferSource(); src.buffer = getNoise();
+      const f = c.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
+      if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + dur);
+      const g = c.createGain(); env(g, peak, a, d);
+      src.connect(f); f.connect(g); g.connect(out);
+      src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.1);
+    };
+    noise('lowpass', 520, 1.2, 0.32, 0.006, 0.03);                           // the pads clamping: a soft "tk"
+    noise('bandpass', 3800 * (0.8 + 0.4 * k), 1.4, 0.14 * k, 0.04, dur * 0.35, 1400);   // pads hissing on the disc, falling as it slows
+    noise('lowpass', 260, 0.7, 0.18 * k, 0.05, dur * 0.3);                    // tyre scrub on the road
+    if (k > 0.55) {                                                          // a soft squeal on hard stops only
+      const f0 = 1500 + Math.random() * 250, sq = c.createGain(), vib = c.createOscillator(), vg = c.createGain();
+      vib.frequency.value = 7; vg.gain.value = 18; vib.connect(vg);
+      sq.gain.setValueAtTime(0.0001, t); sq.gain.setValueAtTime(0.0001, t + 0.08);
+      sq.gain.exponentialRampToValueAtTime(0.035 * (k - 0.4), t + dur * 0.5); sq.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      sq.connect(out);
+      for (const [m, lv] of [[1, 1], [2.01, 0.25]]) {                        // a sine plus a faint overtone: rounded, not shrill
+        const o = c.createOscillator(), og = c.createGain(); o.type = 'sine';
+        o.frequency.setValueAtTime(f0 * m, t); o.frequency.exponentialRampToValueAtTime(f0 * m * 0.86, t + dur);
+        vg.connect(o.frequency); og.gain.value = lv; o.connect(og); og.connect(sq);
+        o.start(t); o.stop(t + dur + 0.05);
+      }
+      vib.start(t); vib.stop(t + dur + 0.05);
+    }
   };
 
   A.engineStop = function () {

@@ -184,13 +184,20 @@
     limb(ctx, sh[0], sh[1], elbow[0], elbow[1], 0.11, JACKET);
     limb(ctx, elbow[0], elbow[1], grip[0], grip[1], 0.1, JACKET);
     circ(ctx, grip[0], grip[1], 0.06, BLACK);
-    // helmet
-    circ(ctx, head[0], head[1], 0.17, helmet(), BLACK, 0.025);
-    ctx.beginPath(); ctx.arc(head[0], head[1], 0.17, -0.5, 0.6); ctx.lineTo(head[0] + 0.02, head[1] + 0.02); ctx.closePath();
-    ctx.fillStyle = '#28334f'; ctx.fill();
-    limb(ctx, head[0] - 0.16, head[1] - 0.04, head[0] + 0.05, head[1] - 0.15, 0.035, stripe());
-    stick(ctx, head[0] - 0.065, head[1] + 0.065, 0.062);
+    helmetSide(ctx, head[0], head[1]);
   }
+  // helmet seen from the side, facing +x, in metres: shell, dark visor, stripe and sticker
+  function helmetSide(ctx, hx, hy) {
+    circ(ctx, hx, hy, 0.17, helmet(), BLACK, 0.025);
+    ctx.beginPath(); ctx.arc(hx, hy, 0.17, -0.5, 0.6); ctx.lineTo(hx + 0.02, hy + 0.02); ctx.closePath();
+    ctx.fillStyle = '#28334f'; ctx.fill();
+    limb(ctx, hx - 0.16, hy - 0.04, hx + 0.05, hy - 0.15, 0.035, stripe());
+    stick(ctx, hx - 0.065, hy + 0.065, 0.062);
+  }
+  // the same helmet anywhere else (Bike Handling's walker; owner's request): centre (x, y) px, radius r px, face = ±1
+  b.helmetSide = function (ctx, x, y, r, face = 1) {
+    ctx.save(); ctx.translate(x, y); ctx.scale((face * r) / 0.17, r / 0.17); helmetSide(ctx, 0, 0); ctx.restore();
+  };
 
   /* Top-down rider walking beside the bike (on its left), pushing it: one hand on the bar, one on the seat.
      Same frame as b.top; `walk` = metres walked, which drives the stepping feet (forwards or backwards). */

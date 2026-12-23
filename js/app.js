@@ -695,5 +695,6 @@
       LR.circuit.preview = true;
       app.mapStart('free');
     }
+    setTimeout(LR.circuit.preload, 600);   // build the circuit's pictures behind the title screen
   });
 })();

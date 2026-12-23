@@ -10,7 +10,7 @@
    3. Main stand (side view): tap when the power needle is in the green. Too weak / too hard = demerits, 3 misses = fail. */
 (function () {
   const U = LR.util, ui = LR.ui;
-  const JACKET = '#e8473f', VEST = '#ffe03a', JEANS = '#2b3a63', SKIN = '#ffd2ac', INK = '#17181c';
+  const JACKET = '#e8473f', VEST = '#ffe03a', JEANS = '#2b3a63', INK = '#17181c';
   // rear-view physics (radians, rad/s)
   const G = 8, K = 30, D = 7, A_DOWN = 1.25, TOPPLE = -0.5, GRIP_R = 0.42, GRIP_Y = -1.2;
   // push course (metres; x east, y south)
@@ -242,8 +242,7 @@
     ui.rr(ctx, fx - 0.1 * s + face * 0.06 * s, gy - 0.1 * s, 0.2 * s, 0.1 * s, 0.04 * s); ctx.fillStyle = INK; ctx.fill();
     L(fx, hip, shx, shy, 0.34 * s, JACKET); L(fx, hip - 0.04 * s, shx, shy + 0.02 * s, 0.24 * s, VEST);
     for (const [hx, hy2] of hands) { L(shx, shy, hx, hy2, 0.1 * s, JACKET); ctx.beginPath(); ctx.arc(hx, hy2, 0.055 * s, 0, 7); ctx.fillStyle = INK; ctx.fill(); }
-    ctx.beginPath(); ctx.arc(shx + face * 0.04 * s, shy - 0.22 * s, 0.16 * s, 0, 7); ctx.fillStyle = LR.bike.helmetColour(); ctx.fill(); ctx.lineWidth = 0.025 * s; ctx.strokeStyle = INK; ctx.stroke();
-    ctx.beginPath(); ctx.arc(shx + face * 0.1 * s, shy - 0.21 * s, 0.07 * s, -0.9, 0.9); ctx.fillStyle = SKIN; ctx.fill();
+    LR.bike.helmetSide(ctx, shx + face * 0.04 * s, shy - 0.22 * s, 0.16 * s, face);   // with its visor down, as on the bike (owner's request)
   }
 
   Handling.prototype.draw = function (ctx) {
