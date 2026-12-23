@@ -53,7 +53,7 @@ h2 { margin: 6px 0 0; font-size: 20px; }
 @keyframes bob { 50% { transform: translateY(-5px) rotate(-1deg); } }
 
 .bubble-row { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 380px; }
-.bubble-row .coach { flex: none; }
+.bubble-row .coach, .menu-head .coach { flex: none; }
 .bubble { position: relative; flex: 1; background: #fff; border: 3px solid var(--ink); border-radius: 18px; padding: 10px 14px; font-weight: 800; font-size: 17px; line-height: 1.2; }
 .bubble::before { content: ''; position: absolute; left: -13px; top: 50%; margin-top: -9px; border: 9px solid transparent; border-right: 12px solid var(--ink); border-left: 0; }
 .coach { filter: drop-shadow(0 4px 0 rgba(58,42,26,.25)); }
@@ -258,3 +258,21 @@ h2 { margin: 6px 0 0; font-size: 20px; }
 .gear.home { font-size: 22px; line-height: 1; padding: 0; }
 .gear + .gear { margin-left: 6px; }
 .note-box.night { background: #232b52; border-color: #0f1430; color: #ffe9a8; }
+
+/* Night (owner's request): from 7 pm to 7 am (or Settings → Always night) the screens' sunburst becomes a night sky:
+   the same rays in deep blue, a moon and a scatter of stars. Text that sits straight on the background turns cream. */
+html:has(body.night), body.night, body.night #rotate { background: #1c2550; }
+body.night #overlay {
+  background:
+    radial-gradient(circle at 72% 2.6%, #fff6c8 0 15px, rgba(255,246,200,.3) 16px 21px, transparent 22px),
+    radial-gradient(1.6px 1.6px at 12% 14%, #fff 99%, transparent), radial-gradient(1.2px 1.2px at 30% 6%, #fff 99%, transparent),
+    radial-gradient(1.8px 1.8px at 48% 18%, #fff 99%, transparent), radial-gradient(1.2px 1.2px at 66% 4%, #fff 99%, transparent),
+    radial-gradient(1.4px 1.4px at 8% 38%, #fff 99%, transparent), radial-gradient(1.2px 1.2px at 92% 30%, #fff 99%, transparent),
+    radial-gradient(1.6px 1.6px at 22% 58%, #fff 99%, transparent), radial-gradient(1.2px 1.2px at 76% 52%, #fff 99%, transparent),
+    radial-gradient(1.4px 1.4px at 58% 70%, #fff 99%, transparent), radial-gradient(1.2px 1.2px at 6% 82%, #fff 99%, transparent),
+    radial-gradient(1.6px 1.6px at 88% 78%, #fff 99%, transparent), radial-gradient(1.2px 1.2px at 40% 92%, #fff 99%, transparent),
+    repeating-conic-gradient(from 0deg at 50% 30%, #1c2550 0 10deg, #232e63 10deg 20deg);
+  background-attachment: fixed;
+}
+body.night .screen > h1, body.night .screen > h2, body.night .screen > p.tiny, body.night .screen > .tiny,
+body.night .menu-head h1, body.night .menu-head .tiny { color: #fff8e7; }

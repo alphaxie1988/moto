@@ -7,7 +7,8 @@
    The top road is a wide paved apron (owner's request) closed off by cones along the old road's north edge and west
    end: hitting a cone ends the run. Below the exit road is another apron (owner's request), with a cone row along
    the exit road's south edge. Grass matches the Crank Course.
-   Over-tilting = foot down. */
+   Over-tilting = foot down. It runs 50% faster than it first did, with a BRAKE button (owner's request): braking the
+   bike below 80% of its old speed stalls the engine, which counts as a foot down. */
 (function () {
   const U = LR.util, ui = LR.ui;
   const R = 3.2, MAX_TURN = 1.6, FOOT = 46, AXLE = 0.69;   // AXLE = tyre contact points, metres ahead of/behind the bike's centre
@@ -19,13 +20,13 @@
   const FINISH_X = R + 3.2, LIMIT = 11;   // test time limit (seconds on the scaled "test clock")
   const EDGE = 0.15;      // painted white edge line width (m) each side of the lane; beyond it is grass
   const CONE_GAP = 0.7, CONE_HIT = 0.34;   // rows moved 2 cm out when the cones grew 10%, so the room to ride is the same
-  let LANE, SPEED, SLACK; // set per licence class in create()
+  let LANE, SPEED, BASE, SLACK; // set per licence class in create(); BASE = the class's old speed, SPEED = 50% faster
 
   LR.games.figure8 = {
     id: 'figure8', num: 2, title: 'Figure 8', icon: '♾️', controls: 'tilt',
     tip: "Tilt to ride the 8!", demo: 'tilt',
-    keys: 'Desktop: ← / → to tilt (or drag)',
-    create: () => { const p = LR.P('figure8'); LANE = p.lane; SPEED = p.speed; SLACK = p.slack || 1.2; return new Fig8(); },
+    keys: 'Desktop: ← / → to tilt (or drag), Space = brake',
+    create: () => { const p = LR.P('figure8'); LANE = p.lane; BASE = p.speed; SPEED = BASE * ui.FAST; SLACK = p.slack || 1.2; return new Fig8(); },
   };
 
   function Fig8() {
@@ -40,9 +41,10 @@
     // The game runs in "slow motion": scale the clock so a clean line reads ~LIMIT/SLACK on the test clock.
     let len = 0;
     for (let i = 1; i < pts.length; i++) len += U.dist(pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y);
-    this.k = LIMIT / ((len / SPEED + SPEED / 3.6) * SLACK);
+    this.k = LIMIT / ((len / BASE + BASE / 3.6) * SLACK);   // the clock still reads a clean ride at the old speed as before, so the faster bike has time to spare for braking
     Object.assign(this, { x: START_X, y: TOPY, h: Math.PI, v: 0, idx: 0, faults: 0, onLine: false, cool: 0,
-      footT: 0, time: 0, trailF: [], trailR: [], trailT: 0, hitF: false, hitR: false, finished: false, done: null, lean: 0 });
+      footT: 0, time: 0, trailF: [], trailR: [], trailT: 0, hitF: false, hitR: false, finished: false, done: null, lean: 0, armed: false });
+    this.brk = ui.brakeBtn();
     this.camX = this.x - 2; this.camY = this.y + 1;
     const cy = TOPY - LANE / 2 - 0.12, cx = TOP[0][0] - 0.12;
     const by = EXIT[1][1] + LANE / 2 + 0.32;   // under the exit road
@@ -71,7 +73,7 @@
     return d;
   }
 
-  Fig8.prototype.layout = function () { this.sc = Math.min(LR.W / 10, LR.H / 17); };
+  Fig8.prototype.layout = function () { this.sc = Math.min(LR.W / 10, LR.H / 17); this.brk.layout(); };
 
   Fig8.prototype.nearest = function (x, y, from, to) {
     let best = 1e9, bi = from;
@@ -84,19 +86,23 @@
 
   Fig8.prototype.coned = function (x, y) { return this.coneSegs.some(([ax, ay, bx, by]) => U.segDist(x, y, ax, ay, bx, by) < CONE_HIT); };
 
-  Fig8.prototype.start = function () { LR.audio.engineStart(); };
-  Fig8.prototype.stop = function () { LR.audio.engineStop(); };
+  Fig8.prototype.start = function () { LR.audio.engineStart(); this.brk.start(); };
+  Fig8.prototype.stop = function () { LR.audio.engineStop(); this.brk.stop(); };
 
   Fig8.prototype.update = function (dt, active) {
     if (this.done === 'success') { this.v = U.approach(this.v, 0, 3 * dt); this.move(dt, 0); LR.audio.engineSet(1400 + this.v * 400, 0.05); return; }
     if (!active) return;
     this.time += dt;
     const tilt = LR.input.tilt;
-    this.v = U.approach(this.v, SPEED, 1.8 * dt);
+    // BRAKE slows the bike; once it has got going, braking it below STALL x the old speed stalls the engine = foot down
+    const brake = this.brk.read(this.v / SPEED);
+    this.v = brake ? Math.max(0, this.v - ui.BRAKE_DEC * dt) : U.approach(this.v, SPEED, 1.8 * ui.FAST * dt);
+    if (this.v >= ui.STALL * BASE) this.armed = true;
+    if (brake && this.armed && this.v < ui.STALL * BASE) return this.finish('stall');
     this.lean = U.clamp(tilt / 32, -1, 1);
     this.move(dt, this.lean * MAX_TURN);
     // engine: 2nd gear, revs follow speed; a touch of throttle held through the lean
-    LR.audio.engineSet(1900 + this.v * 520 + Math.abs(this.lean) * 450 + Math.sin(this.time * 7) * 40, 0.07);
+    LR.audio.engineSet(1900 + this.v * 520 + Math.abs(this.lean) * 450 + (brake ? -350 : 0) + Math.sin(this.time * 7) * 40, 0.07);
 
     // lane check on both tyres
     const [fx, fy, rx, ry] = tyres(this.x, this.y, this.h);
@@ -125,7 +131,7 @@
   };
 
   Fig8.prototype.move = function (dt, turn) {
-    this.h += turn * dt * (this.v / SPEED);
+    this.h += turn * dt * (this.v / BASE);   // the same lean draws the same circle as before, only faster
     this.x += Math.cos(this.h) * this.v * dt;
     this.y += Math.sin(this.h) * this.v * dt;
     const k = Math.min(1, dt * 2.5);
@@ -146,7 +152,7 @@
     let x = this.x, y = this.y, h = this.h;
     const F = [], Rr = [], v = Math.max(this.v, 1), turn = this.lean * MAX_TURN;
     for (let i = 1; i <= 24; i++) {
-      h += turn * 0.05 * (v / SPEED);
+      h += turn * 0.05 * (v / BASE);
       x += Math.cos(h) * v * 0.05; y += Math.sin(h) * v * 0.05;
       if (i % 3 === 0) { const t = tyres(x, y, h); F.push([t[0], t[1]]); Rr.push([t[2], t[3]]); }
     }
@@ -163,8 +169,8 @@
       LR.audio.good();
     } else {
       fail = true; dem = 20; LR.audio.engineStop();
-      reason = { foot: 'Foot down', grass: 'Touched the grass', faults: 'Touched the lines too many times', timeout: 'Over the ' + LIMIT + ' s time limit', cone: 'Hit the cones' }[kind];
-      LR.fx.show({ cone: 'CONES!', foot: 'FOOT DOWN!', grass: 'ON THE GRASS!', faults: 'TOO MANY!', timeout: 'TIME UP!' }[kind], '#ff5a3c');
+      reason = { stall: 'Braked too slow: engine stalled, foot down', foot: 'Foot down', grass: 'Touched the grass', faults: 'Touched the lines too many times', timeout: 'Over the ' + LIMIT + ' s time limit', cone: 'Hit the cones' }[kind];
+      LR.fx.show({ stall: 'STALLED!', cone: 'CONES!', foot: 'FOOT DOWN!', grass: 'ON THE GRASS!', faults: 'TOO MANY!', timeout: 'TIME UP!' }[kind], '#ff5a3c');
       LR.audio.bad(); LR.vibrate([100, 50, 100]);
     }
     this.result = { stars, demerits: dem, fail, reason,
@@ -248,13 +254,15 @@
     ui.topBar(ctx, LR.num('figure8'), 'Figure 8', tt.toFixed(1) + ' / ' + LIMIT + 's');
     if (!this.done && tt > LIMIT * 0.8) ui.text(ctx, 'HURRY!', LR.W / 2, LR.safeTop + 82, 22, '#ff5a3c');
     ui.tiltMeter(ctx, W / 2, H - 46, LR.input.tilt, FOOT);
+    this.brk.draw(ctx);
+    if (this.brk.on && !this.done && this.v < (ui.STALL + 0.12) * BASE) ui.text(ctx, 'Too slow: let go!', W / 2, H - 150, 20, '#ff5a3c');
     for (let i = 0; i < 3; i++) {
       ctx.beginPath(); ctx.arc(W - 70 + i * 22, H - 46, 8, 0, Math.PI * 2);
       ctx.fillStyle = i < this.faults ? '#ff5a3c' : 'rgba(255,255,255,0.7)'; ctx.fill();
       ctx.lineWidth = 2.5; ctx.strokeStyle = ui.INK; ctx.stroke();
     }
     ui.plain(ctx, 'TOUCHES', W - 48, H - 26, 11, ui.INK, 'center', 800);
-    if (!LR.input.hasGyro && this.time < 3) ui.hint(ctx, 'No gyro: drag left/right or use ← →', W / 2, H - 120);
+    if (!LR.input.hasGyro && this.time < 3) ui.hint(ctx, 'No gyro: drag left/right or use ← →', W / 2, H - 150);
   };
 
   Fig8.prototype.drawMap = function (ctx, x, y, w) {

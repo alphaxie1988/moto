@@ -90,6 +90,14 @@ trials('centreline late turn-in', 'crank', crankLine(center, 0.6, 1.5), 3);
 function lagged(mk, n) { return () => { const c = mk(), d = delayed(n); return (g, LR, t) => { c(g, LR, t); LR.input.tilt = d(LR.input.tilt); }; }; }
 trials("centreline lag 15f", "crank", lagged(() => crankLine(center, 1.0, 1.5)(), 15), 3);
 trials('fig8 lag 15f', 'figure8', lagged(() => pursuit(1.5, 1.0), 15), 3);
+// BRAKE (Figure 8, Crank): a lagged player who brakes while leaning hard, letting go before the stall speed; and one who rides the brake into a stall
+function braking(mk, id, lean, floor) { return () => { const c = mk(); return (g, LR, t) => {
+  c(g, LR, t); LR.input.keys.delete(' ');
+  if (Math.abs(LR.input.tilt) > lean && g.v > floor * LR.P(id).speed) LR.input.keys.add(' '); }; }; }
+trials('fig8 lag 15f + brake in turns', 'figure8', braking(lagged(() => pursuit(1.5, 1.0), 15), 'figure8', 12, 0.9), 3);
+trials("crank lag 15f + brake in turns", "crank", braking(lagged(() => crankLine(center, 1.0, 1.5)(), 15), 'crank', 12, 0.9), 3);
+trials('fig8 holds brake (stalls)', 'figure8', () => (g, LR, t) => { LR.input.tilt = 0; if (t > 0.9) LR.input.keys.add(' '); }, 1);
+trials('crank holds brake (stalls)', 'crank', () => (g, LR, t) => { LR.input.tilt = 0; if (t > 1) LR.input.keys.add(' '); }, 1);
 // PYLON SLALOM: tilt to weave; pursue a weave of amplitude A through the cones (lag in frames, noise in degrees)
 function weave(A, la, gain, lag, noise) { return () => { const d = delayed(lag); return (g, LR) => {
   const G = -g.cones[0].y, path = (y) => { const s = Math.min(1, Math.max(0, (g.startY - y) / (G + 0.5))); return A * s * s * (3 - 2 * s) * Math.cos(Math.PI * (-y / G - 1)); };

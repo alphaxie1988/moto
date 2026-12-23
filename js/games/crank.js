@@ -3,11 +3,13 @@
    each tyre will go. Layout follows the real test-centre crank (aerial photo from the owner):
    start on the bottom road heading east → LEFT up channel 1 → RIGHT along the middle channel →
    LEFT up channel 2 → LEFT onto the top road → finish (heading west). The start road is a wide paved apron closed
-   off by cones on its south side and east end (owner's request): hitting a cone ends the run. */
+   off by cones on its south side and east end (owner's request): hitting a cone ends the run.
+   It runs 50% faster than it first did, with a BRAKE button (owner's request): braking the bike below 80% of its old
+   speed stalls the engine, which counts as a foot down. */
 (function () {
   const U = LR.util, ui = LR.ui;
   const MAX_STEER = U.deg(38), FOOT = 46;
-  let L, LANE, SPEED, SLACK; // set per licence class in create()
+  let L, LANE, SPEED, BASE, SLACK; // set per licence class in create(); BASE = the class's old speed, SPEED = 50% faster
   // centreline in metres (x east, y south); straights ~0.28x of the photo (owner asked for half of the first version)
   const X1 = 2.5, X2 = 8, YM = -5.25, YT = -11, FINISH_X = 5.8, LIMIT = 6;
   const PATH = [[-2.5, 0], [X1, 0], [X1, YM], [X2, YM], [X2, YT], [3.5, YT]];
@@ -20,8 +22,8 @@
   LR.games.crank = {
     id: 'crank', num: 3, title: 'Crank Course', icon: '⤴️', controls: 'tilt',
     tip: "Tilt! Go wide at the corners!", demo: 'tilt',
-    keys: 'Desktop: ← / → to tilt (or drag)',
-    create: () => { const p = LR.P('crank'); L = p.L; LANE = p.lane; SPEED = p.speed; SLACK = p.slack || 1.2; return new Crank(); },
+    keys: 'Desktop: ← / → to tilt (or drag), Space = brake',
+    create: () => { const p = LR.P('crank'); L = p.L; LANE = p.lane; BASE = p.speed; SPEED = BASE * ui.FAST; SLACK = p.slack || 1.2; return new Crank(); },
   };
 
   function Crank() {
@@ -39,9 +41,10 @@
     }
     // "slow motion" test clock: a clean run reads ~LIMIT/SLACK seconds
     const len = (X1 - (-1.6 + L)) + -YM + (X2 - X1) + (YM - YT) + (X2 - FINISH_X);
-    this.k = LIMIT / ((len / SPEED + SPEED / 3) * SLACK);
+    this.k = LIMIT / ((len / BASE + BASE / 3) * SLACK);   // the clock still reads a clean ride at the old speed as before, so the faster bike has time to spare for braking
     Object.assign(this, { rx: -1.6, ry: 0, th: 0, d: 0, v: 0, time: 0, touches: 0, cool: 0, hitF: false, hitR: false,
-      footT: 0, trailF: [], trailR: [], trailT: 0, done: null, finished: false });
+      footT: 0, trailF: [], trailR: [], trailT: 0, done: null, finished: false, armed: false });
+    this.brk = ui.brakeBtn();
     this.camX = this.rx + 0.69 + 2; this.camY = this.ry;
     // the tester stands where the map's tester does (owner's request): the start heads east, so "ahead" is +x and "left" is -y;
     // moved onto the nearest grass if that lands on the road. With no placed tester: on the grass beside the start.
@@ -50,7 +53,7 @@
     this.layout();
   }
 
-  Crank.prototype.layout = function () { this.sc = Math.min(LR.W / 8.5, LR.H / 15); };
+  Crank.prototype.layout = function () { this.sc = Math.min(LR.W / 8.5, LR.H / 15); this.brk.layout(); };
 
   Crank.prototype.inside = function (x, y) {
     for (const r of this.rects) if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return true;
@@ -71,8 +74,8 @@
 
   Crank.prototype.front = function () { return [this.rx + Math.cos(this.th) * L, this.ry + Math.sin(this.th) * L]; };
 
-  Crank.prototype.start = function () { LR.audio.engineStart(); };
-  Crank.prototype.stop = function () { LR.audio.engineStop(); };
+  Crank.prototype.start = function () { LR.audio.engineStart(); this.brk.start(); };
+  Crank.prototype.stop = function () { LR.audio.engineStop(); this.brk.stop(); };
 
   Crank.prototype.update = function (dt, active) {
     const target = this.done === 'success' ? 0 : U.clamp(LR.input.tilt / 30, -1, 1) * MAX_STEER;
@@ -80,11 +83,15 @@
     if (!active && !this.done) return;
     if (!this.done) this.time += dt;
     this.d = U.approach(this.d, target, 3.2 * dt);
-    this.v = U.approach(this.v, SPEED, 1.5 * dt);
+    // BRAKE slows the bike; once it has got going, braking it below STALL x the old speed stalls the engine = foot down
+    const brake = !this.done && this.brk.read(this.v / SPEED);
+    this.v = brake ? Math.max(0, this.v - ui.BRAKE_DEC * dt) : U.approach(this.v, SPEED, 1.5 * ui.FAST * dt);
+    if (this.v >= ui.STALL * BASE) this.armed = true;
+    if (brake && this.armed && this.v < ui.STALL * BASE) return this.finish('stall');
     this.step(dt);
     // engine: 1st gear crawl, clutch feathered; revs rise a little with steering effort, drop off after the finish
     if (this.done === 'success') LR.audio.engineSet(1300, 0.05);
-    else LR.audio.engineSet(1800 + this.v * 700 + Math.abs(this.d) * 900 + Math.sin(this.time * 6) * 50, 0.07);
+    else LR.audio.engineSet(1800 + this.v * 700 + Math.abs(this.d) * 900 + (brake ? -350 : 0) + Math.sin(this.time * 6) * 50, 0.07);
     // camera follows the bike, looking a little ahead in the riding direction
     const k = Math.min(1, dt * 2.5), [cfx, cfy] = this.front();
     this.camX += ((this.rx + cfx) / 2 + Math.cos(this.th) * 2 - this.camX) * k;
@@ -146,8 +153,8 @@
       LR.fx.show(['OOPS!', 'OK!', 'GREAT!', 'PERFECT!'][stars], '#ffd84d'); LR.audio.good();
     } else {
       fail = true; dem = 20; LR.audio.engineStop();
-      reason = { out: 'Rode off the course', touches: 'Touched the line 3 times', foot: 'Foot down', timeout: 'Over the ' + LIMIT + ' s time limit', cone: 'Hit the cones' }[kind];
-      LR.fx.show({ out: 'OFF COURSE!', cone: 'CONES!', touches: 'LINE x3!', foot: 'FOOT DOWN!', timeout: 'TIME UP!' }[kind], '#ff5a3c');
+      reason = { stall: 'Braked too slow: engine stalled, foot down', out: 'Rode off the course', touches: 'Touched the line 3 times', foot: 'Foot down', timeout: 'Over the ' + LIMIT + ' s time limit', cone: 'Hit the cones' }[kind];
+      LR.fx.show({ stall: 'STALLED!', out: 'OFF COURSE!', cone: 'CONES!', touches: 'LINE x3!', foot: 'FOOT DOWN!', timeout: 'TIME UP!' }[kind], '#ff5a3c');
       LR.audio.bad(); LR.vibrate([100, 50, 100]);
     }
     this.result = { stars, demerits: dem, fail, reason, stats: [['Line touches', String(this.touches)], ['Time', Math.min(LIMIT, this.time * this.k).toFixed(1) + ' s (limit ' + LIMIT + ' s)']] };
@@ -223,6 +230,8 @@
     ui.topBar(ctx, LR.num('crank'), 'Crank Course', tt.toFixed(1) + ' / ' + LIMIT + 's');
     if (!this.done && tt > LIMIT * 0.8) ui.text(ctx, 'HURRY!', LR.W / 2, LR.safeTop + 82, 22, '#ff5a3c');
     ui.tiltMeter(ctx, W / 2, H - 46, LR.input.tilt, FOOT);
+    this.brk.draw(ctx);
+    if (this.brk.on && !this.done && this.v < (ui.STALL + 0.12) * BASE) ui.text(ctx, 'Too slow: let go!', W / 2, H - 210, 20, '#ff5a3c');
     for (let i = 0; i < 3; i++) {
       ctx.beginPath(); ctx.arc(W - 70 + i * 22, H - 46, 8, 0, Math.PI * 2);
       ctx.fillStyle = i < this.touches ? '#ff5a3c' : 'rgba(255,255,255,0.7)'; ctx.fill();
@@ -230,11 +239,11 @@
     }
     ui.plain(ctx, 'TOUCHES', W - 48, H - 26, 11, ui.INK, 'center', 800);
     // legend
-    ctx.save(); ui.rr(ctx, 10, H - 82, 112, 60, 12); ctx.fillStyle = 'rgba(255,248,231,0.9)'; ctx.fill(); ctx.restore();
-    ctx.beginPath(); ctx.arc(24, H - 64, 5, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = ui.INK; ctx.stroke();
-    ui.plain(ctx, 'Front tyre', 34, H - 64, 13, ui.INK, 'left', 800);
-    ctx.beginPath(); ctx.arc(24, H - 40, 5, 0, 7); ctx.fillStyle = '#ff9628'; ctx.fill(); ctx.stroke();
-    ui.plain(ctx, 'Rear tyre', 34, H - 40, 13, ui.INK, 'left', 800);
-    if (!LR.input.hasGyro && this.time < 3) ui.hint(ctx, 'No gyro: drag left/right or use ← →', W / 2, H - 120);
+    ctx.save(); ui.rr(ctx, 10, H - 186, 112, 60, 12); ctx.fillStyle = 'rgba(255,248,231,0.9)'; ctx.fill(); ctx.restore();
+    ctx.beginPath(); ctx.arc(24, H - 168, 5, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = ui.INK; ctx.stroke();
+    ui.plain(ctx, 'Front tyre', 34, H - 168, 13, ui.INK, 'left', 800);
+    ctx.beginPath(); ctx.arc(24, H - 144, 5, 0, 7); ctx.fillStyle = '#ff9628'; ctx.fill(); ctx.stroke();
+    ui.plain(ctx, 'Rear tyre', 34, H - 144, 13, ui.INK, 'left', 800);
+    if (!LR.input.hasGyro && this.time < 3) ui.hint(ctx, 'No gyro: drag left/right or use ← →', W / 2, H - 210);
   };
 })();

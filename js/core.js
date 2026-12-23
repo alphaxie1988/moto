@@ -43,6 +43,8 @@
     const w = LR.weather, st = LR.settings, now = new Date();
     w.night = w.nightForced != null ? w.nightForced : st.daytime === 'night' ? true : st.daytime === 'day' ? false : LR.isNight(now);
     w.rain = w.rainForced != null ? w.rainForced : st.rain === 'wet' ? true : st.rain === 'dry' ? false : LR.rainyDay(now);
+    // the screens show it (owner's request): a night sky behind them at night (css body.night), an umbrella for the coach in the rain
+    if (document.body) { document.body.classList.toggle('night', w.night); document.body.classList.toggle('rain', w.rain); }
   };
   LR.rainyDay = (d) => { const n = d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate(); let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return ((h >>> 0) % 3) === 0; };
 

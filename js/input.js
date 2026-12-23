@@ -33,10 +33,10 @@
     }
   };
 
-  // Player's tilt sensitivity from Settings → Calibrate tilt (1 = default). Their comfy lean maps to FULL_LEAN game degrees.
+  // Tilt sensitivity: the phone's tilt is used as it is. The Calibrate tilt button was removed (owner's request), so an
+  // older saved LR.settings.tiltGain is ignored: nobody is left with a calibration they can't undo.
   I.FULL_LEAN = 30;
-  I.gain = () => U.clamp(+LR.settings.tiltGain || 1, 0.5, 2.5);
-  I.setComfyLean = (deg) => { LR.settings.tiltGain = deg ? +U.clamp(I.FULL_LEAN / deg, 0.5, 2.5).toFixed(2) : 1; LR.saveSettings(); };
+  I.gain = () => 1;
 
   // zero the tilt at the phone's current angle (every course does this at GO)
   I.calibrate = function () {

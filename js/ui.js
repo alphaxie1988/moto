@@ -135,6 +135,28 @@
     ctx.restore();
   };
 
+  // BRAKE for the tilt courses (Figure 8 and Crank; owner's request), like the circuit's: hold it (or Space) to slow down.
+  // The courses run 50% faster than they used to (FAST); braking the bike below STALL of its old speed stalls the engine,
+  // which counts as a foot down. Drags that start on it don't tilt (no-gyro fallback).
+  ui.FAST = 1.5; ui.STALL = 0.8; ui.BRAKE_DEC = 2.4;
+  ui.brakeBtn = function () {
+    const b = {
+      on: false, x: 0, y: 0, r: 40,
+      layout() { b.r = Math.min(42, LR.W * 0.11); b.x = 14 + b.r; b.y = LR.H - 34 - b.r; },
+      hit(p) { return U.dist(p.sx, p.sy, b.x, b.y) < b.r * 1.35; },
+      read(k = 1) {   // k 0..1: how fast the bike is going, for the brake squeal (owner's request)
+        let on = LR.input.keys.has(' ');
+        for (const p of LR.input.pointers.values()) if (b.hit(p) && U.dist(p.x, p.y, b.x, b.y) < b.r * 1.9) on = true;
+        if (on && !b.on) { LR.vibrate(15); if (k > 0.1) LR.audio.brake(k); }
+        return (b.on = on);
+      },
+      start() { LR.input.dragIgnore = b.hit; },
+      stop() { if (LR.input.dragIgnore === b.hit) LR.input.dragIgnore = null; b.on = false; },
+      draw(ctx) { ui.button(ctx, b.x, b.y, b.r, 'BRAKE', b.on, '#ff5a3c', 'hold'); },
+    };
+    return b;
+  };
+
   function shade(hex, amt) {
     const n = parseInt(hex.slice(1), 16);
     let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;

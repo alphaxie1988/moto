@@ -196,6 +196,24 @@
     }
   };
 
+  // BRAKE pressed while moving (owner's request): a short brake-pad squeal with a little tyre scrub. k 0..1 = how fast the bike was going
+  A.brake = function (k = 1) {
+    if (!ok()) return;
+    k = Math.max(0.25, Math.min(1, k));
+    const c = A.ctx, t = c.currentTime, dur = 0.25 + 0.3 * k;
+    const o = c.createOscillator(), lfo = c.createOscillator(), lg = c.createGain(), g = c.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(2900 + Math.random() * 300, t); o.frequency.exponentialRampToValueAtTime(2300, t + dur);
+    lfo.frequency.value = 23; lg.gain.value = 60; lfo.connect(lg); lg.connect(o.frequency);   // the squeal's wobble
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09 * k, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(A.master);
+    const src = c.createBufferSource(); src.buffer = getNoise();
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1700; f.Q.value = 0.9;
+    const ng = c.createGain();
+    ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(0.22 * k, t + 0.02); ng.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.8);
+    src.connect(f); f.connect(ng); ng.connect(A.master);
+    for (const n of [o, lfo, src]) { n.start(t, n === src ? Math.random() : undefined); n.stop(t + dur + 0.05); }
+  };
+
   A.engineStop = function () {
     const e = A.eng;
     if (!e) return;

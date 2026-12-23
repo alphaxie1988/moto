@@ -91,6 +91,11 @@ LR.circuitMap = {
     // covered walkway beside it
     { p: [1249, 838, 1325, 759, 1334, 766, 1257, 845], r: 0 },
   ],
+  // training shed (owner's request, from their sketch): a covered roof on the grass patch east of START, filling it from just
+  // below the instructor down to the bottom, its long side along the diagonal road's edge. Not drivable (it is on the grass anyway)
+  sheds: [{ p: [1087, 576, 1163, 576, 1060, 679, 1047, 686, 1013, 687, 1013, 640], r: 4 }],
+  // solar panels on the main building's roof (owner's request): the building they sit on, by index in `buildings`
+  solar: [0],
   // closed off by cones (owner's request): cone lines [x1, y1, x2, y2], and the area behind them that riders can't enter
   cones: [[1402.3, 459.4, 1500.3, 386.4], [916, 785.4, 1075, 785.4]],   // nudged 0.4 px into the closed side when the cones grew 10%
   closed: [1398, 462, 1402, 459, 1505, 382, 1505, 1005, 1466, 1002, 916, 813, 916, 785, 1075, 785, 1095, 753, 1105, 748],

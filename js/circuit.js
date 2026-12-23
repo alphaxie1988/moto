@@ -47,7 +47,7 @@
     return p;
   }
   const P = {
-    bounds: P2(MAP.bounds), grass: MAP.grass.map(P2), islands: MAP.islands.map(P2), buildings: MAP.buildings.map(P2),
+    bounds: P2(MAP.bounds), grass: MAP.grass.map(P2), islands: MAP.islands.map(P2), buildings: MAP.buildings.map(P2), sheds: (MAP.sheds || []).map(P2),
     carve: MAP.carve.map((c) => ({ p: P2(c.d), w: c.w, e: c.edge ? P2(c.edge) : null })), dashes: MAP.dashes.map(P2), stops: MAP.stops.map(P2), hatch: [].concat(MAP.hatch).map(P2),
     bold: (MAP.bold || []).map(P2), solids: (MAP.solids || []).map(P2),
     bLines: (MAP.buildingLines || []).map(P2), rampLine: MAP.rampLine ? P2(MAP.rampLine) : null,
@@ -73,6 +73,7 @@
     }
     for (const p of P.islands) { x.fillStyle = g; x.fill(p); if (!mask) { x.lineWidth = ol; x.strokeStyle = e; x.stroke(p); } }
     for (const p of P.buildings) { x.fillStyle = mask ? '#000' : COL.bldg; x.fill(p); if (!mask) { x.lineWidth = Math.max(0.6 * K, lw1 * 2); x.strokeStyle = COL.ink; x.stroke(p); } }
+    if (mask) { x.fillStyle = '#000'; for (const p of P.sheds) x.fill(p); } else drawRoofs(x, lw1);
     if (!mask) { x.lineWidth = Math.max(0.5 * K, lw1 * 1.5); x.strokeStyle = COL.ink; for (const p of P.bLines) x.stroke(p); }
     x.fillStyle = mask ? '#000' : '#17181c'; for (const [wx, wy, ww, wh] of MAP.walls || []) x.fillRect(wx, wy, ww, wh);   // barriers
     x.lineWidth = 9 * K; x.strokeStyle = mask ? '#000' : COL.wall; x.stroke(P.bounds);
@@ -81,6 +82,237 @@
 
   // drivable mask (1 = road) at RES samples per map px, rasterised once from the same shapes that are drawn
   const RES = M < 0.2 ? 1 : 2;
+  // roofs (owner's request): solar panels on the main building, and the training shed's ribbed metal roof with a shadow
+  let ROOF = null;
+  function roofParts() {
+    if (ROOF) return ROOF;
+    const t = document.createElement('canvas').getContext('2d'), panels = new Path2D(), cells = new Path2D();
+    for (const bi of MAP.solar || []) {
+      const b = MAP.buildings[bi], pts = b.p, path = P.buildings[bi];
+      // panel rows run along the building's long side (its first edge): pairs of rows with a walkway between
+      const a = Math.atan2(pts[3] - pts[1], pts[2] - pts[0]), ux = Math.cos(a), uy = Math.sin(a), vx = -uy, vy = ux;
+      const PW = 10 * K, PH = 17 * K, GAP = 1 * K, WALK = 6 * K, EDGE = 7 * K;   // a panel is 1.0 m x 1.7 m
+      let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+      for (let i = 0; i < pts.length; i += 2) { const u = pts[i] * ux + pts[i + 1] * uy, v = pts[i] * vx + pts[i + 1] * vy; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+      const at = (u, v) => [u * ux + v * vx, u * uy + v * vy];
+      const fits = (u, v, w, h) => [[-EDGE, -EDGE], [w + EDGE, -EDGE], [w + EDGE, h + EDGE], [-EDGE, h + EDGE]].every(([du, dv]) => t.isPointInPath(path, ...at(u + du, v + dv)));
+      for (let v = v0, row = 0; v + PH < v1; v += PH + (row % 2 ? WALK : GAP), row++) {
+        for (let u = u0; u + PW < u1; u += PW + GAP) {
+          if (!fits(u, v, PW, PH)) continue;
+          const c = [at(u, v), at(u + PW, v), at(u + PW, v + PH), at(u, v + PH)];
+          panels.moveTo(...c[0]); for (const q of c.slice(1)) panels.lineTo(...q); panels.closePath();
+          for (const f of [1 / 3, 2 / 3]) { cells.moveTo(...at(u + PW * f, v)); cells.lineTo(...at(u + PW * f, v + PH)); }   // the cell grid
+          for (const f of [0.25, 0.5, 0.75]) { cells.moveTo(...at(u, v + PH * f)); cells.lineTo(...at(u + PW, v + PH * f)); }
+        }
+      }
+    }
+    // shed roof: ribs running down from the ridge (the long side along the road) to the far edges
+    const ribs = new Path2D(), ridges = new Path2D();
+    for (const sh of MAP.sheds || []) {
+      const pts = sh.p, b2 = Math.atan2(pts[5] - pts[3], pts[4] - pts[2]);
+      const dx = Math.cos(b2), dy = Math.sin(b2), nx = -dy, ny = dx;   // along the road edge, and across it
+      let lo = 1e9, hi = -1e9, a0 = 1e9, a1 = -1e9;
+      for (let i = 0; i < pts.length; i += 2) { const along = pts[i] * dx + pts[i + 1] * dy, across = pts[i] * nx + pts[i + 1] * ny; lo = Math.min(lo, along); hi = Math.max(hi, along); a0 = Math.min(a0, across); a1 = Math.max(a1, across); }
+      for (let q = lo + 4 * K; q < hi; q += 4 * K) { ribs.moveTo(q * dx + a0 * nx, q * dy + a0 * ny); ribs.lineTo(q * dx + a1 * nx, q * dy + a1 * ny); }
+      const mid = (a0 + a1) / 2; ridges.moveTo(lo * dx + mid * nx, lo * dy + mid * ny); ridges.lineTo(hi * dx + mid * nx, hi * dy + mid * ny);
+    }
+    return (ROOF = { panels, cells, ribs, ridges });
+  }
+  function drawRoofs(x, lw1) {
+    const R = roofParts();
+    x.save();
+    x.fillStyle = '#1f3b6e'; x.fill(R.panels);
+    x.lineWidth = Math.max(0.25 * K, lw1 * 0.6); x.strokeStyle = 'rgba(140,175,225,0.55)'; x.stroke(R.cells);
+    x.lineWidth = Math.max(0.35 * K, lw1 * 0.8); x.strokeStyle = '#c9d3de'; x.stroke(R.panels);   // aluminium frames
+    for (const p of P.sheds) {
+      x.save(); x.translate(3 * K, 3 * K); x.fillStyle = 'rgba(0,0,0,0.22)'; x.fill(p); x.restore();   // shadow: the roof stands on posts
+      x.fillStyle = '#b9c7d6'; x.fill(p);
+      x.save(); x.clip(p);
+      x.lineWidth = Math.max(0.4 * K, lw1 * 0.8); x.strokeStyle = 'rgba(90,110,135,0.45)'; x.stroke(R.ribs);
+      x.lineWidth = Math.max(1.2 * K, lw1 * 2); x.strokeStyle = '#8d9db0'; x.stroke(R.ridges);
+      x.restore();
+      x.lineWidth = Math.max(0.6 * K, lw1 * 2); x.strokeStyle = COL.ink; x.stroke(p);
+    }
+    x.restore();
+  }
+  /* ---------- a lived-in look (owner's request): wear on the asphalt, chipped paint on the markings, bushes on the grass.
+     Made once from a fixed seed, so the map looks the same every visit. Looks only: none of it changes the riding. ---------- */
+  function seeded(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  const CELL = 128;   // map px: the wear is collected per square while it is made
+  const NCX = Math.ceil(MW / CELL), NCY = Math.ceil(MH / CELL);
+  let WEAR = null, BUSHES = null;
+  function cellOf(store, x, y) {
+    const cx = U.clamp(Math.floor(x / CELL), 0, NCX - 1), cy = U.clamp(Math.floor(y / CELL), 0, NCY - 1), k = cy * NCX + cx;
+    return store[k] || (store[k] = {});
+  }
+  const pathIn = (c, name) => c[name] || (c[name] = new Path2D());
+  function blob(p, x, y, r, rnd, n = 6) {   // a small irregular polygon
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 2 * Math.PI, rr = r * (0.55 + rnd() * 0.6);
+      i ? p.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : p.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    p.closePath();
+  }
+  function wearParts() {
+    if (WEAR || !MASK) return WEAR;
+    const rnd = seeded(20261224), cells = {};
+    const road = (x, y, r = 0) => maskAt(x, y) && (!r || (maskAt(x + r, y) && maskAt(x - r, y) && maskAt(x, y + r) && maskAt(x, y - r)));
+    const pick = (r) => { for (let i = 0; i < 40; i++) { const x = rnd() * MW, y = rnd() * MH; if (road(x, y, r)) return [x, y]; } return null; };
+    // grain: light and dark specks all over the asphalt
+    for (let i = 0; i < 9000; i++) {
+      const q = pick(0); if (!q) continue;
+      const c = cellOf(cells, q[0], q[1]), sz = (0.5 + rnd() * 0.9) * K;
+      pathIn(c, rnd() < 0.5 ? 'specL' : 'specD').rect(q[0], q[1], sz, sz);
+    }
+    // oil and rubber stains: a few overlapping blobs each
+    for (let i = 0; i < 170; i++) {
+      const r = (3 + rnd() * 7) * K, q = pick(r); if (!q) continue;
+      const p = pathIn(cellOf(cells, q[0], q[1]), rnd() < 0.4 ? 'stainD' : 'stainL');
+      for (let j = 0, n = 2 + Math.floor(rnd() * 3); j < n; j++) blob(p, q[0] + (rnd() - 0.5) * r, q[1] + (rnd() - 0.5) * r, r * (0.5 + rnd() * 0.5), rnd, 8);
+    }
+    // patched asphalt: square-cut repairs, a shade different, with a dark seam
+    for (let i = 0; i < 45; i++) {
+      const w = (12 + rnd() * 24) * K, h = (10 + rnd() * 16) * K, a = [0, Math.PI / 2, Math.PI / 4, -Math.PI / 4][Math.floor(rnd() * 4)] + (rnd() - 0.5) * 0.08;
+      const q = pick(Math.max(w, h) / 2); if (!q) continue;
+      const ca = Math.cos(a), sa = Math.sin(a), pts = [[-w, -h], [w, -h], [w, h], [-w, h]].map(([u, v]) => [q[0] + (u * ca - v * sa) / 2, q[1] + (u * sa + v * ca) / 2]);
+      if (!pts.every(([x, y]) => road(x, y))) continue;
+      const p = pathIn(cellOf(cells, q[0], q[1]), rnd() < 0.5 ? 'patchL' : 'patchD');
+      pts.forEach(([x, y], j) => (j ? p.lineTo(x, y) : p.moveTo(x, y))); p.closePath();
+    }
+    // tyre skid marks along the lanes the learners ride
+    for (let i = 0; i < 60; i++) {
+      let d = rnd() * LAP.len; const len = 2.5 + rnd() * 4, off = (rnd() - 0.5) * 2.6, wob = (rnd() - 0.5) * 0.5;
+      const p0 = lapAt(d); if (!road(p0.x / M, p0.y / M, 4 * K)) continue;
+      const p = pathIn(cellOf(cells, p0.x / M, p0.y / M), 'skid');
+      for (let t = 0; t <= len; t += 0.4) {
+        const q = lapAt(d + t), o = off + wob * Math.sin((t / len) * Math.PI), x = (q.x - Math.sin(q.h) * o) / M, y = (q.y + Math.cos(q.h) * o) / M;
+        t ? p.lineTo(x, y) : p.moveTo(x, y);
+      }
+    }
+    // cracks: thin jagged lines, sometimes with a branch
+    for (let i = 0; i < 120; i++) {
+      const q = pick(3 * K); if (!q) continue;
+      const p = pathIn(cellOf(cells, q[0], q[1]), 'crack');
+      const walk = (x, y, a, n) => { p.moveTo(x, y); for (let j = 0; j < n; j++) { a += (rnd() - 0.5) * 1.2; x += Math.cos(a) * (1.5 + rnd() * 2.5) * K; y += Math.sin(a) * (1.5 + rnd() * 2.5) * K; if (!road(x, y)) break; p.lineTo(x, y); } return [x, y, a]; };
+      const [bx, by, ba] = walk(q[0], q[1], rnd() * 7, 3 + Math.floor(rnd() * 5));
+      walk(q[0], q[1], rnd() * 7, 3 + Math.floor(rnd() * 5));
+      if (rnd() < 0.4) walk(bx, by, ba + (rnd() < 0.5 ? 1 : -1), 2 + Math.floor(rnd() * 3));
+    }
+    // chipped and faded paint: draw the markings alone once, then knock road-coloured chips out of them
+    const oc = document.createElement('canvas'); oc.width = MW; oc.height = MH;
+    const ox = oc.getContext('2d');
+    drawWorld(ox, { lightT: 0 }, 1, true);
+    const img = ox.getImageData(0, 0, MW, MH).data;
+    for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) {
+      const i = (y * MW + x) * 4;
+      if (img[i] < 215 || img[i + 1] < 215 || img[i + 2] < 215 || !maskAt(x + 0.5, y + 0.5)) continue;
+      const r = rnd();
+      if (r < 0.055) blob(pathIn(cellOf(cells, x, y), 'chip'), x + rnd(), y + rnd(), (0.35 + rnd() * 0.75) * K, rnd, 5);
+      else if (r < 0.07) blob(pathIn(cellOf(cells, x, y), 'fade'), x + rnd(), y + rnd(), (0.9 + rnd() * 1.6) * K, rnd, 6);
+    }
+    return (WEAR = cells);
+  }
+  // The wear is painted once into two map-sized pictures, softened with a blur (owner's request: crisp scuffs looked fake),
+  // then each frame draws them as one image: the scuffs at 50% under the markings, the chips over them.
+  let WEAR_TEX = null, CHIP_TEX = null;
+  function wearTextures() {
+    if (WEAR_TEX) return true;
+    const W = wearParts(); if (!W) return false;
+    const mk = (blur, paint) => {
+      const c = document.createElement('canvas'); c.width = MW; c.height = MH;
+      const x = c.getContext('2d');
+      if ('filter' in x) x.filter = `blur(${blur}px)`;   // where canvas filters are missing, scaling the picture up still softens it
+      for (const k in W) paint(x, W[k]);
+      return c;
+    };
+    WEAR_TEX = mk(1.1, (x, c) => {
+      if (c.specL) { x.fillStyle = 'rgba(255,255,255,0.07)'; x.fill(c.specL); }
+      if (c.specD) { x.fillStyle = 'rgba(0,0,0,0.09)'; x.fill(c.specD); }
+      if (c.patchL) { x.fillStyle = 'rgba(255,255,255,0.05)'; x.fill(c.patchL); }
+      if (c.patchD) { x.fillStyle = 'rgba(0,0,0,0.07)'; x.fill(c.patchD); }
+      x.lineWidth = 0.7 * K; x.strokeStyle = 'rgba(20,22,28,0.22)'; if (c.patchL) x.stroke(c.patchL); if (c.patchD) x.stroke(c.patchD);
+      if (c.stainL) { x.fillStyle = 'rgba(25,27,33,0.09)'; x.fill(c.stainL); }
+      if (c.stainD) { x.fillStyle = 'rgba(20,20,26,0.17)'; x.fill(c.stainD); }
+      x.lineCap = 'round'; x.lineJoin = 'round';
+      if (c.skid) { x.lineWidth = 1.4 * K; x.strokeStyle = 'rgba(18,18,22,0.2)'; x.stroke(c.skid); }
+      if (c.crack) { x.lineWidth = 0.6 * K; x.strokeStyle = 'rgba(25,26,32,0.38)'; x.stroke(c.crack); }
+    });
+    CHIP_TEX = mk(0.5, (x, c) => {
+      if (c.fade) { x.fillStyle = 'rgba(107,113,124,0.4)'; x.fill(c.fade); }
+      if (c.chip) { x.fillStyle = 'rgba(107,113,124,0.92)'; x.fill(c.chip); }
+    });
+    return true;
+  }
+  function drawWear(ctx) {   // under the markings, 50% see-through
+    if (!wearTextures()) return;
+    ctx.save(); ctx.globalAlpha = 0.5; ctx.imageSmoothingEnabled = true; ctx.drawImage(WEAR_TEX, 0, 0, MW, MH); ctx.restore();
+  }
+  function drawChips(ctx) {   // over the markings
+    if (!wearTextures()) return;
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(CHIP_TEX, 0, 0, MW, MH); ctx.restore();
+  }
+  // bushes on the grass: clumps of round leaves, kept off the road, buildings, the closed-off area and where people stand
+  // where the traffic light heads stand (map px): each on the rider's own (left) side of the road it controls, right at
+  // that road's edge, so nobody has to look across the junction (owner's requests). Found once by walking from the corner
+  // towards the road. Bushes keep clear of them.
+  let HEADS = null;
+  function headSpots() {
+    if (HEADS) return HEADS;
+    const [x0, y0, x1, y1] = BOXPX, o = 12 * K, a = 20 * K;
+    return (HEADS = [[x0 - o, y1 + a, 1, 0, 'ns', 0], [x1 + o, y0 - a, -1, 0, 'ns', Math.PI],                 // northbound (south-west corner), southbound (north-east)
+      [x0 - a, y0 - o, 0, 1, 'ew', Math.PI / 2], [x1 + a, y1 + o, 0, -1, 'ew', -Math.PI / 2, 7 * K]].map(([x, y, dx, dy, axis, rot, nudge = 0]) => {   // eastbound (north-west), westbound (south-east)
+      let n = 0; while (n < 60 * K && !onRoad(m(x + dx * n), m(y + dy * n))) n++;
+      n = Math.max(0, n - 6.5 * K) + nudge;   // head centre 0.65 m back from the road edge; the east arm's light sits 0.7 m nearer still (owner's request)
+      return [x + dx * n, y + dy * n, axis, rot];
+    }));
+  }
+  function bushList() {
+    if (BUSHES || !MASK) return BUSHES;
+    if (!LIFE_CTX) LIFE_CTX = document.createElement('canvas').getContext('2d');
+    const rnd = seeded(7071), t = LIFE_CTX, out = []; let outside = 0;
+    const people = [LIFE.coach, LIFE.cat, ...QUEUE, START_TESTER, ...Object.values(MAP.testers || {}).flat(), ...TOWERS, ...Object.values(STATION_PX)];
+    const lights = headSpots();
+    for (let i = 0; i < 8000 && out.length < 150; i++) {
+      const x = 8 + rnd() * (MW - 16), y = 8 + rnd() * (MH - 16), out_ = !t.isPointInPath(P.bounds, x, y);
+      if (out_ && outside >= 40) continue;   // most of them inside the wall, where riders see them
+      const r = (out_ ? 5 + rnd() * 6 : 3.5 + rnd() * 5) * K;
+      let ok = true;
+      for (let j = 0; j <= 8 && ok; j++) {
+        const a = (j / 8) * 2 * Math.PI, d = j ? r + 2.5 * K : 0, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
+        if (maskAt(px, py) || inClosed(m(px), m(py))) ok = false;
+        for (const b of P.buildings.concat(P.sheds)) if (ok && t.isPointInPath(b, px, py)) ok = false;
+      }
+      if (!ok) continue;
+      t.lineWidth = 9 * K + 2 * r + 6 * K; if (t.isPointInStroke(P.bounds, x, y)) continue;   // clear of the outer wall
+      if (people.some(([px, py]) => U.dist(px, py, x, y) < r + 14 * K)) continue;
+      if (lights.some(([px, py]) => U.dist(px, py, x, y) < r + 22 * K)) continue;   // never over a traffic light (owner's request)
+      if (out.some((b) => U.dist(b.x, b.y, x, y) < b.r + r + 14 * K)) continue;
+      if (out_) outside++;
+      const lobes = [], n = 4 + Math.floor(rnd() * 3);
+      for (let k = 0; k < n; k++) { const a = (k / n) * 2 * Math.PI + rnd() * 0.6, d = r * (0.35 + rnd() * 0.25); lobes.push([x + Math.cos(a) * d, y + Math.sin(a) * d, r * (0.5 + rnd() * 0.2)]); }
+      lobes.push([x, y, r * 0.6]);
+      const shade = ['#2f8436', '#367f2f', '#2b7a3c'][Math.floor(rnd() * 3)], flowers = rnd() < 0.25 ? ['#ff8fb1', '#ffd84d', '#ffffff'][Math.floor(rnd() * 3)] : null;
+      const path = new Path2D(); for (const [lx, ly, lr] of lobes) { path.moveTo(lx + lr, ly); path.arc(lx, ly, lr, 0, 2 * Math.PI); }
+      const fl = []; if (flowers) for (let k = 0; k < 5; k++) { const a = rnd() * 7, d = rnd() * r * 0.7; fl.push([x + Math.cos(a) * d, y + Math.sin(a) * d]); }
+      out.push({ x, y, r, lobes, path, shade, flowers, fl });
+    }
+    return (BUSHES = out);
+  }
+  function drawBushes(ctx, lw1) {
+    const B = bushList(); if (!B) return;
+    const inv = ctx.getTransform().invertSelf(), w = ctx.canvas.width, h = ctx.canvas.height;
+    const a = inv.transformPoint(new DOMPoint(0, 0)), b = inv.transformPoint(new DOMPoint(w, h));
+    const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+    for (const bu of B) {
+      if (bu.x < x0 - 20 || bu.x > x1 + 20 || bu.y < y0 - 20 || bu.y > y1 + 20) continue;
+      ctx.save(); ctx.translate(1.6 * K, 2 * K); ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fill(bu.path); ctx.restore();   // shadow
+      ctx.lineWidth = Math.max(1.2 * K, lw1 * 2); ctx.strokeStyle = '#1d4f22'; ctx.stroke(bu.path);
+      ctx.fillStyle = bu.shade; ctx.fill(bu.path);
+      ctx.fillStyle = 'rgba(140,215,110,0.55)';   // sunlit tops of the leaves
+      for (const [lx, ly, lr] of bu.lobes) { ctx.beginPath(); ctx.arc(lx - lr * 0.25, ly - lr * 0.3, lr * 0.42, 0, 2 * Math.PI); ctx.fill(); }
+      if (bu.flowers) { ctx.fillStyle = bu.flowers; for (const [fx, fy] of bu.fl) { ctx.beginPath(); ctx.arc(fx, fy, 0.7 * K, 0, 2 * Math.PI); ctx.fill(); } }
+    }
+  }
   let MASK = null, MINI = null;
   function build() {
     const c = document.createElement('canvas'); c.width = MW * RES; c.height = MH * RES;
@@ -191,7 +423,8 @@
     if (!LIFE_CTX) LIFE_CTX = document.createElement('canvas').getContext('2d');
     if (!LIFE_CTX.isPointInPath(P.bounds, px, py) || inClosed(m(px), m(py))) return false;
     if (KEEP.some(([kx, ky]) => U.dist(px, py, kx, ky) < 15)) return false;   // birds keep clear of the instructor, the cat and the other people
-    for (const b of P.buildings) if (LIFE_CTX.isPointInPath(b, px, py)) return false;
+    for (const b of P.buildings.concat(P.sheds)) if (LIFE_CTX.isPointInPath(b, px, py)) return false;
+    if ((bushList() || []).some((b) => U.dist(b.x, b.y, px, py) < b.r + 6 * K)) return false;   // keep off the bushes
     for (const [dx, dy] of [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]]) if (maskAt(px + dx, py + dy)) return false;
     return true;
   }
@@ -375,12 +608,12 @@
     }
     return out;
   })();
-  const QUEUE = [[1027, 612], [1027, 626], [1027, 640], [1027, 654]];   // map px: learners waiting on the grass patch, behind the instructor
+  const QUEUE = [[1042, 568], [1055, 568], [1068, 568], [1081, 568]];   // map px: learners waiting in a row on the grass strip above the training shed, facing the instructor
   const QUEUE_COLS = [['#ffd84d', '#e8473f'], ['#5ad1e6', '#2f6fe0'], ['#ff8fb1', '#6b4fd8'], ['#ffffff', '#3fbf5f']];   // helmet, jacket
   KEEP.push(...QUEUE);
   const CAR_COLS = ['#f4f1e8', '#ffd84d', '#ffb3c7', '#a9d8ff', '#c9f0c0', '#d9d2ff'], CAR_STRIPES = ['#19b3a6', '#e8473f', '#2f6fe0', '#ff9f1a'];
   const NPC_HELMETS = ['#ffd84d', '#ff8fb1', '#5ad1e6', '#b7f06a', '#ff9f3c', '#c9a6ff'];
-  const TOWERS = [[330, 300], [600, 250], [960, 290], [1400, 250], [420, 600], [800, 600], [1060, 650], [1400, 560], [1250, 850]];   // map px: about where the floodlight towers go (each is moved to the nearest grass)
+  const TOWERS = [[330, 300], [600, 250], [960, 290], [1400, 250], [420, 600], [800, 600], [1020, 610], [1400, 560], [1250, 850]];   // map px: about where the floodlight towers go (each is moved to the nearest grass)
   const DOUBLE_X = [1320, 1390], DOUBLE_Y = [139.5, 142.5];   // map px: the double white line on from the end of the bold dashed line (x 1320, y 141), Bumpy Road's way out
   const PARK_PX = [929, 672];   // map px: the first of the parked motorcycles (the row runs east, 0.8 m apart)
   const START_TESTER = [790, 670];   // map px: the solid car park block south-west of START
@@ -423,7 +656,7 @@
     }
     // plus one the owner placed: on the big grass block at 8 o'clock from START (south-west, across the road), watching the START box
     if (!placed) { const [px, py] = START_TESTER; this.testers.push({ x: m(px), y: m(py), sx: START.x, sy: START.y, face: Math.atan2(START.y - m(py), START.x - m(px)), note: 0 }); KEEP.push(START_TESTER); }
-    this.queue = QUEUE.map(([px, py], i) => ({ x: m(px), y: m(py), face: -Math.PI / 2, col: QUEUE_COLS[i % QUEUE_COLS.length], ph: i * 1.7 }));
+    this.queue = QUEUE.map(([px, py], i) => ({ x: m(px), y: m(py), face: Math.PI, col: QUEUE_COLS[i % QUEUE_COLS.length], ph: i * 1.7 }));
     this.leaves = []; this.wind = 0.35;
     // floodlight towers (owner's request: the real circuit is lit by stadium lights): tall masts on the grass round the
     // circuit, there by day too; at night each throws a wide pool of light (drawNight)
@@ -451,7 +684,7 @@
         this.puddles.push({ x, y, rx: U.rand(0.8, 1.4), ry: U.rand(0.45, 0.8), rot: U.rand(0, 3), ph: U.rand(0, 7), hit: -9 });
     }
     // ten motorcycles parked on the START pad at 5 o'clock from the START box (owner's request): a row along the pad's bottom edge,
-    // noses to the grass strip, a mix of the three bikes. Looks only.
+    // noses to the grass strip, a mix of the three bikes. Riding into one is a crash, like a learner's bike (owner's request; `blocks`).
     const models = Object.keys(LR.bike.MODELS);
     this.parked = [];
     for (let i = 0; i < 10; i++) this.parked.push({ x: m(PARK_PX[0] + i * 8), y: m(PARK_PX[1]), h: Math.PI / 2 + U.rand(-0.1, 0.1), model: models[(i * 7 + 3) % models.length] });
@@ -502,7 +735,7 @@
     }
     for (const p of this.queue) {
       const near = U.dist(p.x, p.y, s.x, s.y) < 12;
-      p.face = turnTo(p.face, near ? Math.atan2(s.y - p.y, s.x - p.x) : -Math.PI / 2 + Math.sin(t * 0.5 + p.ph) * 0.35, Math.min(1, dt * 2.5));
+      p.face = turnTo(p.face, near ? Math.atan2(s.y - p.y, s.x - p.x) : Math.PI + Math.sin(t * 0.5 + p.ph) * 0.35, Math.min(1, dt * 2.5));
     }
     for (const p of this.puddles) if (Math.abs(s.v) > 1.5 && t - p.hit > 0.8 && U.dist(p.x, p.y, s.x, s.y) < p.rx) { p.hit = t; LR.audio.splash(); }
     // leaves: the wind comes in gusts from the north-west; leaves skitter across in the gusts and settle between them
@@ -527,6 +760,13 @@
       for (const off of n.kind === 'car' ? [-0.9, 0.9] : [0]) {
         const cx = n.x + Math.cos(n.h) * off, cy = n.y + Math.sin(n.h) * off, d1 = Math.hypot(x - cx, y - cy);
         if (d1 < n.r + 0.5 && d1 <= Math.hypot(x0 - cx, y0 - cy)) return n.kind;
+      }
+    }
+    // the parked motorcycles count the same as a learner's bike (owner's request): two circles along each bike, front and rear
+    for (const p of this.parked || []) {
+      for (const off of [-0.55, 0.55]) {
+        const cx = p.x + Math.cos(p.h) * off, cy = p.y + Math.sin(p.h) * off, d1 = Math.hypot(x - cx, y - cy);
+        if (d1 < 0.4 + 0.5 && d1 <= Math.hypot(x0 - cx, y0 - cy)) return 'parked';
       }
     }
     return null;
@@ -1026,6 +1266,7 @@
     // controls
     let brake = I.keys.has(' ');
     for (const p of I.pointers.values()) if (U.dist(p.sx, p.sy, this.bb.x, this.bb.y) < this.bb.r * 1.4 && U.dist(p.x, p.y, this.bb.x, this.bb.y) < this.bb.r * 2) brake = true;
+    if (brake && !this.brakeOn && s.v > 0.5) LR.audio.brake(s.v / 6);   // brake squeal when pressed while moving (owner's request)
     this.brakeOn = brake;
     const down = I.keys.has('ArrowDown') || I.keys.has('s');
     let push = I.keys.has('r') || (down && s.v <= 0.05 && s.c < 0.05);   // ↓ at 0 km/h walks the bike backwards too (owner's request)
@@ -1077,12 +1318,12 @@
     }
     // hitting a learner's car or bike is a crash, however slight the touch: the WASTED-style screen, but it says CRASHED (owner's request)
     else if ((hitNpc = this.life.blocks(s.x, s.y, x0, y0))) {
-      const what = hitNpc === 'car' ? "a learner's car" : 'another rider';
+      const what = hitNpc === 'car' ? "a learner's car" : hitNpc === 'parked' ? 'a parked bike' : 'another rider';
       s.x = x0; s.y = y0; s.v = 0; s.c = 0;
       if (s.tut) { if (!this.coneT || s.time - this.coneT > 2) { this.coneT = s.time; LR.audio.bonk(); LR.fx.show('CAREFUL!', '#ff7a1a', 'Keep clear of other learners', NOTE); } }   // lessons: no crash yet
       else {
       this.crash = { t: 0, spin: (Math.random() < 0.5 ? -1 : 1) * 5, title: 'CRASHED',
-        sub: `You hit ${what}`, warn: `You crashed into ${what}! Keep your distance from other learners.` };
+        sub: `You hit ${what}`, warn: `You crashed into ${what}! ${hitNpc === 'parked' ? 'Keep clear of the parked bikes.' : 'Keep your distance from other learners.'}` };
       LR.fx.clear(); LR.audio.engineStop(); LR.audio.bonk(); LR.audio.bad(); LR.vibrate([200, 80, 300]);
       return;
       }
@@ -1390,9 +1631,10 @@
     }
   }
 
-  function drawWorld(ctx, s, lw1) {
+  function drawWorld(ctx, s, lw1, bare) {   // bare: the markings alone, to find where paint can chip (wearParts)
     paintGround(ctx, false, lw1);
     for (const [x, y, w, h] of MAP.ramps) chevrons(ctx, x, y, w, h, Math.max(1.2 * K, lw1));
+    if (!bare) drawWear(ctx);
     const white = 'rgba(255,255,255,0.92)';
     if (P.rampLine) { ctx.strokeStyle = '#2a2e35'; ctx.lineWidth = 4 * K; ctx.setLineDash([8 * K, 6 * K]); ctx.stroke(P.rampLine); ctx.setLineDash([]); }
 
@@ -1432,6 +1674,7 @@
     ctx.stroke();
     // buildings sit on top of the parking-bay lines
     for (const p of P.buildings) { ctx.fillStyle = COL.bldg; ctx.fill(p); ctx.lineWidth = Math.max(0.6 * K, lw1 * 2); ctx.strokeStyle = COL.ink; ctx.stroke(p); }
+    drawRoofs(ctx, lw1);
     ctx.strokeStyle = white;
     // zebra crossings: stripes along the road, spread across it
     for (const [x, y, hd, half] of MAP.zebras) {
@@ -1439,6 +1682,14 @@
       for (let k = -half + 3 * K; k < half - 3 * K; k += 10 * K) ctx.fillRect(-14 * K, k, 28 * K, 5 * K);
       ctx.restore();
     }
+    // floor arrows
+    for (const [x, y, hd, type] of MAP.arrows) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate((hd * Math.PI) / 180); ctx.scale(ARROW * K, ARROW * K);
+      floorArrow(ctx, type || 'S', white);
+      ctx.restore();
+    }
+    if (bare) return;
+    drawChips(ctx);
     // cones closing off part of the map
     for (const [x1, y1, x2, y2] of MAP.cones || []) {
       const L = U.dist(x1, y1, x2, y2), n = Math.max(1, Math.round(L / (12 * K)));
@@ -1448,12 +1699,6 @@
       }
     }
     drawProps(ctx);
-    // floor arrows
-    for (const [x, y, hd, type] of MAP.arrows) {
-      ctx.save(); ctx.translate(x, y); ctx.rotate((hd * Math.PI) / 180); ctx.scale(ARROW * K, ARROW * K);
-      floorArrow(ctx, type || 'S', white);
-      ctx.restore();
-    }
 
     // yellow box with its X
     const [x0, y0, x1, y1] = BOXPX, i = 3 * K;
@@ -1472,24 +1717,13 @@
       [['r', '#ff3b30', -1], ['a', '#ffb31a', 0], ['g', '#2fd35a', 1]].forEach(([k, c, i]) => { ctx.beginPath(); ctx.arc(0, i * 2.9, 1.2, 0, 7); ctx.fillStyle = col === k ? c : '#3a3d44'; ctx.fill(); });
       ctx.restore();
     };
-    const o = 12 * K;
-    // each head stands on the rider's own (left) side of the road it controls, right at that road's edge, so nobody has to
-    // look across the junction (owner's requests). The edge is found once by walking from the corner towards the road.
-    if (!this.heads) {
-      const o = 12 * K, a = 20 * K;
-      this.heads = [[x0 - o, y1 + a, 1, 0, 'ns', 0], [x1 + o, y0 - a, -1, 0, 'ns', Math.PI],                 // northbound (south-west corner), southbound (north-east)
-        [x0 - a, y0 - o, 0, 1, 'ew', Math.PI / 2], [x1 + a, y1 + o, 0, -1, 'ew', -Math.PI / 2, 7 * K]].map(([x, y, dx, dy, axis, rot, nudge = 0]) => {   // eastbound (north-west), westbound (south-east)
-        let n = 0; while (n < 60 * K && !onRoad(m(x + dx * n), m(y + dy * n))) n++;
-        n = Math.max(0, n - 6.5 * K) + nudge;   // head centre 0.65 m back from the road edge; the east arm's light sits 0.7 m nearer still (owner's request)
-        return [x + dx * n, y + dy * n, axis, rot];
-      });
-    }
-    for (const [x, y, axis, rot] of this.heads) head(x, y, axis, rot);
+    for (const [x, y, axis, rot] of headSpots()) head(x, y, axis, rot);
 
     // START / END pad: a 3.2 m square (owner's request), painted as a white parking bay open to the north, the way the bike leaves (owner's request)
     const sx = START.x / M, sy = START.y / M, pw = 1.6 / M, ph = 1.6 / M;
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5 * K; ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
     ctx.beginPath(); ctx.moveTo(sx - pw, sy - ph); ctx.lineTo(sx - pw, sy + ph); ctx.lineTo(sx + pw, sy + ph); ctx.lineTo(sx + pw, sy - ph); ctx.stroke();
+    drawBushes(ctx, lw1);
   }
 
   CircuitScene.prototype.drawHUD = function (ctx, nxt) {

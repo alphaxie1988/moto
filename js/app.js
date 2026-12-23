@@ -5,7 +5,7 @@
   const overlay = () => $('#overlay');
 
   /* ---------- Coach (original character, inline SVG) ---------- */
-  function coach(mood = 'smile', size = 120) {
+  function coach(mood = 'smile', size = 120, umbrella = false) {   // umbrella: on a rainy day the coach holds one (owner's request)
     const eyes = {
       happy: '<path d="M43 62 q6 -8 12 0" /><path d="M65 62 q6 -8 12 0" />',
       smile: '<ellipse cx="49" cy="60" rx="5" ry="7" class="f"/><ellipse cx="71" cy="60" rx="5" ry="7" class="f"/><circle cx="51" cy="57" r="2" fill="#fff"/><circle cx="73" cy="57" r="2" fill="#fff"/>',
@@ -18,7 +18,17 @@
       wow: '<ellipse cx="60" cy="80" rx="6" ry="8" fill="#d63a3a" stroke="#3a2a1a" stroke-width="3"/>',
       sad: '<path d="M50 83 q10 -8 20 0" />',
     }[mood];
-    return `<svg class="coach" width="${size}" height="${size * 1.15}" viewBox="0 0 120 138" aria-hidden="true">
+    // the umbrella leans from the coach's right hand over the head; the picture grows upwards to fit it
+    const brolly = umbrella ? `<g transform="rotate(-14 98 114)">
+        <path d="M98 114 L98 -22" fill="none"/>
+        <path d="M46 4 Q46 -44 98 -44 Q150 -44 150 4 Q137 -6 124 4 Q111 -6 98 4 Q85 -6 72 4 Q59 -6 46 4 Z" fill="#5ab0ff"/>
+        <path d="M72 4 Q76 -30 98 -44 Q120 -30 124 4" fill="none" stroke-width="2.5"/>
+        <circle cx="98" cy="-47" r="3" fill="#3a2a1a"/>
+        <path d="M98 114 q0 9 -7 9" fill="none"/></g>` : '';
+    const drops = umbrella ? '<g stroke="#5ab0ff" stroke-width="3" opacity=".8"><path d="M8 -10 l-3 9"/><path d="M14 30 l-3 9"/><path d="M118 40 l-3 9"/><path d="M4 70 l-3 9"/></g>' : '';
+    const hand = umbrella ? '<path d="M84 104 Q96 104 99 112" fill="none" stroke-width="7" stroke="#2f6fe0"/><circle cx="98" cy="114" r="7" fill="#ffd7b5"/>' : '';
+    const vb = umbrella ? '0 -54 126 192' : '0 0 120 138', w = umbrella ? size * (126 / 120) : size, h = umbrella ? size * (192 / 120) : size * 1.15;   // same scale as without
+    return `<svg class="coach" width="${w}" height="${h}" viewBox="${vb}" aria-hidden="true">${drops}
       <g stroke="#3a2a1a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
         <path d="M18 138 Q20 102 60 100 Q100 102 102 138 Z" fill="#2f6fe0"/>
         <path d="M46 101 L60 118 L74 101" fill="#fff"/>
@@ -31,6 +41,7 @@
         <circle cx="40" cy="72" r="6" fill="#ff9fb1" stroke="none" opacity=".8"/>
         <circle cx="80" cy="72" r="6" fill="#ff9fb1" stroke="none" opacity=".8"/>
         <g fill="none">${mouth}</g>
+        ${hand}${brolly}
       </g>
     </svg>`;
   }
@@ -193,10 +204,10 @@
   }
 
   app.classes = function () {
-    LR.setScene(null); quitBtn(false);
+    LR.setScene(null); quitBtn(false); LR.setNight();
     const P = LR.progress;
     show(`<div class="screen class-screen">
-      <div class="menu-head">${coach('smile', 70)}<div><h1>Pick your licence</h1><p class="tiny left">Pass the licence test, or get ★★★ on every course, to unlock the next class.</p></div>
+      <div class="menu-head">${coach('smile', 70, LR.weather.rain)}<div><h1>Pick your licence</h1><p class="tiny left">Pass the licence test, or get ★★★ on every course, to unlock the next class.</p></div>
         <button class="gear home" id="bHome" aria-label="Home: helmet colour and stickers" title="Home: helmet colour and stickers">🏠</button>
         <button class="gear" id="bGear" aria-label="Settings"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.500 7.500 0 0 0-1.700-1l-.4-2.500h-4l-.4 2.500a7.500 7.500 0 0 0-1.700 1l-2.400-1-2 3.400 2 1.600a7.600 7.600 0 0 0 0 2l-2 1.600 2 3.400 2.400-1a7.500 7.500 0 0 0 1.700 1l.4 2.500h4l.4-2.500a7.500 7.500 0 0 0 1.700-1l2.400 1 2-3.400zM12 15.500a3.500 3.500 0 1 1 0-7 3.500 3.500 0 0 1 0 7z"/></svg></button></div>
       ${P.licenceEarned() ? '<button class="btn big green" id="bGrand">🪪 My riding licence</button>' : ''}
@@ -236,8 +247,6 @@
     show(`<div class="screen menu-screen">
       <div class="pill gyro-pill">${gyro}</div>
       ${opts.warn ? `<div class="warn-box">⚠️ ${opts.warn}</div>` : ''}
-      ${LR.weather.night ? '<div class="note-box night">🌙 Night ride: lights on!</div>' : ''}
-      ${LR.weather.rain ? `<div class="note-box rain">🌧️ ${LR.settings.rain === 'wet' ? 'Wet roads today' : 'Rainy day'}! Brake earlier.</div>` : ''}
       ${fresh.length ? `<div class="note-box">🎉 New helmet sticker${fresh.length > 1 ? 's' : ''}: ${fresh.map((k) => k.name).join(', ')}! Tap 🏠 on the Change class screen, then tap your rider to wear it.</div>` : ''}
       <div class="cls-row"><button class="btn small alt" id="bClass">🔙 Change class</button>${chip()}</div>
       <h2>Practice courses</h2>
@@ -263,8 +272,6 @@
     LR.setScene(null); quitBtn(false);
     const I = LR.input, gyro = I.hasGyro;
     const canAsk = typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
-    const gainTxt = () => (LR.settings.tiltGain && LR.settings.tiltGain !== 1
-      ? `Calibrated: full lean at about ${Math.round(I.FULL_LEAN / I.gain())}° of tilt.` : `Standard: full lean at ${I.FULL_LEAN}° of tilt.`);
     show(`<div class="screen settings-screen">
       <div class="menu-head">${coach('smile', 70)}<div><h1>Settings</h1></div></div>
       <div class="card set-card">
@@ -286,13 +293,9 @@
         <h2>Tilt control</h2>
         ${gyro ? `
           <div class="gauge" id="gauge"><i class="g-full l"></i><i class="g-full r"></i><i class="g-mid"></i><b class="g-dot" id="gDot"></b></div>
-          <p class="tiny" id="calMsg">${gainTxt()}</p>
-          <div class="row">
-            <button class="btn small" id="bCal">🎯 Calibrate tilt</button>
-            <button class="btn small alt" id="bCalReset">Standard</button>
-          </div>`
+          <p class="tiny">Full lean at ${I.FULL_LEAN}° of tilt. Tap the LEAN gauge in a course to zero your tilt.</p>`
         : `<div class="pill">${I.permission === 'denied' ? '⚠️ Gyro blocked' : '🖱️ No gyro found'}</div>
-          <p class="tiny">${I.permission === 'denied' ? 'Allow Motion & Orientation access for this site, then reload.' : 'Nothing to calibrate on this device.'} You can still steer by dragging left and right, or with the ← → keys.</p>
+          <p class="tiny">${I.permission === 'denied' ? 'Allow Motion & Orientation access for this site, then reload.' : 'No tilt sensor on this device.'} You can still steer by dragging left and right, or with the ← → keys.</p>
           ${canAsk ? '<button class="btn small alt" id="bAsk">Turn on gyro</button>' : ''}`}
       </div>
       <div class="card set-card">
@@ -313,46 +316,20 @@
     $('#bBack').onclick = () => { LR.audio.good(); app.classes(); };
     if ($('#bAsk')) $('#bAsk').onclick = async () => { await I.requestPermission(); setTimeout(app.settings, 400); };
 
-    // live gauge + 3-step calibration: hold steady, lean left, lean right
+    // live gauge of the phone's tilt
     const gauge = $('#gauge');
-    let centre = I.gamma || 0, step = 0, left = 0;
+    const centre = I.gamma || 0;
     const tick = () => {
       if (gauge ? !gauge.isConnected : !document.querySelector('.settings-screen')) return;   // left the screen
       if (I.hasGyro !== gyro) return app.settings();                                           // gyro woke up: show the gauge
       if (gauge) {
-        const raw = (I.gamma || 0) - centre, v = step ? raw : raw * I.gain();                   // while calibrating show the raw angle
+        const v = (I.gamma || 0) - centre;
         $('#gDot').style.left = 50 + U.clamp(v / 45, -1, 1) * 46 + '%';
         $('#gDot').classList.toggle('full', Math.abs(v) >= I.FULL_LEAN);
       }
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-    if (!gauge) return;
-    const say = (t) => { $('#calMsg').innerHTML = t; };
-    const setStep = (n) => {
-      step = n; gauge.classList.toggle('cal', n > 0);
-      $('#bCal').textContent = n ? 'Next ▶' : '🎯 Calibrate tilt';
-      $('#bCalReset').textContent = n ? 'Cancel' : 'Standard';
-      if (n === 1) say('<b>1 of 3.</b> Hold your phone the way you play, then tap Next.');
-      if (n === 2) say('<b>2 of 3.</b> Lean it <b>LEFT</b> as far as feels comfy, then tap Next.');
-      if (n === 3) say('<b>3 of 3.</b> Now lean it <b>RIGHT</b> as far as feels comfy, then tap Next.');
-    };
-    $('#bCal').onclick = () => {
-      const g = I.gamma || 0;
-      if (step === 0) { LR.audio.tick(); return setStep(1); }
-      if (step === 1) { centre = g; return setStep(2); }
-      if (step === 2) {
-        if (centre - g < 8) { LR.audio.bonk(); return say('<b>2 of 3.</b> A bit further! Lean the phone to the <b>LEFT</b>, then tap Next.'); }
-        left = centre - g; return setStep(3);
-      }
-      if (g - centre < 8) { LR.audio.bonk(); return say('<b>3 of 3.</b> A bit further! Lean the phone to the <b>RIGHT</b>, then tap Next.'); }
-      I.setComfyLean((left + (g - centre)) / 2);
-      LR.audio.good(); LR.vibrate(40); setStep(0); say('Saved! ' + gainTxt());
-    };
-    $('#bCalReset').onclick = () => {
-      if (step) { setStep(0); return say(gainTxt()); }
-      I.setComfyLean(0); centre = I.gamma || 0; say(gainTxt());
-    };
   };
 
   // "Reset progress", played as a licence revoked for too many demerit points
