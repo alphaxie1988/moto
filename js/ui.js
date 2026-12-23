@@ -168,7 +168,9 @@
     return out;
   };
 
+  // the LEAN gauge: how far the phone is tilted (calibrated), with the red zone. Settings → Tilt guide can hide it (owner's request).
   ui.tiltMeter = function (ctx, x, y, tilt, danger = 46, label = 'LEAN') {
+    if (LR.settings.tiltGuide === false) return;
     ctx.save();
     const r = 46;
     ctx.beginPath(); ctx.arc(x, y, r, Math.PI, 0);

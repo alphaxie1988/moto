@@ -130,6 +130,7 @@
 
     const barB = ui.topBar(ctx, LR.num('bumpy'), 'Bumpy Road', Math.round(this.grip) + '% grip');
     this.drawBalance(ctx, W / 2, barB + 40);
+    ui.tiltMeter(ctx, 62, H - 46, LR.input.tilt);   // how far the phone is tilted (Settings → Tilt guide)
     // grip bar
     const gx = 22, gby = barB + 86, gbh = H * 0.34;
     ui.rr(ctx, gx - 9, gby, 18, gbh, 9); ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fill();
@@ -137,7 +138,7 @@
     ui.rr(ctx, gx - 9, gby + gbh * (1 - this.grip / 100), 18, gbh * (this.grip / 100), 9); ctx.fillStyle = gc; ctx.fill();
     ui.rr(ctx, gx - 9, gby, 18, gbh, 9); ctx.lineWidth = 2.5; ctx.strokeStyle = ui.INK; ctx.stroke();
     ui.plain(ctx, 'GRIP', gx, gby + gbh + 14, 12, ui.INK, 'center', 800);
-    if (!LR.input.hasGyro && this.time < 3) ui.hint(ctx, 'No gyro: drag left/right or use ← →', W / 2, H - 40);
+    if (!LR.input.hasGyro && this.time < 3) ui.hint(ctx, 'No gyro: drag left/right or use ← →', W / 2, H - 120);   // above the LEAN gauge
     else if (!this.done && this.time < 4) ui.hint(ctx, 'Lean against the bumps!', W / 2, H - 40);
   };
 

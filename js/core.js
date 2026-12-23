@@ -29,7 +29,7 @@
     get(k, d) { try { const v = localStorage.getItem('lr_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('lr_' + k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } },
   };
-  LR.settings = Object.assign({ sound: true, haptics: true, tiltGain: 1 }, LR.store.get('settings', {}));
+  LR.settings = Object.assign({ sound: true, haptics: true, tiltGain: 1, tiltGuide: true }, LR.store.get('settings', {}));
   LR.saveSettings = () => LR.store.set('settings', LR.settings);
   // weather: it rains on about one day in three, picked from the date so the whole day is the same (owner's request).
   // Wet roads mean longer braking on the circuit and in the E-brake. `?rain=1` / `?rain=0` forces it for testing.

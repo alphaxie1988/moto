@@ -295,6 +295,11 @@
           <p class="tiny">${I.permission === 'denied' ? 'Allow Motion & Orientation access for this site, then reload.' : 'Nothing to calibrate on this device.'} You can still steer by dragging left and right, or with the ← → keys.</p>
           ${canAsk ? '<button class="btn small alt" id="bAsk">Turn on gyro</button>' : ''}`}
       </div>
+      <div class="card set-card">
+        <h2>Tilt guide</h2>
+        <button class="btn small alt" id="bGuide">${LR.settings.tiltGuide === false ? '📐 Tilt guide off' : '📐 Tilt guide on'}</button>
+        <p class="tiny">A LEAN gauge in the courses you steer by tilting, and on the circuit, shows how far you are tilting.</p>
+      </div>
       <button class="btn small alt" id="bReset">🗑️ Reset progress</button>
       <button class="btn big" id="bBack">Done</button>
     </div>`);
@@ -303,6 +308,7 @@
     const cycle = (key, list) => { LR.settings[key] = list[(list.indexOf(LR.settings[key] || 'auto') + 1) % list.length]; LR.saveSettings(); LR.setNight(); LR.audio.tick(); app.settings(); };
     $('#bRain').onclick = () => cycle('rain', ['auto', 'dry', 'wet']);
     $('#bDay').onclick = () => cycle('daytime', ['auto', 'day', 'night']);
+    $('#bGuide').onclick = () => { LR.settings.tiltGuide = LR.settings.tiltGuide === false; LR.saveSettings(); LR.audio.tick(); app.settings(); };
     $('#bReset').onclick = () => { LR.audio.bonk(); app.resetConfirm(); };
     $('#bBack').onclick = () => { LR.audio.good(); app.classes(); };
     if ($('#bAsk')) $('#bAsk').onclick = async () => { await I.requestPermission(); setTimeout(app.settings, 400); };

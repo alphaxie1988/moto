@@ -154,7 +154,7 @@
     crank: [1210, 441, 180],         // 1pm: the road above the Crank block, heading west; 4 m west of its first spot (owner's requests)
     plank: [300, 560, -90],          // 12pm, 11 m ahead: the end of the plank (owner's request)
     slalom: [305, 365, -88],         // 12pm, 16.5 m ahead, just past the last cone: the slalom is a straight course (owner's request)
-    ebrake: [1155, 129, 0],          // 3pm, 47 m east along the outer lane, heading east (3 m west of its first spot; owner's request)
+    ebrake: [1165, 129, 0],          // 3pm, 48 m east along the outer lane, heading east (owner's requests: 3 m west, then 1 m back east)
     bumpy: [1310, 129, 0],           // 3pm, 10 m east of its marker, heading east (moved 3 m west with the marker; owner's request)
   };
   const START_PX = [975, 590];   // 5 m further north than first placed (owner's request)
@@ -1567,7 +1567,9 @@
     if (hint && sp) ui.fitRight(ctx, hint, sp.x0, sp.x1, sp.y);
     // digital dash, bottom centre between BRAKE and THROTTLE (lifted above the ▶ button when it shows)
     const l = this.bb.x + this.bb.r + 8, rgt = this.track.x - 32, dw = Math.min(230, rgt - l), dh = Math.round(dw * 0.5);
-    this.drawDash(ctx, (l + rgt) / 2 - dw / 2, (this.playBtn ? this.playBtn.y - 10 : H - 22) - dh, dw, dh);
+    const dy = (this.playBtn ? this.playBtn.y - 10 : H - 22) - dh;
+    this.drawDash(ctx, (l + rgt) / 2 - dw / 2, dy, dw, dh);
+    ui.tiltMeter(ctx, (l + rgt) / 2, dy - 34, LR.input.tilt);   // how far the phone is tilted, just above the dash (Settings → Tilt guide)
   };
 
   // dash in the game's cartoon style (owner's request): yellow bezel with bulb shift lights and blinking turn arrows,

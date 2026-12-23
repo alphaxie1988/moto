@@ -191,7 +191,8 @@
     const shake = this.shake * Math.sin(LR.time * 70) * 1.2;
     // the tester, on the far side of the road, as far past the stop line as the map's tester stands (owner's request); 1 m otherwise
     { const tr = LR.tester.rel('slope'), Pt = P(tr ? U.clamp(tr.along, 0.5, 2.5) : 1.0); LR.tester.stand(ctx, X(Pt), Y(Pt) - 0.2 * sc, 1.5 * sc, -1); }
-    LR.bike.side(ctx, X(Pb), Y(Pb) - 0.25 * sc + shake, sc, { pitch: -THETA, wheelRot: this.wheel, bodyDrop: this.shake * 0.02 });
+    // the bike rides the near half of the road (owner's request), so it passes in front of the tester instead of through them
+    LR.bike.side(ctx, X(Pb), Y(Pb) + 0.12 * sc + shake, sc, { pitch: -THETA, wheelRot: this.wheel, bodyDrop: this.shake * 0.02 });
 
     // HUD
     const barB = ui.topBar(ctx, LR.num('slope'), 'Slope Start', this.time.toFixed(1) + 's');

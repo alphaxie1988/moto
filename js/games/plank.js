@@ -116,6 +116,7 @@
     // HUD
     const barB = ui.topBar(ctx, LR.num('plank'), 'Plank', this.time.toFixed(1) + 's');
     this.drawLevel(ctx, W / 2, barB + 34);
+    ui.tiltMeter(ctx, 62, H - 46, LR.input.tilt);   // how far the phone is tilted (Settings → Tilt guide)
     // progress strip
     const px = W - 24, py0 = barB + 70, py1 = H * 0.8;
     ui.rr(ctx, px - 7, py0, 14, py1 - py0, 7); ctx.fillStyle = 'rgba(255,248,231,0.85)'; ctx.fill();
@@ -123,7 +124,7 @@
     ui.rr(ctx, px - 7, py1 - (py1 - py0) * pr, 14, (py1 - py0) * pr, 7); ctx.fillStyle = '#d99a52'; ctx.fill();
     ctx.lineWidth = 2.5; ctx.strokeStyle = ui.INK; ui.rr(ctx, px - 7, py0, 14, py1 - py0, 7); ctx.stroke();
     ui.text(ctx, Math.min(LEN, this.dist).toFixed(0) + 'm', px - 4, py1 + 18, 15, '#fff', 'right');
-    if (!LR.input.hasGyro && this.time < 3) ui.hint(ctx, 'No gyro: drag left/right or use ← →', W / 2, H - 40);
+    if (!LR.input.hasGyro && this.time < 3) ui.hint(ctx, 'No gyro: drag left/right or use ← →', W / 2, H - 120);   // above the LEAN gauge
   };
 
   // sky, ground, plank and bike. `main` = the real image (the double-vision ghost skips the stars)
