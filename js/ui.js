@@ -177,16 +177,28 @@
     ctx.lineTo(x + r, y + 8); ctx.lineTo(x - r, y + 8); ctx.closePath();
     ctx.fillStyle = 'rgba(255,248,231,0.92)'; ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.restore();
+    ui.leanFace(ctx, x, y, r - 8, tilt, danger, 22);
+    ui.tiltSpot(x, y - r / 2, r + 4);
+    const z = ui.zeroed();
+    ui.plain(ctx, z ? 'ZEROED!' : label, x, y + 20, 12, z ? '#2f8f47' : INK, 'center', 800);
+  };
+  // the inside of a LEAN gauge: the red zones past `danger` degrees and a little bike from behind leaning with the phone
+  ui.leanFace = function (ctx, x, y, r, tilt, danger, size) {
+    ctx.save();
     const d = U.deg(danger);
-    ctx.lineWidth = 7; ctx.strokeStyle = '#ff5a3c';
-    ctx.beginPath(); ctx.arc(x, y, r - 8, -Math.PI / 2 - Math.PI / 2, -Math.PI / 2 - d); ctx.stroke();
-    ctx.beginPath(); ctx.arc(x, y, r - 8, -Math.PI / 2 + d, 0); ctx.stroke();
+    ctx.lineWidth = Math.max(4, r * 0.18); ctx.strokeStyle = '#ff5a3c';
+    ctx.beginPath(); ctx.arc(x, y, r, -Math.PI, -Math.PI / 2 - d); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2 + d, 0); ctx.stroke();
     ctx.translate(x, y + 4);
     ctx.rotate(U.deg(U.clamp(tilt, -88, 88)));
-    LR.bike.rear(ctx, 0, 0, 0, 22, { mini: true });
+    LR.bike.rear(ctx, 0, 0, 0, size, { mini: true });
     ctx.restore();
-    ui.plain(ctx, label, x, y + 20, 12, INK, 'center', 800);
   };
+  // tap a LEAN gauge to zero the tilt where the phone is held now (owner's request): each gauge marks its spot as it draws,
+  // and js/input.js checks a tap against the spot drawn this frame
+  ui.tiltSpot = (x, y, r) => { ui.tiltHit = { x, y, r, t: LR.time }; };
+  ui.zeroed = () => LR.time - (ui.tiltZeroT || -9) < 0.9;
 
   /* ---------- FX: popups, banner, particles ---------- */
   const fx = (LR.fx = { pops: [], parts: [], banner: null });

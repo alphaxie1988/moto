@@ -298,7 +298,7 @@
       <div class="card set-card">
         <h2>Tilt guide</h2>
         <button class="btn small alt" id="bGuide">${LR.settings.tiltGuide === false ? '📐 Tilt guide off' : '📐 Tilt guide on'}</button>
-        <p class="tiny">A LEAN gauge in the courses you steer by tilting, and on the circuit, shows how far you are tilting.</p>
+        <p class="tiny">A LEAN gauge in the courses you steer by tilting, and on the circuit's dash, shows how far you are tilting. Tap it to zero your tilt.</p>
       </div>
       <button class="btn small alt" id="bReset">🗑️ Reset progress</button>
       <button class="btn big" id="bBack">Done</button>

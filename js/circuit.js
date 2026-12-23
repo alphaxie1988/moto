@@ -1566,10 +1566,9 @@
     const sp = ui.topBarSpace;
     if (hint && sp) ui.fitRight(ctx, hint, sp.x0, sp.x1, sp.y);
     // digital dash, bottom centre between BRAKE and THROTTLE (lifted above the ▶ button when it shows)
-    const l = this.bb.x + this.bb.r + 8, rgt = this.track.x - 32, dw = Math.min(230, rgt - l), dh = Math.round(dw * 0.5);
+    const l = this.bb.x + this.bb.r + 8, rgt = this.track.x - 32, dw = Math.round(Math.min(230, rgt - l) * 0.8), dh = Math.round(dw * 0.5);   // 20% smaller than first drawn (owner's request)
     const dy = (this.playBtn ? this.playBtn.y - 10 : H - 22) - dh;
     this.drawDash(ctx, (l + rgt) / 2 - dw / 2, dy, dw, dh);
-    ui.tiltMeter(ctx, (l + rgt) / 2, dy - 34, LR.input.tilt);   // how far the phone is tilted, just above the dash (Settings → Tilt guide)
   };
 
   // dash in the game's cartoon style (owner's request): yellow bezel with bulb shift lights and blinking turn arrows,
@@ -1583,6 +1582,19 @@
     const inGear = gear === 'N' || gear === 'R' ? 0 : gear === 4 ? 0.55 : (kmh - (gear - 1) * span) / span;
     const rpm = U.clamp(gear === 'N' || gear === 'R' ? 0.12 + s.c * 0.5 : 0.2 + inGear * 0.62 + s.c * 0.15, 0, 1);
     ctx.save();
+    // LEAN hood on top of the dash (owner's request: the LEAN gauge built into the dash; Settings → Tilt guide hides it, tap it to zero the tilt)
+    if (LR.settings.tiltGuide !== false) {
+      const hx = x + w / 2, hy = y + 6 * k, hr = 54 * k;
+      ctx.beginPath(); ctx.arc(hx, hy + 5, hr, Math.PI, 0); ctx.fillStyle = INK; ctx.fill();
+      ctx.beginPath(); ctx.arc(hx, hy, hr, Math.PI, 0); ctx.closePath(); ctx.fillStyle = '#ffd84d'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+      ctx.beginPath(); ctx.arc(hx, hy, hr - 6 * k, Math.PI, 0); ctx.closePath(); ctx.fillStyle = '#fff8e7'; ctx.fill(); ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.save(); ctx.beginPath(); ctx.arc(hx, hy, hr - 7 * k, Math.PI, 0); ctx.closePath(); ctx.clip();
+      ui.leanFace(ctx, hx, hy, hr - 13 * k, LR.input.tilt, 46, 25 * k);
+      ctx.restore();
+      const z = ui.zeroed();
+      ui.text(ctx, z ? 'ZEROED!' : 'LEAN', hx, hy - hr - 9, 12, z ? '#3fbf5f' : '#fff');
+      ui.tiltSpot(hx, hy - hr / 2, hr + 4);
+    }
     // bezel, with a button-style drop shadow
     ui.rr(ctx, x, y + 5, w, h, 22 * k); ctx.fillStyle = INK; ctx.fill();
     ui.rr(ctx, x, y, w, h, 22 * k); ctx.fillStyle = '#ffd84d'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();

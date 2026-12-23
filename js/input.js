@@ -78,6 +78,12 @@
       e.preventDefault();
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       const { x, y } = local(e);
+      // a tap on the LEAN gauge zeroes the tilt (owner's request); it is not passed on, so it is not a drag or a button press
+      const g = LR.ui && LR.ui.tiltHit;
+      if (g && LR.time - g.t < 0.25 && Math.hypot(x - g.x, y - g.y) < g.r) {
+        I.calibrate(); LR.ui.tiltZeroT = LR.time; if (LR.audio) LR.audio.tick(); if (LR.vibrate) LR.vibrate(20);
+        return;
+      }
       const p = { id: e.pointerId, x, y, sx: x, sy: y, t0: LR.time };
       I.pointers.set(e.pointerId, p);
       if (LR.scene && LR.scene.pointer) LR.scene.pointer('down', p);
