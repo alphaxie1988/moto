@@ -231,7 +231,7 @@
 
   app.menu = function (opts = {}) {
     LR.setScene(null); quitBtn(false); LR.setNight();   // 7 pm to 7 am on the player's clock is a night ride
-    const b = best(), lastLic = LR.store.get('lastLicence_' + LR.level, null), fresh = LR.progress.newStickers();
+    const b = best(), lastLic = LR.store.get('bestLicence_' + LR.level, null) || LR.store.get('lastLicence_' + LR.level, null), fresh = LR.progress.newStickers();
     const gyro = LR.input.hasGyro ? '📱 Gyro ready' : LR.input.permission === 'denied' ? '⚠️ Gyro blocked: drag to tilt' : '🖱️ No gyro: drag or ← → keys';
     show(`<div class="screen menu-screen">
       <div class="pill gyro-pill">${gyro}</div>
@@ -248,7 +248,7 @@
       </div>
       <button class="btn big map-btn" id="bFree">🛵 Self Practice<small class="btn-sub">Ride past a course marker to play it</small></button>
       <button class="btn big green" id="bTest">🏁 TP Test<small class="btn-sub">(Full Circuit)</small></button>
-      ${lastLic ? `<p class="tiny">Last ${LR.lvl().name} test: <b>${lastLic.pass ? 'PASSED' : 'FAILED'}</b> · ${lastLic.demerits} demerit pts</p>` : ''}
+      ${lastLic ? `<p class="tiny">Best ${LR.lvl().name} test: <b>${lastLic.pass ? 'PASSED' : 'FAILED'}</b> · ${lastLic.demerits} demerit pts</p>` : ''}
     </div>`);
     $('#bTest').onclick = () => { LR.audio.init(); app.mapStart('test'); };
     $('#bFree').onclick = () => { LR.audio.init(); app.mapStart('free'); };
@@ -460,6 +460,12 @@
     const fails = rows.filter((x) => x.r && x.r.fail);
     const stars = rows.reduce((s, x) => s + (x.r ? x.r.stars : 0), 0);
     const pass = !fails.length && dem <= 18;
+    // the menu shows the class's best TP Test (owner's request; it showed the last one): a pass beats a fail, then fewer
+    // demerit points, then more stars. Before there was a best, the last result stands in for it.
+    { const now = { pass, demerits: dem, stars }, key = 'bestLicence_' + LR.level;
+      const old = LR.store.get(key, null) || LR.store.get('lastLicence_' + LR.level, null);
+      const better = !old || (now.pass !== !!old.pass ? now.pass : now.demerits !== old.demerits ? now.demerits < old.demerits : now.stars > (old.stars || 0));
+      LR.store.set(key, better ? now : old); }
     LR.store.set('lastLicence_' + LR.level, { pass, demerits: dem, stars });
     const lv = LR.lvl();
     const nxt = LR.progress.next(LR.level), wasOpen = nxt && LR.progress.unlocked(nxt), wasAll = LR.progress.licenceEarned();

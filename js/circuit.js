@@ -138,7 +138,7 @@
     handling: [1100, 545, 'BIKE HANDLING'],   // road below Figure 8, above the grass patch
     slope: [673, 520, 'SLOPE'],               // the right-hand (motorcycle) ramps; the left pair is for cars
     figure8: [1110, 441, 'FIGURE 8'],         // the entrance, on the road above the rings
-    crank: [1180, 543, 'CRANK COURSE'],       // the entrance, bottom-left of the crank block
+    crank: [1170, 543, 'CRANK COURSE'],       // the entrance, bottom-left of the crank block; 1 m further west than first placed (owner's request)
     plank: [300, 670, 'NARROW PLANK'],        // outer lane of the left road; 3 m further south than first placed (owner's request)
     slalom: [300, 530, 'PYLON SLALOM'],      // 3 m past the plank's exit, so its straight line of cones fits before the curve (owner's request)
     ebrake: [685, 129, 'EMERGENCY BRAKE'],    // outer lane of the top road, 30 m west of its first spot (owner's request)
@@ -152,9 +152,9 @@
     slope: [668, 672, 90],           // 6pm: at the bottom of the ramp, heading down it
     figure8: [1137, 548, 0],         // out of the exit lane below the right ring, facing east
     crank: [1210, 441, 180],         // 1pm: the road above the Crank block, heading west; 4 m west of its first spot (owner's requests)
-    plank: [300, 560, -90],          // 12pm, 11 m ahead: the end of the plank (owner's request)
+    plank: [300, 555, -90],          // 12pm, 11.5 m ahead: the end of the plank (owner's requests)
     slalom: [305, 365, -88],         // 12pm, 16.5 m ahead, just past the last cone: the slalom is a straight course (owner's request)
-    ebrake: [1165, 129, 0],          // 3pm, 48 m east along the outer lane, heading east (owner's requests: 3 m west, then 1 m back east)
+    ebrake: [1175, 129, 0],          // 3pm, 49 m east along the outer lane, heading east (owner's requests: 3 m west, then 1 m and 1 m back east)
     bumpy: [1310, 129, 0],           // 3pm, 10 m east of its marker, heading east (moved 3 m west with the marker; owner's request)
   };
   const START_PX = [975, 590];   // 5 m further north than first placed (owner's request)
