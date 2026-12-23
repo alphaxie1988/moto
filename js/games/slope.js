@@ -4,7 +4,8 @@
 (function () {
   const U = LR.util, ui = LR.ui;
   let THETA, G, STALL_K; // set per licence class in create()
-  const S_A = -14, S_B = 7; // slope start / crest (m along slope, 0 = stop line)
+  const S_A = -14, S_B = 3.5, S_C = S_B + 3, S_D = S_C + 10; // slope start / crest (m along slope, 0 = stop line). The crest is close, so the road levels off soon after moving off (owner's request; it was 7 m).
+  // Then 3 m of flat and a 10 m downhill at the same angle, then flat again (owner's request; looks only, the test is over by then)
 
   LR.games.slope = {
     id: 'slope', num: 1, title: 'Slope Start', icon: '⛰️', controls: 'touch',
@@ -129,6 +130,8 @@
   function P(u) {
     const c = Math.cos(THETA), s = Math.sin(THETA);
     if (u < S_A) return { x: S_A * c + (u - S_A), y: S_A * s };
+    if (u > S_D) return { x: S_B * c + (S_C - S_B) + (S_D - S_C) * c + (u - S_D), y: (S_B - (S_D - S_C)) * s };
+    if (u > S_C) return { x: S_B * c + (S_C - S_B) + (u - S_C) * c, y: (S_B - (u - S_C)) * s };
     if (u > S_B) return { x: S_B * c + (u - S_B), y: S_B * s };
     return { x: u * c, y: u * s };
   }
@@ -152,10 +155,10 @@
     ctx.lineTo(W, H); ctx.fill();
 
     // ground
-    const pts = [-40, S_A, S_B, 40].map(P);
+    const pts = [-40, S_A, S_B, S_C, S_D, 60].map(P);
     ctx.beginPath(); ctx.moveTo(X(pts[0]), Y(pts[0]));
     pts.forEach((p) => ctx.lineTo(X(p), Y(p)));
-    ctx.lineTo(X(pts[3]), H + 10); ctx.lineTo(X(pts[0]), H + 10); ctx.closePath();
+    ctx.lineTo(X(pts[pts.length - 1]), H + 10); ctx.lineTo(X(pts[0]), H + 10); ctx.closePath();
     ctx.fillStyle = ui.atNight('#7cc95d', '#467a4a'); ctx.fill();
     // road band
     ctx.save();
