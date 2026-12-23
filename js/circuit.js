@@ -8,12 +8,13 @@
                    tap a marker or a road there to jump to it. ?mapview opens this straight from the URL, for testing.
           'test' = ride the class's course order from START; each marker starts its course automatically;
                    back at START the Licence Test Result shows, with an extra "Circuit riding" row.
-   The traffic light is for show: a red light is ignored in every mode (owner's request). Grass = +2 and back onto the road. */
+   Riding into the yellow box on a red light costs 20 demerit points in the TP Test (a notice only in Self Practice). Grass = +2 and back onto the road. */
 (function () {
   const U = LR.util, ui = LR.ui;
   const MAP = LR.circuitMap, M = MAP.M;                      // metres per map pixel
   const MW = MAP.w, MH = MAP.h;
   const CRASH_KMH = 25;   // hitting the grass faster than this is a crash: black-and-white WASTED screen, then back to the menu (owner's request)
+  const NOTE = 2.5;   // seconds a circuit notice (RED LIGHT!, ON THE GRASS! ...) stays up before it fades away
   const VMAX = 10,   // fallback top speed (m/s) if a class has no circuit.vmax
     ACC = 3.2, BRAKE = 7.5, DRAG = 0.7, RMIN = 2.6, MAX_YAW = 1.5;
   const THROTTLE_RETURN = 0.7;                                 // released throttle eases back to zero: fraction of full per second
@@ -138,10 +139,10 @@
     slope: [673, 520, 'SLOPE'],               // the right-hand (motorcycle) ramps; the left pair is for cars
     figure8: [1110, 441, 'FIGURE 8'],         // the entrance, on the road above the rings
     crank: [1180, 543, 'CRANK COURSE'],       // the entrance, bottom-left of the crank block
-    plank: [300, 640, 'NARROW PLANK'],        // outer lane of the left road
-    slalom: [300, 470, 'PYLON SLALOM'],
+    plank: [300, 670, 'NARROW PLANK'],        // outer lane of the left road; 3 m further south than first placed (owner's request)
+    slalom: [300, 530, 'PYLON SLALOM'],      // 3 m past the plank's exit, so its straight line of cones fits before the curve (owner's request)
     ebrake: [685, 129, 'EMERGENCY BRAKE'],    // outer lane of the top road, 30 m west of its first spot (owner's request)
-    bumpy: [1240, 129, 'BUMPY ROAD'],
+    bumpy: [1210, 129, 'BUMPY ROAD'],          // 3 m further west than first placed (owner's request)
   };
   // where the rider comes out after finishing each course (map px, heading: 0 east, 90 south; owner's placements).
   // the way the rider goes through each course on the map (degrees: 0 east, 90 south), for testerRel
@@ -150,11 +151,11 @@
     handling: [1100, 545, 180],      // Bike Handling ends where it started, facing west (owner's request)
     slope: [668, 672, 90],           // 6pm: at the bottom of the ramp, heading down it
     figure8: [1137, 548, 0],         // out of the exit lane below the right ring, facing east
-    crank: [1220, 441, 180],         // 1pm: the road above the Crank block, heading west; 3 m west of its first spot (owner's request)
-    plank: [300, 540, -90],          // 12pm, 10 m ahead
-    slalom: [348, 270, -53],         // 12pm, 20 m ahead: middle of the outer lane, facing along the curve
-    ebrake: [1185, 129, 0],          // 3pm, 50 m east along the outer lane, heading east
-    bumpy: [1340, 129, 0],           // 3pm, 10 m east, heading east
+    crank: [1210, 441, 180],         // 1pm: the road above the Crank block, heading west; 4 m west of its first spot (owner's requests)
+    plank: [300, 560, -90],          // 12pm, 11 m ahead: the end of the plank (owner's request)
+    slalom: [305, 365, -88],         // 12pm, 16.5 m ahead, just past the last cone: the slalom is a straight course (owner's request)
+    ebrake: [1155, 129, 0],          // 3pm, 47 m east along the outer lane, heading east (3 m west of its first spot; owner's request)
+    bumpy: [1310, 129, 0],           // 3pm, 10 m east of its marker, heading east (moved 3 m west with the marker; owner's request)
   };
   const START_PX = [975, 590];   // 5 m further north than first placed (owner's request)
   let STATIONS = null, START = null, EXITS = null;
@@ -364,12 +365,24 @@
     const a = LAP.P[lo], b = LAP.P[hi], t = (d - LAP.acc[lo]) / Math.max(1e-6, LAP.acc[hi] - LAP.acc[lo]);
     return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, h: Math.atan2(b[1] - a[1], b[0] - a[0]) };
   }
+  // where the lap runs into the yellow box (metres along the lap) and which light controls it, so the learners stop for red
+  const LAP_BOX = (() => {
+    const out = [];
+    for (let d = 0, was = inBoxAt(lapAt(-0.5).x, lapAt(-0.5).y); d < LAP.len; d += 0.5) {
+      const p = lapAt(d), now = inBoxAt(p.x, p.y);
+      if (now && !was) out.push({ d, axis: Math.abs(Math.cos(p.h)) > Math.abs(Math.sin(p.h)) ? 'ew' : 'ns' });
+      was = now;
+    }
+    return out;
+  })();
   const QUEUE = [[1027, 612], [1027, 626], [1027, 640], [1027, 654]];   // map px: learners waiting on the grass patch, behind the instructor
   const QUEUE_COLS = [['#ffd84d', '#e8473f'], ['#5ad1e6', '#2f6fe0'], ['#ff8fb1', '#6b4fd8'], ['#ffffff', '#3fbf5f']];   // helmet, jacket
   KEEP.push(...QUEUE);
   const CAR_COLS = ['#f4f1e8', '#ffd84d', '#ffb3c7', '#a9d8ff', '#c9f0c0', '#d9d2ff'], CAR_STRIPES = ['#19b3a6', '#e8473f', '#2f6fe0', '#ff9f1a'];
   const NPC_HELMETS = ['#ffd84d', '#ff8fb1', '#5ad1e6', '#b7f06a', '#ff9f3c', '#c9a6ff'];
   const TOWERS = [[330, 300], [600, 250], [960, 290], [1400, 250], [420, 600], [800, 600], [1060, 650], [1400, 560], [1250, 850]];   // map px: about where the floodlight towers go (each is moved to the nearest grass)
+  const DOUBLE_X = [1320, 1390], DOUBLE_Y = [139.5, 142.5];   // map px: the double white line on from the end of the bold dashed line (x 1320, y 141), Bumpy Road's way out
+  const PARK_PX = [929, 672];   // map px: the first of the parked motorcycles (the row runs east, 0.8 m apart)
   const START_TESTER = [790, 670];   // map px: the solid car park block south-west of START
   const LEAF_COLS = ['#7ab648', '#a8c64a', '#e0b23a', '#d9822b', '#9c6b3a'];
 
@@ -437,6 +450,11 @@
       if (onRoad(x, y) && onRoad(x + 1.2, y) && onRoad(x - 1.2, y) && onRoad(x, y + 0.9) && onRoad(x, y - 0.9) && !this.puddles.some((q) => U.dist(q.x, q.y, x, y) < 6))
         this.puddles.push({ x, y, rx: U.rand(0.8, 1.4), ry: U.rand(0.45, 0.8), rot: U.rand(0, 3), ph: U.rand(0, 7), hit: -9 });
     }
+    // ten motorcycles parked on the START pad at 5 o'clock from the START box (owner's request): a row along the pad's bottom edge,
+    // noses to the grass strip, a mix of the three bikes. Looks only.
+    const models = Object.keys(LR.bike.MODELS);
+    this.parked = [];
+    for (let i = 0; i < 10; i++) this.parked.push({ x: m(PARK_PX[0] + i * 8), y: m(PARK_PX[1]), h: Math.PI / 2 + U.rand(-0.1, 0.1), model: models[(i * 7 + 3) % models.length] });
     this.birds = this.birds.filter((b) => !KEEP.some(([kx, ky]) => U.dist(b.x / M, b.y / M, kx, ky) < 15));
   };
   const turnTo = (cur, want, k) => cur + ((((want - cur) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) * k;
@@ -452,6 +470,16 @@
         if (o === n) continue;
         const gap = (((o.d - n.d) % LAP.len) + LAP.len) % LAP.len - o.half - n.half;
         if (gap < 9) want = Math.min(want, gap < 4 ? 0 : o.v * 0.9);
+      }
+      // the traffic light: stop at the stop line (just short of the yellow box) on red, and on amber if there is room to stop;
+      // a learner already at the line goes on through (owner's request: they used to dash past red lights)
+      for (const b of LAP_BOX) {
+        const ahead = (((b.d - n.d - n.half) % LAP.len) + LAP.len) % LAP.len - 0.6;   // nose to the stop line
+        if (ahead < 0 || ahead > 14) { if (ahead > 14) n.held = false; continue; }
+        const col = lightAt(s.lightT, b.axis);
+        if (col === 'g') n.held = false;
+        else if (col === 'r' || ahead > 2.5) n.held = true;   // once it has decided to stop it waits for green (no creeping up and going on amber)
+        if (n.held) want = Math.min(want, Math.max(0, ahead) * 0.9);
       }
       const dx = s.x - n.x, dy = s.y - n.y, fx = dx * Math.cos(n.h) + dy * Math.sin(n.h), fy = -dx * Math.sin(n.h) + dy * Math.cos(n.h);
       if (fx > -n.half && fx < n.half + 7 && Math.abs(fy) < 2.4) want = 0;                 // the player is just ahead
@@ -589,6 +617,8 @@
     // testers and the queue of learners
     if (this.people) for (const p of this.testers) { const px = X(p.x), py = Y(p.y); if (on(px, py)) person(ctx, px, py, sc, p.face, { top: '#f4f1e8', cap: '#27364f', clip: p.note, t }); }
     if (this.people) for (const p of this.queue) { const px = X(p.x), py = Y(p.y); if (on(px, py)) person(ctx, px, py, sc, p.face, { top: p.col[1], vest: '#ffe03a', helmet: p.col[0] }); }
+    // parked motorcycles: no rider, a little lean on the side stand
+    for (const p of this.parked || []) { const px = X(p.x), py = Y(p.y); if (on(px, py)) LR.bike.withModel(p.model, () => LR.bike.top(ctx, px, py, p.h, sc, { lean: -0.12, steer: -0.35, rider: false })); }
     // traffic
     for (const n of this.npcs) {
       const nx = X(n.x), ny = Y(n.y); if (!on(nx, ny, 120)) continue;
@@ -1020,7 +1050,7 @@
     // TP Test: having to reverse and push the bike costs 20 demerit points, once per test; free inside the START area (owner's requests)
     if (s.mode === 'test' && s.v < -0.05 && !s.pushed && !inStartArea(s.x, s.y)) {
       s.pushed = true; s.dem += 20;
-      LR.audio.bad(); LR.vibrate([80, 40, 80]); LR.fx.show('PUSHED BACK!', '#ff5a3c', '+20 demerit points');
+      LR.audio.bad(); LR.vibrate([80, 40, 80]); LR.fx.show('PUSHED BACK!', '#ff5a3c', '+20 demerit points', NOTE);
     }
     const lean = U.clamp(I.tilt / 32, -1, 1);
     this.lean = lean;
@@ -1041,7 +1071,7 @@
       if (!this.coneT || s.time - this.coneT > 2) {
         s.grass++; if (s.mode === 'test') s.dem += 2;
         LR.audio.bonk(); LR.vibrate(60);
-        LR.fx.show(cone ? 'CONES!' : 'BARRIER!', '#ff9f3c', s.mode === 'test' ? '+2 demerit points · push back ◀' : 'Push back ◀');
+        LR.fx.show(cone ? 'CONES!' : 'BARRIER!', '#ff9f3c', s.mode === 'test' ? '+2 demerit points · push back ◀' : 'Push back ◀', NOTE);
       }
       this.coneT = s.time;
     }
@@ -1049,7 +1079,7 @@
     else if ((hitNpc = this.life.blocks(s.x, s.y, x0, y0))) {
       const what = hitNpc === 'car' ? "a learner's car" : 'another rider';
       s.x = x0; s.y = y0; s.v = 0; s.c = 0;
-      if (s.tut) { if (!this.coneT || s.time - this.coneT > 2) { this.coneT = s.time; LR.audio.bonk(); LR.fx.show('CAREFUL!', '#ff7a1a', 'Keep clear of other learners'); } }   // lessons: no crash yet
+      if (s.tut) { if (!this.coneT || s.time - this.coneT > 2) { this.coneT = s.time; LR.audio.bonk(); LR.fx.show('CAREFUL!', '#ff7a1a', 'Keep clear of other learners', NOTE); } }   // lessons: no crash yet
       else {
       this.crash = { t: 0, spin: (Math.random() < 0.5 ? -1 : 1) * 5, title: 'CRASHED',
         sub: `You hit ${what}`, warn: `You crashed into ${what}! Keep your distance from other learners.` };
@@ -1075,7 +1105,7 @@
       if (!this.grassT || s.time - this.grassT > 2) {
         s.grass++; if (s.mode === 'test') s.dem += 2;
         LR.audio.bonk(); LR.vibrate(60);
-        LR.fx.show('ON THE GRASS!', '#ff9f3c', s.mode === 'test' ? '+2 demerit points · push back ◀' : 'Push back ◀');
+        LR.fx.show('ON THE GRASS!', '#ff9f3c', s.mode === 'test' ? '+2 demerit points · push back ◀' : 'Push back ◀', NOTE);
       }
       this.grassT = s.time;
     } else {
@@ -1092,7 +1122,7 @@
       if (lightAt(s.lightT, axis) === 'r') {
         const test = s.mode === 'test';
         if (test) s.dem += 20;
-        LR.audio.bad(); LR.vibrate([80, 40, 80]); LR.fx.show('RED LIGHT!', '#ff5a3c', test ? '+20 demerit points' : 'Stop and wait for green');
+        LR.audio.bad(); LR.vibrate([80, 40, 80]); LR.fx.show('RED LIGHT!', '#ff5a3c', test ? '+20 demerit points' : 'Stop and wait for green', NOTE);
       }
     }
     if (s.finished) return;
@@ -1215,6 +1245,21 @@
       ui.rr(ctx, px - tw / 2, ly, tw, 15, 5); ctx.fillStyle = 'rgba(30,42,58,0.9)'; ctx.fill();
       ui.plain(ctx, st.label, px, ly + 8, 10, '#fff', 'center', 800);
     }
+    for (const id of ends()) {   // each course's end (owner's request): a dot on the exit and a dark tag with a chequered flag, END and the course number
+      const e = EXITS[id], px = X(e.x), py = Y(e.y), label = 'END ' + LR.num(id);
+      ctx.beginPath(); ctx.arc(px, py, 4, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = ui.INK; ctx.stroke();
+      ctx.font = `800 10px ${ui.FONT}`;
+      const tw = ctx.measureText(label).width + 26;
+      const hit = (lx, ly) => placed.some((b) => lx < b.x + b.w && lx + tw > b.x && ly < b.y + 15 && ly + 15 > b.y);
+      // first of: above, below, right, left of the dot that doesn't cover another label
+      const spots = [[px - tw / 2, py - 22], [px - tw / 2, py + 7], [px + 8, py - 7.5], [px - 8 - tw, py - 7.5]];
+      const [lx, ly] = spots.find(([x, y]) => !hit(x, y)) || spots[0];
+      placed.push({ x: lx, y: ly, w: tw });
+      ui.rr(ctx, lx, ly, tw, 15, 5); ctx.fillStyle = 'rgba(30,42,58,0.9)'; ctx.fill();
+      for (let a = 0; a < 3; a++) for (let b = 0; b < 2; b++) { ctx.fillStyle = (a + b) % 2 ? '#1e2229' : '#fff'; ctx.fillRect(lx + 5 + a * 4, ly + 3.5 + b * 4, 4, 4); }
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.strokeRect(lx + 5, ly + 3.5, 12, 8);
+      ui.plain(ctx, label, lx + 20 + (tw - 24) / 2, ly + 8, 10, '#fff', 'center', 800);
+    }
     ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.strokeRect(X(START.x) - 5, Y(START.y) - 5, 10, 10);
     ui.plain(ctx, 'START', X(START.x), Y(START.y) + 14, 10, '#fff', 'center', 800);
     ctx.beginPath(); ctx.arc(X(s.x), Y(s.y), 6, 0, 7); ctx.fillStyle = '#ff3b30'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
@@ -1275,6 +1320,76 @@
   }
 
   // the map, in map px (MAP.M metres each); lw1 = one screen px in map units
+  // the courses' own kit on the map, looks only (owner's request): the Narrow Plank, the E-brake's cones and stop zone, Bumpy Road's humps, and the Pylon Slalom's cones in a
+  // straight line up the middle of the outer lane, from its marker to its exit. Map px, like the rest of drawWorld.
+  let PROPS = null;
+  function props() {
+    if (PROPS) return PROPS;
+    PROPS = { plank: null, cones: [], bumps: [], lines: [] };
+    // each start line sits just past the front of its marker circle (the circle would hide it), and the course's kit follows it
+    const LEAD = NEAR * 0.75 + 0.3;
+    const along = (a, b, d) => { const L = U.dist(a.x, a.y, b.x, b.y); return { x: a.x + ((b.x - a.x) * d) / L, y: a.y + ((b.y - a.y) * d) / L, h: Math.atan2(b.y - a.y, b.x - a.x) }; };
+    const px = (p) => [p.x / M, p.y / M, p.h];
+    const pl = STATIONS.plank, pe = EXITS.plank;   // the plank runs from its start line to its exit (shorter than the game's 15 m, so the slalom fits on the straight)
+    if (pl && pe) { const s0 = along(pl, pe, LEAD); PROPS.lines.push(px(s0)); PROPS.plank = { x: pl.x / M, y0: s0.y / M - 3 * K, y1: pe.y / M }; }
+    const a = STATIONS.slalom, e = EXITS.slalom;
+    if (a && e) {   // a straight course: start line, 7 cones evenly along the lane, end line at the exit
+      const s0 = along(a, e, LEAD), L = U.dist(s0.x, s0.y, e.x, e.y);
+      PROPS.lines.push(px(s0), [e.x / M, e.y / M, s0.h]);
+      for (let c = 1; c <= 7; c++) PROPS.cones.push(px(along(s0, e, (L * c) / 8)));
+    }
+    const eb = STATIONS.ebrake;
+    if (eb) PROPS.lines.push([eb.x / M + LEAD / M, eb.y / M, 0]);   // the E-brake runs east
+    const ba = STATIONS.bumpy, be = EXITS.bumpy;
+    if (ba && be) {   // Bumpy Road's 7 humps between its start line and its exit, across the lane
+      const s0 = along(ba, be, LEAD), L = U.dist(s0.x, s0.y, be.x, be.y);
+      PROPS.lines.push(px(s0));
+      for (let c = 1; c <= 7; c++) PROPS.bumps.push(px(along(s0, be, (L * c) / 8)));
+    }
+    return PROPS;
+  }
+  // this class's courses that end somewhere other than where they start (not Bike Handling): tagged END on the whole map (owner's request)
+  const ends = () => LR.order.filter((id) => EXITS[id] && STATIONS[id] && U.dist(EXITS[id].x, EXITS[id].y, STATIONS[id].x, STATIONS[id].y) > 3);
+  function drawProps(ctx) {
+    const pr = props();
+    // a double dashed white line along the road (horizontal, owner's request) where Bumpy Road's lane, the top road's outer lane, carries on
+    // past the end of the bold dashed line towards the main road
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    for (const gy of DOUBLE_Y) for (let x = DOUBLE_X[0]; x < DOUBLE_X[1]; x += 10 * K) ctx.fillRect(x, gy - 0.9 * K, Math.min(6 * K, DOUBLE_X[1] - x), 1.8 * K);   // dashed: 0.6 m paint, 0.4 m gap
+    // white lines across the lane (owner's request): where the Plank, the E-brake and Bumpy Road start, and before and after the Pylon Slalom
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    for (const [x, y, h] of pr.lines) { ctx.save(); ctx.translate(x, y); ctx.rotate(h); ctx.fillRect(-1.5 * K, -11 * K, 3 * K, 22 * K); ctx.restore(); }
+    if (pr.plank) {   // every class sees the same markings (owner's request), whether or not it has the course
+      const { x, y0, y1 } = pr.plank, w = 4 * K;
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x - w / 2 + 1.2 * K, y1 + 1.2 * K, w, y0 - y1);   // its shadow: it stands a little off the road
+      ctx.fillStyle = '#d9a35c'; ctx.fillRect(x - w / 2, y1, w, y0 - y1);
+      ctx.strokeStyle = COL.ink; ctx.lineWidth = 0.8 * K; ctx.strokeRect(x - w / 2, y1, w, y0 - y1);
+      ctx.strokeStyle = 'rgba(120,70,30,0.45)'; ctx.lineWidth = 0.5 * K; ctx.beginPath();   // board joints
+      for (let y = y1 + 30 * K; y < y0 - 1; y += 30 * K) { ctx.moveTo(x - w / 2, y); ctx.lineTo(x + w / 2, y); }
+      ctx.stroke();
+    }
+    for (const [x, y] of pr.cones) ui.cone(ctx, x, y, 3.96 * K);
+    const eb = STATIONS.ebrake;
+    if (eb) {   // E-brake: the brake cones 31 m on, then the stop zone between the yellow and red lines, across the lane.
+      // The map's markings are the same for every class (owner's request): Class 2A's distances.
+      const p = LR.levels['2A'].p.ebrake, x0 = eb.x / M + 310 * K, y = eb.y / M, half = 11 * K;   // cones and stop zone 5 m further east than first drawn (owner's request)
+      const xy = x0 + p.yellow * 10 * K, xr = x0 + p.red * 10 * K;
+      ctx.fillStyle = 'rgba(255,216,77,0.3)'; ctx.fillRect(xy, y - half, xr - xy, half * 2);   // the stop zone
+      ctx.fillStyle = '#ffd400'; ctx.fillRect(xy - 1.5 * K, y - half, 3 * K, half * 2);
+      ctx.fillStyle = '#ff2d3d'; ctx.fillRect(xr - 1.5 * K, y - half, 3 * K, half * 2);
+      for (const sd of [-1, 1]) ui.cone(ctx, x0, y + sd * (half - 1 * K), 3.96 * K);   // a cone at each side of the lane where the rider brakes
+    }
+    for (const [x, y, h] of pr.bumps) {   // a raised hump seen from above: shadow, grey mound, yellow paint on its crest (as in the course)
+      ctx.save(); ctx.translate(x, y); ctx.rotate(h);
+      const l = 7 * K, w = 22 * K;   // 0.7 m along the road, 2.2 m across the lane
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ui.rr(ctx, -l / 2 + 1.2 * K, -w / 2 + 0.6 * K, l, w, 3 * K); ctx.fill();
+      ctx.fillStyle = '#8a909b'; ui.rr(ctx, -l / 2, -w / 2, l, w, 3 * K); ctx.fill();
+      ctx.strokeStyle = COL.ink; ctx.lineWidth = 0.6 * K; ctx.stroke();
+      ctx.fillStyle = '#ffd400'; ctx.fillRect(-1 * K, -w / 2 + 2 * K, 2 * K, w - 4 * K);
+      ctx.restore();
+    }
+  }
+
   function drawWorld(ctx, s, lw1) {
     paintGround(ctx, false, lw1);
     for (const [x, y, w, h] of MAP.ramps) chevrons(ctx, x, y, w, h, Math.max(1.2 * K, lw1));
@@ -1332,6 +1447,7 @@
         ui.cone(ctx, x, y, 3.96 * K);   // the courses' cone, 10% bigger than before (owner's request)
       }
     }
+    drawProps(ctx);
     // floor arrows
     for (const [x, y, hd, type] of MAP.arrows) {
       ctx.save(); ctx.translate(x, y); ctx.rotate((hd * Math.PI) / 180); ctx.scale(ARROW * K, ARROW * K);

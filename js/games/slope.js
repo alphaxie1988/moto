@@ -144,7 +144,14 @@
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, '#7fd3ff'); g.addColorStop(1, '#e4f7ff');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#fff6b0'; ctx.beginPath(); ctx.arc(W * 0.82, H * 0.2, 34, 0, Math.PI * 2); ctx.fill();
+    if (LR.weather.night) {   // night: a crescent moon instead of the sun (looks only)
+      const mx = W * 0.82, my = H * 0.2;
+      ctx.save(); ctx.beginPath(); ctx.arc(mx, my, 30, 0, Math.PI * 2); ctx.clip();
+      ctx.beginPath(); ctx.rect(mx - 40, my - 40, 80, 80); ctx.arc(mx + 14, my - 10, 26, 0, Math.PI * 2);
+      ctx.fillStyle = '#fffbe0'; ctx.fill('evenodd'); ctx.restore();
+    } else if (!LR.weather.rain) {   // no sun on a wet day either
+      ctx.fillStyle = '#fff6b0'; ctx.beginPath(); ctx.arc(W * 0.82, H * 0.2, 34, 0, Math.PI * 2); ctx.fill();
+    }
     // far hills (parallax)
     ctx.fillStyle = '#a9e39a';
     ctx.beginPath(); ctx.moveTo(0, H);

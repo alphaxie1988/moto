@@ -195,8 +195,9 @@
     fx.pops.push({ text, x, y, color, size, t: 0, life: 1.1 });
   };
 
-  fx.show = function (text, color = '#ffd84d', sub = '') {
-    fx.banner = { text, color, sub, t: 0 };
+  // life (s) is optional: a notice with one fades out and goes away; without one it stays (course results).
+  fx.show = function (text, color = '#ffd84d', sub = '', life = 0) {
+    fx.banner = { text, color, sub, t: 0, life };
   };
 
   fx.burst = function (x, y, colors = ['#ffd84d', '#ff5a3c', '#3fbf5f', '#5ab0ff'], n = 18, speed = 220) {
@@ -215,7 +216,7 @@
     fx.pops = fx.pops.filter((p) => p.t < p.life);
     for (const p of fx.parts) { p.t += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
     fx.parts = fx.parts.filter((p) => p.t < p.life);
-    if (fx.banner) fx.banner.t += dt;
+    if (fx.banner) { fx.banner.t += dt; if (fx.banner.life && fx.banner.t >= fx.banner.life) fx.banner = null; }
   };
 
   fx.draw = function (ctx) {
@@ -240,6 +241,7 @@
       const k = Math.min(1, b.t / 0.35);
       const s = k < 1 ? 0.3 + Math.sin(k * Math.PI * 0.75) * 1.0 : 1;
       ctx.save();
+      if (b.life) ctx.globalAlpha = Math.max(0, Math.min(1, (b.life - b.t) / 0.4));   // fade over the last 0.4 s
       ctx.translate(LR.W / 2, LR.H * 0.4);
       ctx.rotate(-0.06);
       ctx.scale(s, s);
