@@ -141,19 +141,12 @@
     const X = (p) => ax + (p.x - cam.x) * sc, Y = (p) => ay - (p.y - cam.y) * sc;
 
     // sky
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#7fd3ff'); g.addColorStop(1, '#e4f7ff');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    if (LR.weather.night) {   // night: a crescent moon instead of the sun (looks only)
-      const mx = W * 0.82, my = H * 0.2;
-      ctx.save(); ctx.beginPath(); ctx.arc(mx, my, 30, 0, Math.PI * 2); ctx.clip();
-      ctx.beginPath(); ctx.rect(mx - 40, my - 40, 80, 80); ctx.arc(mx + 14, my - 10, 26, 0, Math.PI * 2);
-      ctx.fillStyle = '#fffbe0'; ctx.fill('evenodd'); ctx.restore();
-    } else if (!LR.weather.rain) {   // no sun on a wet day either
+    if (ui.sky(ctx, 0, 0, W, H, '#7fd3ff', '#e4f7ff', W * 0.82, H * 0.2)) { /* night: stars and the moon instead of the sun */ }
+    else if (!LR.weather.rain) {   // no sun on a wet day either
       ctx.fillStyle = '#fff6b0'; ctx.beginPath(); ctx.arc(W * 0.82, H * 0.2, 34, 0, Math.PI * 2); ctx.fill();
     }
     // far hills (parallax)
-    ctx.fillStyle = '#a9e39a';
+    ctx.fillStyle = ui.atNight('#a9e39a', '#3f6a55');
     ctx.beginPath(); ctx.moveTo(0, H);
     for (let x = 0; x <= W; x += 20) ctx.lineTo(x, H * 0.5 - 40 * Math.sin(x / 90 + camU * 0.05));
     ctx.lineTo(W, H); ctx.fill();
@@ -163,7 +156,7 @@
     ctx.beginPath(); ctx.moveTo(X(pts[0]), Y(pts[0]));
     pts.forEach((p) => ctx.lineTo(X(p), Y(p)));
     ctx.lineTo(X(pts[3]), H + 10); ctx.lineTo(X(pts[0]), H + 10); ctx.closePath();
-    ctx.fillStyle = '#7cc95d'; ctx.fill();
+    ctx.fillStyle = ui.atNight('#7cc95d', '#467a4a'); ctx.fill();
     // road band
     ctx.save();
     ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p))));

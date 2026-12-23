@@ -266,7 +266,7 @@
 
   Handling.prototype.drawRear = function (ctx) {
     const W = LR.W, H = LR.H, s = this.sR;
-    ctx.fillStyle = '#8fd3ff'; ctx.fillRect(0, 0, W, this.gy);
+    ui.sky(ctx, 0, 0, W, this.gy, '#8fd3ff', '#8fd3ff', W * 0.5, LR.safeTop + 100);
     ctx.fillStyle = '#666d79'; ctx.fillRect(0, this.gy, W, H - this.gy);
     ctx.fillStyle = '#7d8592'; ctx.fillRect(0, this.gy, W, 6);
     // path of the grip (dotted arc) + bike + person
@@ -329,7 +329,7 @@
 
   Handling.prototype.drawStand = function (ctx) {
     const W = LR.W, H = LR.H, s = this.sS, up = this.standT >= 0 ? U.clamp(this.standT / 0.45, 0, 1) : 0;
-    ctx.fillStyle = '#8fd3ff'; ctx.fillRect(0, 0, W, this.sy);
+    ui.sky(ctx, 0, 0, W, this.sy, '#8fd3ff', '#8fd3ff', W * 0.5, LR.safeTop + 100);
     ctx.fillStyle = '#666d79'; ctx.fillRect(0, this.sy, W, H - this.sy);
     ctx.fillStyle = '#ff6fb5'; ctx.fillRect(this.sx - 1.2 * s, this.sy, 2.4 * s, 5);
     const rock = this.rock > 0 ? Math.sin((0.9 - this.rock) * 14) * 0.03 * this.rock * (this.rockDir || 1) : 0;

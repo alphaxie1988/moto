@@ -134,10 +134,8 @@
   Plank.prototype.drawScene = function (ctx, main) {
     const W = LR.W, H = LR.H, hz = H * 0.3, nearY = H * 0.86;
     // sky + ground
-    const g = ctx.createLinearGradient(0, 0, 0, hz);
-    g.addColorStop(0, '#7fd3ff'); g.addColorStop(1, '#d9f3ff');
-    ctx.fillStyle = g; ctx.fillRect(-40, -60, W + 80, hz + 60);
-    ctx.fillStyle = '#a9e39a'; ctx.beginPath(); ctx.moveTo(0, hz);
+    ui.sky(ctx, -40, -60, W + 80, hz + 60, '#7fd3ff', '#d9f3ff', W * 0.72, hz * 0.62);
+    ctx.fillStyle = ui.atNight('#a9e39a', '#3f6a55'); ctx.beginPath(); ctx.moveTo(0, hz);
     for (let x = 0; x <= W; x += 20) ctx.lineTo(x, hz - 18 - 12 * Math.sin(x / 50));
     ctx.lineTo(W, hz); ctx.fill();
     ctx.fillStyle = '#5f6672'; ctx.fillRect(-40, hz, W + 80, H - hz + 60);

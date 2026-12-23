@@ -384,6 +384,35 @@
     ctx.stroke(); ctx.restore();
   };
 
+  // Sky for the side and rear views (owner's request: night shows in every course where the sky is seen). By day the
+  // course's own blue gradient (c0 at the top, c1 at the horizon); at night a deep blue sky with twinkling stars and a
+  // crescent moon at (mx, my), or a starless overcast one on a wet night. Returns true at night.
+  ui.sky = function (ctx, x, y, w, h, c0, c1, mx, my) {
+    const night = LR.weather.night, wet = LR.weather.rain;
+    const g = ctx.createLinearGradient(0, y, 0, y + h);
+    if (!night) { g.addColorStop(0, c0); g.addColorStop(1, c1); }
+    else if (wet) { g.addColorStop(0, '#161b2b'); g.addColorStop(1, '#3a4257'); }
+    else { g.addColorStop(0, '#0b1338'); g.addColorStop(0.7, '#25306a'); g.addColorStop(1, '#4b4f86'); }   // a floodlit glow low down
+    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    if (!night || wet) return night;
+    const t = performance.now() / 1000;
+    ctx.save(); ctx.fillStyle = '#fffbe0';
+    for (let i = 0; i < 70; i++) {
+      const fx = (Math.sin(i * 127.1) * 43758.5453) % 1, fy = (Math.sin(i * 311.7) * 24634.6345) % 1;
+      const sx = x + Math.abs(fx) * w, sy = y + Math.abs(fy) ** 1.4 * h * 0.85, r = i % 9 ? 0.8 : 1.5;
+      ctx.globalAlpha = 0.45 + 0.4 * Math.sin(t * (1.3 + (i % 5) * 0.4) + i);
+      ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
+    }
+    ctx.restore();
+    if (mx != null) {   // crescent moon
+      ctx.save(); ctx.beginPath(); ctx.arc(mx, my, 26, 0, Math.PI * 2); ctx.clip();
+      ctx.beginPath(); ctx.rect(mx - 30, my - 30, 60, 60); ctx.arc(mx + 12, my - 9, 23, 0, Math.PI * 2);
+      ctx.fillStyle = '#fffbe0'; ctx.fill('evenodd'); ctx.restore();
+    }
+    return true;
+  };
+  ui.atNight = (day, night) => (LR.weather.night ? night : day);   // a colour that darkens at night (hills, buildings)
+
   // night over a course (LR.weather.night): dark blue, lightest round the middle where the bike is, as if lit by its lamp. Looks only.
   ui.night = function (ctx) {
     const W = LR.W, H = LR.H, g = ctx.createRadialGradient(W / 2, H * 0.56, H * 0.16, W / 2, H * 0.56, H * 0.78);

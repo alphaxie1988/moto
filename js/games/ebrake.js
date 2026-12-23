@@ -99,15 +99,19 @@
     const gy = H * 0.6, camX = this.x;
     const X = (x) => W * 0.22 + (x - camX) * sc;
     // sky + city
-    const g = ctx.createLinearGradient(0, 0, 0, gy);
-    g.addColorStop(0, '#7fd3ff'); g.addColorStop(1, '#e4f7ff');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, gy);
+    ui.sky(ctx, 0, 0, W, gy, '#7fd3ff', '#e4f7ff', W * 0.8, Math.max(LR.safeTop + 120, gy * 0.25));
     for (let i = -1; i < 8; i++) {
       const bx = ((i * 140 - camX * sc * 0.3) % (8 * 140) + 8 * 140) % (8 * 140) - 140;
       const bh = 80 + ((i * 53) % 5) * 22;
-      ctx.fillStyle = i % 2 ? '#bfe3f5' : '#a8d6ee'; ctx.fillRect(bx, gy - bh - 40, 90, bh);
+      ctx.fillStyle = i % 2 ? ui.atNight('#bfe3f5', '#2a3660') : ui.atNight('#a8d6ee', '#243055'); ctx.fillRect(bx, gy - bh - 40, 90, bh);
+      if (LR.weather.night) {   // lit windows, some dark (fixed per building)
+        for (let wy = gy - bh - 28; wy < gy - 52; wy += 20) for (let wx = 10; wx < 80; wx += 22) {
+          const on = Math.sin(i * 7.3 + wx * 1.7 + wy * 0.37) > -0.2;
+          ctx.fillStyle = on ? 'rgba(255,214,120,0.85)' : 'rgba(10,16,40,0.5)'; ctx.fillRect(bx + wx, wy, 10, 10);
+        }
+      }
     }
-    ctx.fillStyle = '#7cc95d'; ctx.fillRect(0, gy - 40, W, 40);
+    ctx.fillStyle = ui.atNight('#7cc95d', '#467a4a'); ctx.fillRect(0, gy - 40, W, 40);
     // road
     ctx.fillStyle = '#5d6470'; ctx.fillRect(0, gy, W, H - gy);
     ctx.fillStyle = '#4b515b'; ctx.fillRect(0, gy, W, 6);
