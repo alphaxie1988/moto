@@ -235,7 +235,7 @@
     const hy = Math.min(...hands.map((h) => h[1]));
     const hip = Math.min(gy - 0.5 * s, Math.max(gy - 0.92 * s, hy + 0.15 * s));   // squats when the hands go low
     const sq = U.clamp((hip - (gy - 0.92 * s)) / (0.42 * s), 0, 1);
-    const knee = [fx - face * sq * 0.32 * s, (gy + hip) / 2 - sq * 0.05 * s];
+    const knee = [fx + face * sq * 0.32 * s, (gy + hip) / 2 - sq * 0.05 * s];   // knees bend forward, towards the bike (owner asked for it mirrored)
     const shx = fx + face * (0.08 + sq * 0.2) * s, shy = hip - (0.6 - sq * 0.12) * s;
     const L = (x1, y1, x2, y2, w, c) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineCap = 'round'; ctx.lineWidth = w; ctx.strokeStyle = c; ctx.stroke(); };
     L(fx, gy - 0.05 * s, knee[0], knee[1], 0.15 * s, JEANS); L(knee[0], knee[1], fx, hip, 0.16 * s, JEANS);
