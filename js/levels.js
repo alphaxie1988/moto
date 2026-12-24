@@ -67,6 +67,9 @@
     total: (lv) => { const b = prog.best(lv); return LR.orderFor(lv).reduce((s, id) => s + (b[id] || 0), 0); },
     perfect: (lv) => { const b = prog.best(lv); return LR.orderFor(lv).every((id) => b[id] === 3); },
     max: (lv) => LR.orderFor(lv).length * 3,
+    // the TP Test opens once every course of the class has at least ★ (owner's request); `?unlock` opens it too
+    testReady: (lv) => { const b = prog.best(lv); return UNLOCK_ALL || LR.orderFor(lv).every((id) => (b[id] || 0) >= 1); },
+    starless: (lv) => { const b = prog.best(lv); return LR.orderFor(lv).filter((id) => !(b[id] >= 1)).length; },
     passed: (lv) => !!LR.store.get('passed_' + lv, false),       // ever passed this class's full test
     markPassed: (lv) => LR.store.set('passed_' + lv, true),
     cleared: (lv) => prog.perfect(lv) || prog.passed(lv),          // either route unlocks the next class

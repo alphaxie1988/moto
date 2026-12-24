@@ -215,19 +215,21 @@
       ${LR.levelOrder.map((id, i) => {
         const lv = LR.levels[id], open = P.unlocked(id), prev = LR.levelOrder[i - 1];
         return `<button class="lvl ${open ? '' : 'locked'} ${id === LR.level ? 'cur' : ''}" data-lv="${id}" ${open ? '' : 'aria-disabled="true"'}>
-          <div class="lvl-top"><span class="diff" style="background:${lv.color}">${lv.diff}</span><b>${lv.name}</b></div>
-          <div class="lvl-mid"><canvas class="lvl-bike" data-bike="${lv.bike}"></canvas>
-            <div><div class="bike-nm">${lv.bike}</div><small>${lv.cc}</small></div></div>
+          <canvas class="lvl-bike" data-bike="${lv.bike}"></canvas>
+          <div class="lvl-info">
+          <div class="lvl-top"><span class="diff" style="background:${lv.color}">${lv.diff}</span><b>${lv.name}</b>${open ? `<span class="st">★ ${P.total(id)} / ${P.max(id)}</span>` : ''}</div>
+          <div class="lvl-mid"><span class="bike-nm">${lv.bike}</span><small>${lv.cc}</small></div>
           ${open
-            ? `<div class="lvl-bot"><span class="st">★ ${P.total(id)} / ${P.max(id)}</span>${P.passed(id) ? '<span class="done">TEST PASSED</span>' : ''}${P.perfect(id) ? '<span class="done">ALL CLEAR!</span>' : ''}</div>`
+            ? (P.passed(id) || P.perfect(id) ? `<div class="lvl-bot">${P.passed(id) ? '<span class="done">TEST PASSED</span>' : ''}${P.perfect(id) ? '<span class="done">ALL CLEAR!</span>' : ''}</div>` : '')
             : `<div class="lvl-bot lock">🔒 Pass the ${LR.levels[prev].name} test, or get ★★★ on all its courses <b>(${P.total(prev)}/${P.max(prev)})</b></div>`}
+          </div>
         </button>`; }).join('')}
     </div>`);
     document.querySelectorAll('.lvl-bike').forEach((c) => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      c.width = 150 * dpr; c.height = 78 * dpr;
+      c.width = 104 * dpr; c.height = 56 * dpr;
       const x = c.getContext('2d'); x.scale(dpr, dpr);
-      LR.bike.withModel(c.dataset.bike, () => LR.bike.side(x, 72, 74, 44, { wheelRot: 0.4, shadow: false, rider: null }));
+      LR.bike.withModel(c.dataset.bike, () => LR.bike.side(x, 50, 53, 31, { wheelRot: 0.4, shadow: false, rider: null }));
     });
     if ($('#bGrand')) $('#bGrand').onclick = () => { LR.audio.good(); app.grandLicence(); };
     $('#bGear').onclick = () => { LR.audio.init(); app.settings(); };
@@ -243,6 +245,7 @@
   app.menu = function (opts = {}) {
     LR.setScene(null); quitBtn(false); LR.setNight();   // 7 pm to 7 am on the player's clock is a night ride
     const b = best(), lastLic = LR.store.get('bestLicence_' + LR.level, null) || LR.store.get('lastLicence_' + LR.level, null), fresh = LR.progress.newStickers();
+    const testOk = LR.progress.testReady(LR.level);   // the TP Test opens once every course has at least ★ (owner's request)
     const gyro = LR.input.hasGyro ? '📱 Gyro ready' : LR.input.permission === 'denied' ? '⚠️ Gyro blocked: drag to tilt' : '🖱️ No gyro: drag or ← → keys';
     show(`<div class="screen menu-screen">
       <div class="pill gyro-pill">${gyro}</div>
@@ -255,11 +258,18 @@
           <span class="num">${LR.num(id)}</span><span class="ic">${g.icon}</span><span class="nm">${g.title}</span>
           <span class="st">${starStr(b[id] || 0)}</span></button>`; }).join('')}
       </div>
-      <button class="btn big map-btn" id="bFree">🛵 Self Practice<small class="btn-sub">Ride past a course marker to play it</small></button>
-      <button class="btn big green" id="bTest">🏁 TP Test<small class="btn-sub">(Full Circuit)</small></button>
+      <div class="duo">
+        <button class="btn big map-btn" id="bFree">🛵 Self Practice<small class="btn-sub">Ride past a course marker</small></button>
+        ${testOk ? '<button class="btn big green" id="bTest">🏁 TP Test<small class="btn-sub">(Full Circuit)</small></button>'
+          : `<button class="btn big green locked" id="bTest" aria-disabled="true">🔒 TP Test<small class="btn-sub">★ every course first (${LR.progress.starless(LR.level)} left)</small></button>`}
+      </div>
       ${lastLic ? `<p class="tiny">Best ${LR.lvl().name} test: <b>${lastLic.pass ? 'PASSED' : 'FAILED'}</b> · ${lastLic.demerits} demerit pts</p>` : ''}
     </div>`);
-    $('#bTest').onclick = () => { LR.audio.init(); app.mapStart('test'); };
+    $('#bTest').onclick = () => {
+      LR.audio.init();
+      if (!testOk) { const el = $('#bTest'); LR.audio.bonk(); LR.vibrate(40); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); return; }
+      app.mapStart('test');
+    };
     $('#bFree').onclick = () => { LR.audio.init(); app.mapStart('free'); };
     document.querySelectorAll('.course').forEach((el) => {
       el.onclick = () => { app.mode = 'practice'; app.queue = [el.dataset.id]; app.idx = 0; app.results = {}; app.intro(); };
