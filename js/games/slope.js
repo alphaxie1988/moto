@@ -205,7 +205,7 @@
     ui.hint(ctx, hint, W / 2, barB + 160);
 
     // brake button
-    ui.button(ctx, this.bb.x, this.bb.y, this.bb.r, 'BRAKE', this.brake, '#ff5a3c', 'hold');
+    ui.button(ctx, this.bb.x, this.bb.y, this.bb.r, 'BRAKE', this.brake, '#ff5a3c');
     this.drawClutch(ctx);
   };
 

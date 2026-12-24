@@ -152,7 +152,7 @@
       },
       start() { LR.input.dragIgnore = b.hit; },
       stop() { if (LR.input.dragIgnore === b.hit) LR.input.dragIgnore = null; b.on = false; },
-      draw(ctx) { ui.button(ctx, b.x, b.y, b.r, 'BRAKE', b.on, '#ff5a3c', 'hold'); },
+      draw(ctx) { ui.button(ctx, b.x, b.y, b.r, 'BRAKE', b.on, '#ff5a3c'); },
     };
     return b;
   };
