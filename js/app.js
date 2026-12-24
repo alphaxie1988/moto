@@ -141,17 +141,26 @@
       <div class="helmet-row hidden" id="helmetRow">${LR.bike.HELMETS.map((c) => `<button class="swatch${c === ((LR.settings.helmet === '#2c2f36' ? '#5a606b' : LR.settings.helmet) || '#ffffff') ? ' on' : ''}" data-c="${c}" style="background:${c}" aria-label="Helmet colour"></button>`).join('')}</div>
       <div class="helmet-row hidden" id="stickerRow"><button class="swatch stk none${LR.settings.sticker ? '' : ' on'}" data-s="" aria-label="No sticker">✕</button>${LR.progress.stickers().map((k) => `<button class="swatch stk${k.got ? '' : ' locked'}${LR.settings.sticker === k.id ? ' on' : ''}" data-s="${k.id}" data-tip="${k.name}: ${k.how}" aria-label="${k.name} sticker${k.got ? '' : ' (locked)'}"><canvas width="48" height="48"></canvas>${k.got ? '' : '<i>🔒</i>'}</button>`).join('')}</div>
       <p class="tiny" id="helmetTip">👆 Tap the rider to pick your helmet colour</p>
-      <div class="bubble-row">${coach('happy', 90)}<div class="bubble">Ready for your riding test? Let's go!</div></div>
+      <div class="bubble-row">${coach('happy', 72)}<div class="bubble">Ready for your riding test? Let's go!</div></div>
       <button class="btn big" id="bStart">Start!</button>
       ${tgBox('tgHome')}
-      <p class="tiny">Best in portrait. Tilt games use your phone's gyroscope.</p>
+      <p class="tiny title-note">Best in portrait. Tilt games use your phone's gyroscope.</p>
       <div id="installSlot"></div>
       <p class="tiny disclaimer">The circuit map is modelled on the ComfortDelGro Driving Centre circuit. This app is not affiliated with or endorsed by ComfortDelGro Driving Centre.</p>
     </div>`);
     drawTitleBike(); renderInstall(); tgTop('#tgHome');
+    // one screen, no scrolling (owner's request): the bike shrinks just enough for everything to fit, down to 55%
+    const fitTitle = () => {
+      const scr = $('.title-screen'), wrap = $('.bike-wrap'); if (!scr || !scr.isConnected) return;
+      wrap.style.setProperty('--bs', 1);
+      const over = scr.scrollHeight - overlay().clientHeight;
+      if (over > 0) wrap.style.setProperty('--bs', U.clamp((215 - over) / 215, 0.55, 1));
+    };
+    fitTitle(); onFit(fitTitle);
+    if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(fitTitle)).observe($('.title-screen'));   // the helmet rows, high scores and install hint change its height
     // tap the rider to open the helmet colours (owner's request)
     if ($('#paintBubble')) $('#paintBubble').onclick = () => $('#titleBike').onclick();   // the 🎨 bubble by the helmet opens them too
-    $('#titleBike').onclick = () => { LR.audio.init(); LR.audio.tick(); $('#helmetRow').classList.toggle('hidden'); $('#stickerRow').classList.toggle('hidden'); $('#helmetTip').classList.add('hidden'); };
+    $('#titleBike').onclick = () => { LR.audio.init(); LR.audio.tick(); $('#helmetRow').classList.toggle('hidden'); $('#stickerRow').classList.toggle('hidden'); $('#helmetTip').classList.add('hidden'); $('.title-screen').classList.toggle('picking', !$('#helmetRow').classList.contains('hidden')); };
     // helmet stickers, earned for milestones (owner's request): a locked one says how to earn it
     document.querySelectorAll('.stk').forEach((el) => {
       const cv = el.querySelector('canvas');
@@ -168,7 +177,8 @@
     document.querySelectorAll('.swatch:not(.stk)').forEach((el) => {
       el.onclick = () => {
         LR.settings.helmet = el.dataset.c; LR.saveSettings();
-        LR.store.set('helmetPicked', true); if ($('#paintBubble')) $('#paintBubble').remove();   // found it: no more 🎨 bubble LR.audio.tick(); LR.vibrate(20);
+        LR.store.set('helmetPicked', true); if ($('#paintBubble')) $('#paintBubble').remove();   // found it: no more 🎨 bubble
+        LR.audio.tick(); LR.vibrate(20);
         document.querySelectorAll('.swatch:not(.stk)').forEach((s) => s.classList.toggle('on', s === el));
         drawTitleBike();
       };
@@ -200,7 +210,7 @@
   function drawTitleBike() {
     const c = $('#titleBike'); if (!c) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    c.width = 300 * dpr; c.height = 215 * dpr; c.style.width = '300px'; c.style.height = '215px';
+    c.width = 300 * dpr; c.height = 215 * dpr;   // shown at the .bike-wrap's size, which shrinks to fit short screens
     const x = c.getContext('2d'); x.scale(dpr, dpr);
     // ground near the bottom so the helmet (~2 m up at 92 px/m) stays inside the canvas
     x.fillStyle = 'rgba(58,42,26,0.15)'; x.beginPath(); x.ellipse(150, 203, 120, 9, 0, 0, Math.PI * 2); x.fill();
@@ -307,38 +317,29 @@
     LR.setScene(null); quitBtn(false);
     const I = LR.input, gyro = I.hasGyro;
     const canAsk = typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
+    const st = LR.settings, tile = (id, ic, name, state, on = true, cls = '') =>
+      `<button class="set-tile ${cls}" id="${id}"><span class="ic">${ic}</span>${name}<small class="${on ? '' : 'off'}">${state}</small></button>`;
+    // one screen, no scrolling (owner's request): every switch is a tile that changes on tap, the tilt gauge sits in one card below
     show(`<div class="screen settings-screen">
-      <div class="menu-head">${coach('smile', 70)}<div><h1>Settings</h1></div></div>
-      <div class="card set-card">
-        <h2>Sound and buzz</h2>
-        <div class="row">
-          <button class="btn small alt" id="bSound">${LR.settings.sound ? '🔊 Sound on' : '🔇 Sound off'}</button>
-          <button class="btn small alt" id="bHap">${LR.settings.haptics ? '📳 Buzz on' : '📴 Buzz off'}</button>
-        </div>
+      <div class="menu-head">${coach('smile', 54)}<div><h1>Settings</h1></div></div>
+      <div class="set-grid">
+        ${tile('bSound', st.sound ? '🔊' : '🔇', 'Sound', st.sound ? 'On' : 'Off', st.sound)}
+        ${tile('bHap', st.haptics ? '📳' : '📴', 'Buzz', st.haptics ? 'On' : 'Off', st.haptics)}
+        ${tile('bRain', { dry: '☀️', wet: '🌧️' }[st.rain] || '🌦️', 'Weather', { dry: 'Always dry', wet: 'Always wet' }[st.rain] || 'Auto')}
+        ${tile('bDay', { day: '🌞', night: '🌙' }[st.daytime] || '🕒', 'Time', { day: 'Always day', night: 'Always night' }[st.daytime] || 'Auto')}
+        ${tile('bGuide', '📐', 'Tilt guide', st.tiltGuide === false ? 'Off' : 'On', st.tiltGuide !== false)}
+        ${tile('bReset', '🗑️', 'Reset progress', 'Start over', true, 'danger')}
       </div>
-      <div class="card set-card">
-        <h2>Weather and time</h2>
-        <div class="row">
-          <button class="btn small alt" id="bRain">${{ dry: '☀️ Always dry', wet: '🌧️ Always wet' }[LR.settings.rain] || '🌦️ Weather: auto'}</button>
-          <button class="btn small alt" id="bDay">${{ day: '🌞 Always day', night: '🌙 Always night' }[LR.settings.daytime] || '🕒 Time: auto'}</button>
-        </div>
-        <p class="tiny">Auto: it rains on some days, and it is night from 7 pm to 7 am.</p>
-      </div>
+      <p class="tiny">Auto weather: rain on some days. Auto time: night from 7 pm to 7 am.</p>
       <div class="card set-card">
         <h2>Tilt control</h2>
         ${gyro ? `
           <div class="gauge" id="gauge"><i class="g-full l"></i><i class="g-full r"></i><i class="g-mid"></i><b class="g-dot" id="gDot"></b></div>
-          <p class="tiny">Full lean at ${I.FULL_LEAN}° of tilt. Tap the LEAN gauge in a course to zero your tilt.</p>`
+          <p class="tiny">Full lean at ${I.FULL_LEAN}° of tilt. Tap the LEAN gauge in a course to zero it.</p>`
         : `<div class="pill">${I.permission === 'denied' ? '⚠️ Gyro blocked' : '🖱️ No gyro found'}</div>
-          <p class="tiny">${I.permission === 'denied' ? 'Allow Motion & Orientation access for this site, then reload.' : 'No tilt sensor on this device.'} You can still steer by dragging left and right, or with the ← → keys.</p>
+          <p class="tiny">${I.permission === 'denied' ? 'Allow Motion & Orientation access for this site, then reload.' : 'No tilt sensor here.'} Drag left and right, or use the ← → keys, to steer.</p>
           ${canAsk ? '<button class="btn small alt" id="bAsk">Turn on gyro</button>' : ''}`}
       </div>
-      <div class="card set-card">
-        <h2>Tilt guide</h2>
-        <button class="btn small alt" id="bGuide">${LR.settings.tiltGuide === false ? '📐 Tilt guide off' : '📐 Tilt guide on'}</button>
-        <p class="tiny">A LEAN gauge in the courses you steer by tilting, and on the circuit's dash, shows how far you are tilting. Tap it to zero your tilt.</p>
-      </div>
-      <button class="btn small alt" id="bReset">🗑️ Reset progress</button>
       <button class="btn big" id="bBack">Done</button>
     </div>`);
     $('#bSound').onclick = () => { LR.settings.sound = !LR.settings.sound; LR.saveSettings(); app.settings(); };

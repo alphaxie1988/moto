@@ -40,16 +40,16 @@ h1 { margin: 0; font-size: 28px; line-height: 1.05; }
 h2 { margin: 6px 0 0; font-size: 20px; }
 
 /* title */
-.title-screen { justify-content: flex-start; }   /* title sits high so the bike (and helmet) get room */
+.title-screen { justify-content: flex-start; gap: 10px; }   /* title sits high so the bike (and helmet) get room */
 .logo { display: flex; flex-direction: column; align-items: center; transform: rotate(-4deg); margin-top: 0; }
 .logo span { font-size: clamp(48px, 15vw, 72px); font-weight: 800; line-height: .9; color: var(--tomato);
   -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; text-shadow: 0 6px 0 var(--ink); letter-spacing: 1px; }
 .logo span + span { color: #fff; }
 .sub { background: var(--blue); color: #fff; border: 3px solid var(--ink); border-radius: 12px; padding: 2px 14px; font-weight: 800; transform: rotate(2deg); }
-#titleBike { width: 300px; height: 215px; display: block; }
-.bike-wrap { position: relative; width: 300px; height: 215px; margin-top: -6px; animation: bob 1.2s ease-in-out infinite; }
+#titleBike { width: 100%; height: 100%; display: block; }
+.bike-wrap { --bs: 1; position: relative; flex: none; width: calc(300px * var(--bs)); height: calc(215px * var(--bs)); margin-top: -6px; animation: bob 1.2s ease-in-out infinite; }
 /* 🎨 speech bubble pointing at the helmet, until the player picks a colour once (owner's request) */
-.paint-bubble { position: absolute; left: 176px; top: -8px; width: 46px; height: 40px; padding: 0; font-size: 22px; line-height: 1;
+.paint-bubble { position: absolute; left: calc(176px * var(--bs)); top: calc(-8px * var(--bs)); width: 46px; height: 40px; padding: 0; font-size: 22px; line-height: 1;
   background: #fff; border: 3px solid var(--ink); border-radius: 14px; cursor: pointer; animation: paintHop .9s ease-in-out infinite; transform-origin: 0 100%; }
 .paint-bubble::after { content: ''; position: absolute; left: 4px; bottom: -11px; border: 6px solid transparent; border-top: 9px solid var(--ink); border-left: 2px solid transparent; transform: skewX(25deg); }
 .paint-bubble::before { content: ''; position: absolute; left: 6px; bottom: -6px; border: 4px solid transparent; border-top: 6px solid #fff; border-left: 1px solid transparent; transform: skewX(25deg); z-index: 1; }
@@ -245,8 +245,26 @@ h2 { margin: 6px 0 0; font-size: 20px; }
 .gear { margin-left: auto; flex: none; width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--ink); background: #fff; color: var(--ink);
   display: grid; place-items: center; box-shadow: 0 4px 0 var(--ink); cursor: pointer; padding: 0; }
 .gear:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
-.settings-screen { gap: 14px; }
-.set-card { padding: 12px 14px 16px; gap: 10px; animation: none; }
+.settings-screen { gap: 12px; }
+.settings-screen > .tiny { margin: -4px 0 0; }
+.set-card { padding: 10px 14px 12px; gap: 8px; animation: none; }
+/* settings tiles (owner's request: no scrolling); the grid takes the spare height, up to a cap */
+.set-grid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: auto; align-content: stretch; gap: 10px; width: 100%; flex: 1 0 auto; max-height: 420px; }
+.set-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; padding: 10px 6px;
+  font: inherit; font-weight: 800; font-size: 17px; line-height: 1.1; background: var(--cream); color: var(--ink); border: 3px solid var(--ink);
+  border-radius: 18px; box-shadow: 0 4px 0 var(--ink); cursor: pointer; }
+.set-tile:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.set-tile .ic { font-size: 28px; line-height: 1.15; }
+.set-tile small { font-size: 13px; padding: 1px 10px; border: 2px solid var(--ink); border-radius: 999px; background: var(--green); color: #fff; white-space: nowrap; }
+.set-tile small.off { background: #b9ad97; }
+.set-tile.danger small { background: var(--tomato); }
+@media (max-height: 720px) {   /* short phones: icon beside the name, so the whole screen still fits */
+  .set-tile { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; row-gap: 3px; justify-items: start; align-content: center; padding: 7px 10px; font-size: 15px; text-align: left; }
+  .set-tile .ic { grid-row: 1 / 3; font-size: 26px; align-self: center; }
+  .set-tile small { font-size: 12px; }
+  .settings-screen { gap: 10px; }
+  .settings-screen .btn.big { padding: 9px 26px; font-size: 22px; }
+}
 .set-card h2 { margin: 0; }
 .gauge { position: relative; width: 100%; max-width: 280px; height: 30px; border: 3px solid var(--ink); border-radius: 15px; background: #c9f0c0; }
 .gauge.cal { background: #fff3c4; }
@@ -256,6 +274,17 @@ h2 { margin: 6px 0 0; font-size: 20px; }
 .g-dot { position: absolute; top: 50%; left: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #fff; border: 3px solid var(--ink); }
 .g-dot.full { background: var(--tomato); }
 .disclaimer { font-size: 11px; opacity: .65; max-width: 320px; margin-top: auto; }   /* sits at the bottom of the title screen */
+.title-screen .title-note { font-size: 12px; margin: 0; }
+.title-screen .disclaimer { margin-bottom: -10px; }
+@media (max-height: 760px) {   /* short phones: a smaller title, coach and gaps so the title screen fits without scrolling (owner's request) */
+  .title-screen { gap: 7px; padding-top: calc(env(safe-area-inset-top, 0px) + 10px); }
+  .title-screen .logo span { font-size: clamp(40px, 8.4vh, 72px); }
+  .title-screen .sub { font-size: 14px; }
+  .title-screen .bubble-row .coach { width: 54px; height: auto; }
+  .title-screen .bubble { font-size: 15px; padding: 7px 12px; }
+  .title-screen .btn.big { padding: 9px 26px; }
+  .title-screen.picking .bubble-row { display: none; }   /* the coach steps aside while the helmet colours are open */
+}
 
 /* helmet stickers under the colour swatches; locked ones are greyed with a padlock */
 .swatch.stk { position: relative; width: 36px; height: 36px; border-radius: 10px; background: #fff8e7; font-weight: 800; font-size: 15px; color: var(--ink); line-height: 1; }
