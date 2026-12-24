@@ -135,9 +135,7 @@
     const W = LR.W, H = LR.H, hz = H * 0.3, nearY = H * 0.86;
     // sky + ground
     ui.sky(ctx, -40, -60, W + 80, hz + 60, '#7fd3ff', '#d9f3ff', W * 0.72, hz * 0.62);
-    ctx.fillStyle = ui.atNight('#a9e39a', '#3f6a55'); ctx.beginPath(); ctx.moveTo(0, hz);
-    for (let x = 0; x <= W; x += 20) ctx.lineTo(x, hz - 18 - 12 * Math.sin(x / 50));
-    ctx.lineTo(W, hz); ctx.fill();
+    ui.city(ctx, W + 40, hz, 40, 0.55);   // the same skyline as every side view, smaller: far off down the plank
     ctx.fillStyle = '#5f6672'; ctx.fillRect(-40, hz, W + 80, H - hz + 60);
 
     // perspective helper: d metres ahead -> scale factor

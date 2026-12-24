@@ -413,6 +413,24 @@
   };
   ui.atNight = (day, night) => (LR.weather.night ? night : day);   // a colour that darkens at night (hills, buildings)
 
+  // the one far-off background for every side and rear view: the E-brake's city skyline over a grass verge (owner's request: no hills anywhere).
+  // gy = where the verge meets the road, scroll = px the camera has moved (parallax), k = size (smaller = further away),
+  // bottom = how far down the verge is painted (for a course whose own ground is drawn over it later)
+  ui.city = function (ctx, W, gy, scroll = 0, k = 1, bottom = gy) {
+    const step = 140 * k, span = 8 * step, verge = 40 * k;
+    for (let n = 0; n < 8; n++) for (let bx = ((n * step - scroll) % span + span) % span - step; bx < W + step; bx += span) {
+      const bh = (80 + ((n * 53) % 5) * 22) * k;
+      ctx.fillStyle = n % 2 ? ui.atNight('#bfe3f5', '#2a3660') : ui.atNight('#a8d6ee', '#243055'); ctx.fillRect(bx, gy - bh - verge, 90 * k, bh);
+      if (LR.weather.night) {   // lit windows, some dark (fixed per building)
+        for (let wy = gy - bh - 28 * k; wy < gy - 52 * k; wy += 20 * k) for (let wx = 10 * k; wx < 80 * k; wx += 22 * k) {
+          const on = Math.sin(n * 7.3 + (wx / k) * 1.7 + ((wy - gy) / k) * 0.37) > -0.2;
+          ctx.fillStyle = on ? 'rgba(255,214,120,0.85)' : 'rgba(10,16,40,0.5)'; ctx.fillRect(bx + wx, wy, 10 * k, 10 * k);
+        }
+      }
+    }
+    ctx.fillStyle = ui.atNight('#7cc95d', '#467a4a'); ctx.fillRect(-60, gy - verge, W + 120, bottom - gy + verge);   // past both edges, for a view that rolls (Plank)
+  };
+
   // night over a course (LR.weather.night): dark blue, lightest round the middle where the bike is, as if lit by its lamp. Looks only.
   ui.night = function (ctx) {
     const W = LR.W, H = LR.H, g = ctx.createRadialGradient(W / 2, H * 0.56, H * 0.16, W / 2, H * 0.56, H * 0.78);

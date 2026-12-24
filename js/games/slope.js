@@ -148,11 +148,8 @@
     else if (!LR.weather.rain) {   // no sun on a wet day either
       ctx.fillStyle = '#fff6b0'; ctx.beginPath(); ctx.arc(W * 0.82, H * 0.2, 34, 0, Math.PI * 2); ctx.fill();
     }
-    // far hills (parallax)
-    ctx.fillStyle = ui.atNight('#a9e39a', '#3f6a55');
-    ctx.beginPath(); ctx.moveTo(0, H);
-    for (let x = 0; x <= W; x += 20) ctx.lineTo(x, H * 0.5 - 40 * Math.sin(x / 90 + camU * 0.05));
-    ctx.lineTo(W, H); ctx.fill();
+    // far city (parallax; the same skyline as every side view), its verge running down behind the course's own ground
+    ui.city(ctx, W, H * 0.52, cam.x * sc * 0.3, 1, H);
 
     // ground
     const pts = [-40, S_A, S_B, S_C, S_D, 60].map(P);
