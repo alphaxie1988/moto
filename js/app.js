@@ -93,7 +93,11 @@
   /* ---------- state ---------- */
   const app = (LR.app = { mode: 'practice', queue: [], idx: 0, results: {} });
 
-  function show(html) { const o = overlay(); o.innerHTML = html; o.classList.remove('hidden'); o.scrollTop = 0; }
+  // one refit hook for the screen on show, rerun when the window changes size
+  let fitFn = null;
+  const onFit = (fn) => { fitFn = fn; };
+  window.addEventListener('resize', () => { if (fitFn) requestAnimationFrame(fitFn); });
+  function show(html) { fitFn = null; const o = overlay(); o.innerHTML = html; o.classList.remove('hidden'); o.scrollTop = 0; }
   function hide() { overlay().classList.add('hidden'); overlay().innerHTML = ''; }
   function quitBtn(on) { $('#quit').classList.toggle('hidden', !on); LR.ui.noQuit = !on; }   // noQuit: the top bar uses the cross's room
   const best = () => LR.progress.best(LR.level);
@@ -212,25 +216,37 @@
         <button class="gear" id="bGear" aria-label="Settings"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.500 7.500 0 0 0-1.700-1l-.4-2.500h-4l-.4 2.500a7.500 7.500 0 0 0-1.700 1l-2.400-1-2 3.400 2 1.600a7.600 7.600 0 0 0 0 2l-2 1.600 2 3.400 2.400-1a7.500 7.500 0 0 0 1.700 1l.4 2.500h4l.4-2.500a7.500 7.500 0 0 0 1.700-1l2.400 1 2-3.400zM12 15.500a3.500 3.500 0 1 1 0-7 3.500 3.500 0 0 1 0 7z"/></svg></button></div>
       ${P.licenceEarned() ? '<button class="btn big green" id="bGrand">🪪 My riding licence</button>' : ''}
       ${P.allPerfect() ? '' : `<p class="gold-tip">🏆 ${P.licenceEarned() ? 'Turn your licence gold: get' : 'Pass all 3 TP Tests to earn your licence. Get'} <b>★ ${P.maxAll()} / ${P.maxAll()}</b> on every course for a special <b>golden licence</b>! <span>(You have ★ ${LR.levelOrder.reduce((t, lv) => t + P.total(lv), 0)})</span></p>`}
-      ${LR.levelOrder.map((id, i) => {
+      <div class="lvls">${LR.levelOrder.map((id, i) => {
         const lv = LR.levels[id], open = P.unlocked(id), prev = LR.levelOrder[i - 1];
         return `<button class="lvl ${open ? '' : 'locked'} ${id === LR.level ? 'cur' : ''}" data-lv="${id}" ${open ? '' : 'aria-disabled="true"'}>
           <canvas class="lvl-bike" data-bike="${lv.bike}"></canvas>
           <div class="lvl-info">
-          <div class="lvl-top"><span class="diff" style="background:${lv.color}">${lv.diff}</span><b>${lv.name}</b>${open ? `<span class="st">★ ${P.total(id)} / ${P.max(id)}</span>` : ''}</div>
+          <div class="lvl-top"><span class="diff" style="background:${lv.color}">${lv.diff}</span><b>${lv.name}</b>${open ? `<span class="st">★ ${P.total(id)}/${P.max(id)}</span>` : ''}</div>
           <div class="lvl-mid"><span class="bike-nm">${lv.bike}</span><small>${lv.cc}</small></div>
           ${open
             ? (P.passed(id) || P.perfect(id) ? `<div class="lvl-bot">${P.passed(id) ? '<span class="done">TEST PASSED</span>' : ''}${P.perfect(id) ? '<span class="done">ALL CLEAR!</span>' : ''}</div>` : '')
             : `<div class="lvl-bot lock">🔒 Pass the ${LR.levels[prev].name} test, or get ★★★ on all its courses <b>(${P.total(prev)}/${P.max(prev)})</b></div>`}
           </div>
-        </button>`; }).join('')}
+        </button>`; }).join('')}</div>
     </div>`);
-    document.querySelectorAll('.lvl-bike').forEach((c) => {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      c.width = 104 * dpr; c.height = 56 * dpr;
-      const x = c.getContext('2d'); x.scale(dpr, dpr);
-      LR.bike.withModel(c.dataset.bike, () => LR.bike.side(x, 50, 53, 31, { wheelRot: 0.4, shadow: false, rider: null }));
-    });
+    // responsive height (owner's request): the cards share out the spare height; scale the bike and text to fit each card
+    const fitCards = () => {
+      const cards = [...document.querySelectorAll('.lvl')];
+      if (!cards.length || !cards[0].isConnected) return;
+      cards.forEach((c) => { c.style.removeProperty('--k'); c.style.removeProperty('--kt'); });
+      document.querySelectorAll('.lvl-bike').forEach((c) => { c.style.width = ''; c.style.height = ''; });
+      const h = Math.min(...cards.map((c) => c.offsetHeight)), w = cards[0].clientWidth;
+      const k = Math.max(1, Math.min(h / 92, (w * 0.3) / 104, 2.2)), kt = Math.min(k, 1.08);
+      cards.forEach((c) => { c.style.setProperty('--k', k); c.style.setProperty('--kt', kt); });
+      document.querySelectorAll('.lvl-bike').forEach((c) => {
+        const dpr = Math.min(2, window.devicePixelRatio || 1), cw = Math.round(104 * k), ch = Math.round(56 * k);
+        c.style.width = cw + 'px'; c.style.height = ch + 'px';
+        c.width = cw * dpr; c.height = ch * dpr;
+        const x = c.getContext('2d'); x.scale(dpr * k, dpr * k);
+        LR.bike.withModel(c.dataset.bike, () => LR.bike.side(x, 50, 53, 31, { wheelRot: 0.4, shadow: false, rider: null }));
+      });
+    };
+    fitCards(); onFit(fitCards);
     if ($('#bGrand')) $('#bGrand').onclick = () => { LR.audio.good(); app.grandLicence(); };
     $('#bGear').onclick = () => { LR.audio.init(); app.settings(); };
     $('#bHome').onclick = () => { LR.audio.init(); LR.audio.tick(); app.title(); };   // back to the title screen, where the helmet colour and stickers are picked (owner's request)
@@ -265,6 +281,15 @@
       </div>
       ${lastLic ? `<p class="tiny">Best ${LR.lvl().name} test: <b>${lastLic.pass ? 'PASSED' : 'FAILED'}</b> · ${lastLic.demerits} demerit pts</p>` : ''}
     </div>`);
+    // responsive height (owner's request): the tiles share out the spare height; grow the icon and text with them
+    const fitTiles = () => {
+      const g = $('.courses'); if (!g || !g.isConnected) return;
+      g.style.removeProperty('--k'); g.style.removeProperty('--kt');
+      const h = g.querySelector('.course').offsetHeight, w = g.querySelector('.course').clientWidth;
+      const k = Math.max(1, Math.min(h / 100, w / 90, 2.2));
+      g.style.setProperty('--k', k); g.style.setProperty('--kt', Math.min(k, 1.2));
+    };
+    fitTiles(); onFit(fitTiles);
     $('#bTest').onclick = () => {
       LR.audio.init();
       if (!testOk) { const el = $('#bTest'); LR.audio.bonk(); LR.vibrate(40); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); return; }

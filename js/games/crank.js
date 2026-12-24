@@ -10,6 +10,8 @@
   const U = LR.util, ui = LR.ui;
   const MAX_STEER = U.deg(38), FOOT = 46;
   let L, LANE, SPEED, BASE, SLACK; // set per licence class in create(); BASE = the class's old speed, SPEED = 50% faster
+  // owner's request, every class: top speed x1.3 and the test clock runs 1.3x faster (the stall point stays at STALL x the old speed)
+  const TOP_SPEED = 1.3, CLOCK = 1.3;
   // centreline in metres (x east, y south); straights ~0.28x of the photo (owner asked for half of the first version)
   const X1 = 2.5, X2 = 8, YM = -5.25, YT = -11, FINISH_X = 5.8, LIMIT = 6;
   const PATH = [[-2.5, 0], [X1, 0], [X1, YM], [X2, YM], [X2, YT], [3.5, YT]];
@@ -23,7 +25,7 @@
     id: 'crank', num: 3, title: 'Crank Course', icon: '⤴️', controls: 'tilt',
     tip: "Tilt! Go wide at the corners!", demo: 'tilt',
     keys: 'Desktop: ← / → to tilt (or drag), Space = brake',
-    create: () => { const p = LR.P('crank'); L = p.L; LANE = p.lane; BASE = p.speed; SPEED = BASE * ui.FAST; SLACK = p.slack || 1.2; return new Crank(); },
+    create: () => { const p = LR.P('crank'); L = p.L; LANE = p.lane; BASE = p.speed; SPEED = BASE * ui.FAST * TOP_SPEED; SLACK = p.slack || 1.2; return new Crank(); },
   };
 
   function Crank() {
@@ -41,7 +43,7 @@
     }
     // "slow motion" test clock: a clean run reads ~LIMIT/SLACK seconds
     const len = (X1 - (-1.6 + L)) + -YM + (X2 - X1) + (YM - YT) + (X2 - FINISH_X);
-    this.k = LIMIT / ((len / BASE + BASE / 3) * SLACK);   // the clock still reads a clean ride at the old speed as before, so the faster bike has time to spare for braking
+    this.k = LIMIT / ((len / BASE + BASE / 3) * SLACK) * CLOCK;   // the clock still reads a clean ride at the old speed as before, so the faster bike has time to spare for braking
     Object.assign(this, { rx: -1.6, ry: 0, th: 0, d: 0, v: 0, time: 0, touches: 0, cool: 0, hitF: false, hitR: false,
       footT: 0, trailF: [], trailR: [], trailT: 0, done: null, finished: false, armed: false });
     this.brk = ui.brakeBtn();

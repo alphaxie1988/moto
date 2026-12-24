@@ -21,12 +21,14 @@
   const EDGE = 0.15;      // painted white edge line width (m) each side of the lane; beyond it is grass
   const CONE_GAP = 0.7, CONE_HIT = 0.34;   // rows moved 2 cm out when the cones grew 10%, so the room to ride is the same
   let LANE, SPEED, BASE, SLACK; // set per licence class in create(); BASE = the class's old speed, SPEED = 50% faster
+  // owner's request, every class: top speed x1.1 and the test clock runs 1.3x faster (the stall point stays at STALL x the old speed)
+  const TOP_SPEED = 1.1, CLOCK = 1.3;
 
   LR.games.figure8 = {
     id: 'figure8', num: 2, title: 'Figure 8', icon: '♾️', controls: 'tilt',
     tip: "Tilt to ride the 8!", demo: 'tilt',
     keys: 'Desktop: ← / → to tilt (or drag), Space = brake',
-    create: () => { const p = LR.P('figure8'); LANE = p.lane; BASE = p.speed; SPEED = BASE * ui.FAST; SLACK = p.slack || 1.2; return new Fig8(); },
+    create: () => { const p = LR.P('figure8'); LANE = p.lane; BASE = p.speed; SPEED = BASE * ui.FAST * TOP_SPEED; SLACK = p.slack || 1.2; return new Fig8(); },
   };
 
   function Fig8() {
@@ -41,7 +43,7 @@
     // The game runs in "slow motion": scale the clock so a clean line reads ~LIMIT/SLACK on the test clock.
     let len = 0;
     for (let i = 1; i < pts.length; i++) len += U.dist(pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y);
-    this.k = LIMIT / ((len / BASE + BASE / 3.6) * SLACK);   // the clock still reads a clean ride at the old speed as before, so the faster bike has time to spare for braking
+    this.k = LIMIT / ((len / BASE + BASE / 3.6) * SLACK) * CLOCK;   // the clock still reads a clean ride at the old speed as before, so the faster bike has time to spare for braking
     Object.assign(this, { x: START_X, y: TOPY, h: Math.PI, v: 0, idx: 0, faults: 0, onLine: false, cool: 0,
       footT: 0, time: 0, trailF: [], trailR: [], trailT: 0, hitF: false, hitR: false, finished: false, done: null, lean: 0, armed: false });
     this.brk = ui.brakeBtn();
