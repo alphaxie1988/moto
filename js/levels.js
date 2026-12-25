@@ -80,7 +80,8 @@
     allPerfect: () => LR.levelOrder.every((lv) => prog.perfect(lv)),
     maxAll: () => LR.levelOrder.reduce((s, lv) => s + prog.max(lv), 0),   // stars across all classes
     allPassed: () => LR.levelOrder.every((lv) => prog.passed(lv)),
-    licenceEarned: () => prog.allPerfect() || prog.allPassed(),   // the licence card: ★★★ on every course, or every class's TP Test passed (owner's request)
+    licenceEarned: () => prog.allPassed(),   // the licence card: only by passing every class's TP Test; stars alone don't earn it (owner's request)
+    goldLicence: () => prog.allPassed() && prog.allPerfect(),   // the card turns gold with ★★★ on every course as well
     next: (lv) => LR.levelOrder[LR.levelOrder.indexOf(lv) + 1],
     // helmet stickers and the milestone each one is earned for (owner's request)
     stickers: () => [
@@ -89,7 +90,7 @@
       { id: 'heart', name: 'Heart', how: 'pass a TP Test with 0 demerit points', got: !!LR.store.get('cleanTest', false) },
       { id: 'flame', name: 'Flame', how: 'get ★★★ on every course of one class', got: LR.levelOrder.some((lv) => prog.perfect(lv)) },
       { id: 'crown', name: 'Crown', how: 'earn your riding licence', got: prog.licenceEarned() },
-      { id: 'flag', name: 'Chequered flag', how: 'earn the golden licence', got: prog.allPerfect() },
+      { id: 'flag', name: 'Chequered flag', how: 'earn the golden licence', got: prog.goldLicence() },
     ].map((k) => (UNLOCK_ALL ? Object.assign(k, { got: true }) : k)),
     // stickers earned since the player was last told about them
     newStickers() {

@@ -387,7 +387,7 @@
   const EXIT_PX = {
     handling: [1100, 545, 180],      // Bike Handling ends where it started, facing west (owner's request)
     slope: [668, 672, 90],           // 6pm: at the bottom of the ramp, heading down it
-    figure8: [1137, 548, 0],         // out of the exit lane below the right ring, facing east
+    figure8: [1137, 543, 0],         // out of the exit lane below the right ring, facing east; same y as the Crank marker (owner's request)
     crank: [1210, 441, 180],         // 1pm: the road above the Crank block, heading west; 4 m west of its first spot (owner's requests)
     plank: [300, 555, -90],          // 12pm, 11.5 m ahead: the end of the plank (owner's requests)
     slalom: [305, 365, -88],         // 12pm, 16.5 m ahead, just past the last cone: the slalom is a straight course (owner's request)
