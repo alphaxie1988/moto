@@ -192,6 +192,23 @@
     }
     // stop line across channel 2 (paint only, no rule)
     ctx.fillStyle = '#fff'; ctx.fillRect(X(X2 - LANE / 2), Y(YT + LANE / 2 + 1.2) - 1.5, LANE * sc, 3);
+    // top road lane markings, as on the circuit map (owner's request; paint only): the thin dashed line between the two
+    // westbound lanes along the old top road's north edge (under the cones), and the solid centre line one 2 m lane further north
+    {
+      const yd = Y(YT - LANE / 2), ys = Y(YT - LANE / 2 - 2);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, 0.12 * sc); ctx.lineCap = 'butt';
+      ctx.setLineDash([1.8 * sc, 1.4 * sc]); ctx.lineDashOffset = 0;
+      ctx.beginPath(); ctx.moveTo(X(-20), yd); ctx.lineTo(X(20), yd); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(X(-20), ys); ctx.lineTo(X(20), ys); ctx.stroke();
+    }
+    // yellow box (paint only, no rule) on the top road where channel 2 joins it, one lane wide, as on the circuit map (owner's request)
+    {
+      const i = 0.15, x0 = X(X2 - LANE / 2 + i), y0 = Y(YT - LANE / 2 + i), w = (LANE - 2 * i) * sc;
+      ctx.strokeStyle = '#f2c230'; ctx.lineWidth = Math.max(2, 0.21 * sc); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+      ctx.strokeRect(x0, y0, w, w);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + w, y0 + w); ctx.moveTo(x0 + w, y0); ctx.lineTo(x0, y0 + w); ctx.stroke();
+    }
     // start & finish lines
     // start line (bottom road) and chequered finish across the top road
     ctx.fillStyle = '#fff'; ctx.fillRect(X(-0.4) - 2.5, Y(-LANE / 2), 5, LANE * sc);

@@ -203,6 +203,17 @@
     lanes((LANE + 2 * EDGE) * sc, '#e9ecef');
     lanes(LANE * sc, '#9aa0a8');
 
+    // top road lane markings, as on the circuit map by the Figure 8's entrance (owner's request; paint only, as in the Crank):
+    // the thin dashed line between the two westbound lanes along the old top road's north edge (under the cones), and the
+    // solid centre line one 2 m lane further north
+    {
+      const yd = Y(TOPY - LANE / 2), ys = Y(TOPY - LANE / 2 - 2);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, 0.12 * sc); ctx.lineCap = 'butt';
+      ctx.setLineDash([1.8 * sc, 1.4 * sc]); ctx.lineDashOffset = 0;
+      ctx.beginPath(); ctx.moveTo(X(-30), yd); ctx.lineTo(X(30), yd); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(X(-30), ys); ctx.lineTo(X(30), ys); ctx.stroke();
+    }
     // direction chevrons along the route
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
     for (let i = 70; i < this.pts.length - 5; i += 110) {

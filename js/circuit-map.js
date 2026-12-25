@@ -158,8 +158,11 @@ LR.circuitMap = {
     'M1190,592 L1225,627', 'M1146,599 L1165,617',   // diagonal road, either side of the zebra
     'M808,374 L808,413', 'M904,413 L904,452', 'M822,456 L856,456', 'M856,363 L898,363', 'M857,691 L903,691',
     'M907.5,523 L907.5,546', 'M907.5,605 L907.5,628',   // across the START area's two openings onto the north-south road (owner's request)
+    'M907.5,534.5 L918,534.5', 'M907.5,616.5 L918,616.5',   // short ticks into the START area from the middle of each opening's stop line, splitting it into in and out (owner's sketch)
     'M808,205 L854,205'],   // northbound lanes beside the hatched island, where they meet the top road (owner's request)
   box: [812, 367, 900, 452],
+  // more yellow boxes, paint only (no light, no rule): one lane wide, in the westbound outer lane in front of the Crank Course's exit gap (owner's request)
+  boxes: [[1214, 433, 1237, 449]],
   // floor arrows [x, y, heading in degrees (0 = east, 90 = south), type]; all one size (ARROW in js/circuit.js), sized to fit the narrowest lane
   // type: S straight, L / R turn, SL / SR straight + turn, LR fork (left or right), SLR all three
   arrows: [

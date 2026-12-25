@@ -1715,10 +1715,13 @@
     drawProps(ctx);
 
     // yellow box with its X
-    const [x0, y0, x1, y1] = BOXPX, i = 3 * K;
-    ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 4 * K; ctx.lineCap = 'butt';
-    ctx.strokeRect(x0 + i, y0 + i, x1 - x0 - 2 * i, y1 - y0 - 2 * i);
-    ctx.beginPath(); ctx.moveTo(x0 + i, y0 + i); ctx.lineTo(x1 - i, y1 - i); ctx.moveTo(x1 - i, y0 + i); ctx.lineTo(x0 + i, y1 - i); ctx.stroke();
+    ctx.strokeStyle = '#f2c230'; ctx.lineCap = 'butt';
+    for (const [x0, y0, x1, y1] of [BOXPX, ...(MAP.boxes || [])]) {   // the junction's box, then the paint-only ones (MAP.boxes)
+      const i = (BOXPX[0] === x0 ? 3 : 1.5) * K;
+      ctx.lineWidth = (BOXPX[0] === x0 ? 4 : 2.1) * K;   // the paint-only boxes 30% thinner (owner's request)
+      ctx.strokeRect(x0 + i, y0 + i, x1 - x0 - 2 * i, y1 - y0 - 2 * i);
+      ctx.beginPath(); ctx.moveTo(x0 + i, y0 + i); ctx.lineTo(x1 - i, y1 - i); ctx.moveTo(x1 - i, y0 + i); ctx.lineTo(x0 + i, y1 - i); ctx.stroke();
+    }
 
     // traffic light heads at the box corners (north–south pair, east–west pair)
     const head = (x, y, axis, rot) => {
@@ -1733,10 +1736,22 @@
     };
     for (const [x, y, axis, rot] of headSpots()) head(x, y, axis, rot);
 
-    // START / END pad: a 3.2 m square (owner's request), painted as a white parking bay open to the north, the way the bike leaves (owner's request)
-    const sx = START.x / M, sy = START.y / M, pw = 1.6 / M, ph = 1.6 / M;
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5 * K; ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
-    ctx.beginPath(); ctx.moveTo(sx - pw, sy - ph); ctx.lineTo(sx - pw, sy + ph); ctx.lineTo(sx + pw, sy + ph); ctx.lineTo(sx + pw, sy - ph); ctx.stroke();
+    // START / END area markings, from the owner's sketch (in place of the old 3.2 m parking bay): a long rounded box round
+    // START, a round target split by a cross above and below the START dot, and a line across the pad under the box
+    const sx = START.x / M - 15 * K, sy = START.y / M - 30 * K;   // 1.5 m west and 3 m north of START (owner's request)
+    ctx.strokeStyle = '#fff'; ctx.fillStyle = '#fff'; ctx.lineWidth = 2.5 * K; ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
+    ui.rr(ctx, sx - 32 * K, sy - 68 * K, 64 * K, 149 * K, 10 * K); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sx - 36 * K, sy + 96 * K); ctx.lineTo(sx + 36 * K, sy + 96 * K); ctx.stroke();
+    const target = (cy) => {   // four quarter discs with a cross-shaped gap between them
+      const r = 19 * K, g = 5 * K;   // g: half the cross gap (1 m of road between the quarters; owner asked for it wider)
+      for (const [qx, qy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        const ox = sx + qx * g, oy = cy + qy * g;
+        ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox + qx * (r - g), oy);
+        ctx.arc(ox, oy, r - g, qx > 0 ? 0 : Math.PI, qy > 0 ? Math.PI / 2 : -Math.PI / 2, (qx > 0) === (qy < 0));
+        ctx.closePath(); ctx.fill();
+      }
+    };
+    target(sy - 30 * K); target(sy + 32 * K);
     drawBushes(ctx, lw1);
   }
 
